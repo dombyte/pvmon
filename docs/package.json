@@ -10,7 +10,7 @@
   "devDependencies": {
     "swagger-ui-dist": "5.36.0",
     "vitepress": "1.6.4",
-    "vitepress-openapi": "0.2.21"
+    "vitepress-openapi": "0.2.22"
   },
   "scarfSettings": {
     "enabled": false
