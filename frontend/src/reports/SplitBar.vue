@@ -15,13 +15,19 @@ const { locale } = useI18n()
 const lang = computed(() => locale.value as Lang)
 const kwhToWh = 1000
 const empty = computed(() => props.parts.every((p) => p.pct == null))
+const total = computed(() =>
+  empty.value ? null : props.parts.reduce((sum, p) => sum + p.kwh, 0) * kwhToWh,
+)
 </script>
 
 <template>
   <div>
-    <h3 class="mb-2 font-semibold">{{ title }} ≈</h3>
+    <div class="mb-2 flex items-baseline justify-between gap-2 font-semibold">
+      <h3>{{ title }} ≈</h3>
+      <span class="tabular-nums">{{ formatEnergy(total, lang) }}</span>
+    </div>
     <div
-      class="flex h-3 gap-0.5 overflow-hidden rounded-full bg-well"
+      class="flex h-10 gap-0.5 overflow-hidden rounded-control bg-well md:h-14"
       role="img"
       :aria-label="title"
     >
@@ -33,13 +39,21 @@ const empty = computed(() => props.parts.every((p) => p.pct == null))
         />
       </template>
     </div>
-    <ul class="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-      <li v-for="p in parts" :key="p.label" class="flex items-center gap-1.5">
-        <span class="size-2.5 rounded-full" :style="{ background: p.color }" aria-hidden="true" />
-        <span class="font-semibold">{{ p.label }}</span>
-        <span class="tabular-nums text-ink-2">
-          {{ formatEnergy(p.kwh * kwhToWh, lang) }} ·
+    <ul class="mt-2 grid grid-cols-3 gap-3">
+      <li v-for="p in parts" :key="p.label" class="min-w-0">
+        <span class="flex items-center gap-1.5 text-xs text-ink-2">
+          <span
+            class="size-2.5 shrink-0 rounded-full"
+            :style="{ background: p.color }"
+            aria-hidden="true"
+          />
+          {{ p.label }}
+        </span>
+        <span class="block text-lg font-bold tabular-nums md:text-xl">
           {{ formatPercent(p.pct, lang, 1) }}
+        </span>
+        <span class="block text-xs text-ink-2 tabular-nums">
+          {{ formatEnergy(p.kwh * kwhToWh, lang) }}
         </span>
       </li>
     </ul>

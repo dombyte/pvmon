@@ -312,11 +312,9 @@
     "quality": "Datenqualität",
     "missing": "Fehlend:",
     "fallback": "{n} Tag mit Lücken nutzt für Schätzungen die Tagesbilanz. | {n} Tage mit Lücken nutzen für Schätzungen die Tagesbilanz.",
-    "meter": "Zähler",
-    "missingDays": "Fehlende Tage",
-    "estimatedDays": "Geschätzte Tage",
     "estimates": "≈ kennzeichnet Schätzungen aus 15-Minuten-Werten; die PDF erklärt die Berechnung auf der letzten Seite.",
-    "tableRows": "{n} Zeilen · zum Aufklappen tippen"
+    "tableRows": "{n} Zeilen · zum Aufklappen tippen",
+    "meterDays": "{missing} fehlend · {estimated} geschätzt"
   },
   "date": {
     "prevMonth": "Vorheriger Monat",

@@ -312,11 +312,9 @@
     "quality": "Data quality",
     "missing": "Missing:",
     "fallback": "{n} day with gaps uses the daily balance for estimates. | {n} days with gaps use the daily balance for estimates.",
-    "meter": "Meter",
-    "missingDays": "Missing days",
-    "estimatedDays": "Estimated days",
     "estimates": "≈ marks estimates from 15-minute values; the PDF explains the calculation on its last page.",
-    "tableRows": "{n} rows · tap to expand"
+    "tableRows": "{n} rows · tap to expand",
+    "meterDays": "{missing} missing · {estimated} estimated"
   },
   "date": {
     "prevMonth": "Previous month",

@@ -27,6 +27,12 @@ export interface Quality {
   slots: number
 }
 
+/** Quality facts only one page knows, such as the missing days of a report. */
+export interface QualityNote {
+  title: string
+  rows: { name: string; value: string }[]
+}
+
 export function levelOf(percent: number): Level {
   return levels.find(([min]) => percent >= min)?.[1] ?? 'poor'
 }

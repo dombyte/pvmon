@@ -10,10 +10,10 @@ import { usePolled } from '@/composables/usePolled'
 import { formatDateTime, formatNumber, type Lang } from '@/format'
 import { todayIn } from '@/format/localdate'
 import { useSiteStore } from '@/stores/site'
-import { barFill, summarize, type Level } from './model'
+import { barFill, summarize, type Level, type QualityNote } from './model'
 
-/** The local days the page shows; today without it. */
-const props = defineProps<{ range?: { from: string; to: string } }>()
+/** `range`: the local days the page shows, today without it; `note`: its own details. */
+const props = defineProps<{ range?: { from: string; to: string }; note?: QualityNote }>()
 const { t, locale } = useI18n()
 const lang = computed(() => locale.value as Lang)
 const site = useSiteStore()
@@ -157,10 +157,20 @@ const updateSection = computed<Section>(() => {
     ],
   }
 })
+const noteSection = computed<Section | null>(() => {
+  const n = props.note
+  if (!n) return null
+  const rows = n.rows.map((r) => ({ id: r.name, ...r, color: 'var(--ink-2)' }))
+  return { title: n.title, sum: '', rows }
+})
 const sections = computed(() =>
-  [seriesSection.value, deviceSection.value, estimateSection.value, updateSection.value].filter(
-    (s): s is Section => s !== null,
-  ),
+  [
+    noteSection.value,
+    seriesSection.value,
+    deviceSection.value,
+    estimateSection.value,
+    updateSection.value,
+  ].filter((s): s is Section => s !== null),
 )
 </script>
 
@@ -235,8 +245,8 @@ const sections = computed(() =>
               class="flex min-h-9 items-center gap-2.5 border-t border-line text-sm"
             >
               <span class="size-2 shrink-0 rounded-full" :style="{ background: r.color }" />
-              <span class="min-w-0 flex-1 truncate">{{ r.name }}</span>
-              <span class="tabular-nums">{{ r.value }}</span>
+              <span class="min-w-0 flex-1 py-1">{{ r.name }}</span>
+              <span class="text-right tabular-nums">{{ r.value }}</span>
             </li>
           </ul>
         </section>
