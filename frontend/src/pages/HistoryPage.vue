@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
+import SeriesChips from '@/components/SeriesChips.vue'
 import { useChart } from '@/charts/useChart'
 import { useEnergy } from '@/energy/useEnergy'
 import { formatDayList, formatEnergy, formatPercent, missing, type Lang } from '@/format'
@@ -50,6 +51,15 @@ function toggle(k: HistoryKey): void {
   else if (visible.value.length > 1) next.add(k)
   hidden.value = next
 }
+
+const chipViews = computed(() =>
+  chipKeys(keys.value).map((k) => ({
+    id: k,
+    name: names.value[k],
+    token: tokenOf[k],
+    off: hidden.value.has(k),
+  })),
+)
 
 /** Selected period; a new range selects its newest one. */
 const selected = ref<number | null>(null)
@@ -123,39 +133,43 @@ const summary = computed(() =>
   <Page :title="t('nav.history')" :range="range ? bounds(range) : undefined">
     <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
-    <div v-if="range && site.model" class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-3">
-      <Card class="min-[1024px]:col-span-2">
-        <RangePicker
-          :range="range"
-          :today="today"
-          :phone="phone"
-          :custom="custom"
-          :min="site.model.data_since ?? undefined"
-          @granularity="setGranularity"
-          @length="setLength"
-          @custom="setCustom"
-          @move="move"
+    <RangePicker
+      v-if="range && site.model"
+      :range="range"
+      :today="today"
+      :phone="phone"
+      :custom="custom"
+      :min="site.model.data_since ?? undefined"
+      @granularity="setGranularity"
+      @length="setLength"
+      @custom="setCustom"
+      @move="move"
+    />
+    <div
+      v-if="range && site.model"
+      class="grid flex-1 grid-cols-1 gap-3 min-[1024px]:grid-cols-[minmax(0,1fr)_320px]"
+    >
+      <Card class="flex min-w-0 flex-col">
+        <SeriesChips
+          v-if="!phone"
+          class="mb-3"
+          :chips="chipViews"
+          @toggle="toggle($event as HistoryKey)"
         />
-        <div class="mt-3 flex flex-wrap gap-2">
-          <button
-            v-for="k in chipKeys(keys)"
-            :key="k"
-            type="button"
-            class="flex min-h-8 items-center gap-1.5 rounded-full border border-line px-2.5 text-sm"
-            :class="hidden.has(k) ? 'toggle-off' : 'bg-tile'"
-            :aria-pressed="!hidden.has(k)"
-            @click="toggle(k)"
-          >
-            <span
-              class="size-2.5 rounded-full"
-              :style="{ background: hidden.has(k) ? 'var(--line)' : `var(--${tokenOf[k]})` }"
-            />
-            {{ names[k] }}
-          </button>
+        <p v-if="failed" class="mt-3 text-sm text-ink-2">{{ t('errors.unknown') }}</p>
+        <div
+          ref="scroller"
+          class="flex min-h-64 flex-1 flex-col overflow-x-auto rounded-chip"
+          tabindex="0"
+          :aria-label="t('history.chart')"
+        >
+          <div class="relative min-h-64 flex-1" :style="{ minWidth }">
+            <div ref="el" class="absolute inset-0" role="img" :aria-label="summary" />
+          </div>
         </div>
         <section
           v-if="current"
-          class="mt-3 rounded-control border border-line bg-tile p-3"
+          class="mt-3 border-t border-line pt-3"
           aria-live="polite"
         >
           <div class="mb-2 flex items-baseline justify-between gap-2">
@@ -184,15 +198,12 @@ const summary = computed(() =>
             {{ t('history.openReport') }}
           </RouterLink>
         </section>
-        <p v-if="failed" class="mt-3 text-sm text-ink-2">{{ t('errors.unknown') }}</p>
-        <div
-          ref="scroller"
-          class="mt-3 overflow-x-auto rounded-chip"
-          tabindex="0"
-          :aria-label="t('history.chart')"
-        >
-          <div ref="el" class="h-64 w-full" :style="{ minWidth }" role="img" :aria-label="summary" />
-        </div>
+        <SeriesChips
+          v-if="phone"
+          class="mt-3"
+          :chips="chipViews"
+          @toggle="toggle($event as HistoryKey)"
+        />
         <p class="mt-2 text-xs text-ink-2">{{ phone ? t('history.hintTouch') : t('history.hint') }}</p>
       </Card>
       <Card :title="t('history.sum', { range: rangeLabel(range, lang) })">

@@ -74,20 +74,35 @@ const selectedLabel = computed(() =>
         {{ t('overview.empty.login') }}
       </RouterLink>
     </Card>
-    <div v-if="state && model" class="grid grid-cols-1 gap-4 min-[1440px]:grid-cols-3">
-      <PowerNow v-if="phone" :state="state" @select="selected = $event" />
-      <Card v-else :title="t('flow.title')" class="min-[1440px]:col-span-2">
-        <EnergyFlow :state="state" @select="selected = $event" />
-      </Card>
-      <KpiTiles :rows="energy.rows.value" :phone="phone" :value="today" />
-      <EnergyTable
-        :rows="energy.rows.value"
-        :phone="phone"
-        :value="energy.value"
-        class="min-[1440px]:col-span-2"
-      />
-      <LastDays v-if="phone" :points="lastDays" :keys="trend.keys.value" />
-      <TrendChart v-else :points="trend.points.value" :keys="trend.keys.value" />
+    <!-- Phones and narrow windows stack everything; wide ones put the flow over the
+         trend, beside the figures over the table. -->
+    <div
+      v-if="state && model"
+      class="grid flex-1 grid-cols-1 gap-3"
+      :class="phone ? '' : 'min-[1280px]:grid-cols-[minmax(0,1fr)_470px]'"
+    >
+      <div class="flex min-w-0 flex-col gap-3">
+        <PowerNow v-if="phone" :state="state" @select="selected = $event" />
+        <Card v-else :title="t('flow.title')">
+          <EnergyFlow class="mx-auto max-w-3xl" :state="state" @select="selected = $event" />
+        </Card>
+        <TrendChart
+          v-if="!phone"
+          class="flex-1"
+          :points="trend.points.value"
+          :keys="trend.keys.value"
+        />
+      </div>
+      <div class="flex min-w-0 flex-col gap-3">
+        <KpiTiles :rows="energy.rows.value" :phone="phone" :value="today" />
+        <EnergyTable
+          class="flex-1"
+          :rows="energy.rows.value"
+          :phone="phone"
+          :value="energy.value"
+        />
+        <LastDays v-if="phone" :points="lastDays" :keys="trend.keys.value" />
+      </div>
       <Breakdown
         :node="selected"
         :label="selectedLabel"

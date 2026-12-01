@@ -71,7 +71,7 @@ const day = (d: string) => formatLocalDate(d, lang.value, { weekday: 'short', da
 </script>
 
 <template>
-  <Card :title="title">
+  <Card :title="title" class="flex flex-col">
     <div class="-mt-1 mb-2 flex items-center justify-between gap-2">
       <div class="flex gap-2">
         <button
@@ -93,7 +93,9 @@ const day = (d: string) => formatLocalDate(d, lang.value, { weekday: 'short', da
       <span class="text-xs text-ink-2">{{ t('trend.unit') }}</span>
     </div>
     <p v-if="failed" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
-    <div ref="el" class="h-64 w-full cursor-pointer" role="img" :aria-label="summary" />
+    <div class="relative min-h-52 flex-1">
+      <div ref="el" class="absolute inset-0 cursor-pointer" role="img" :aria-label="summary" />
+    </div>
     <Transition name="pop">
       <div v-if="picked" class="mt-2 rounded-control bg-well p-3" aria-live="polite">
         <div class="flex items-center justify-between gap-2">

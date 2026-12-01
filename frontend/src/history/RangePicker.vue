@@ -56,8 +56,8 @@ function pickCustom(from: string, to: string): void {
 </script>
 
 <template>
-  <div class="flex flex-col gap-3">
-    <div role="tablist" :aria-label="t('history.granularity')" class="grid grid-cols-3 gap-1 rounded-control bg-well p-1">
+  <div class="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-4">
+    <div role="tablist" :aria-label="t('history.granularity')" class="grid grid-cols-3 gap-1 rounded-control bg-well p-1 md:w-80">
       <button
         v-for="g in granularities"
         :key="g"
@@ -82,7 +82,7 @@ function pickCustom(from: string, to: string): void {
       </button>
       <button
         type="button"
-        class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-line bg-tile px-3 text-sm font-semibold tabular-nums"
+        class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-line bg-tile px-3 text-sm font-semibold tabular-nums md:min-w-64 md:px-8"
         aria-haspopup="dialog"
         @click="dialog?.showModal()"
       >
