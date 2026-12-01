@@ -9,6 +9,7 @@ import DateRangeField from '@/components/date/DateRangeField.vue'
 import { formatLocalDate, type Lang } from '@/format'
 import {
   compares,
+  hasFinishedDay,
   presetOf,
   presetRange,
   presets,
@@ -47,6 +48,8 @@ const compareLabel = (c: Compare) =>
       ? t('reports.compare.none')
       : t('reports.compare.lastYear')
 const pick = (p: Preset) => update(presetRange(p, today.value))
+const unavailable = (p: Preset) =>
+  !!today.value && !hasFinishedDay(presetRange(p, today.value).from, today.value)
 const compareOptions = computed(() => compares.map((c) => ({ value: c, label: compareLabel(c) })))
 const compare = computed<Compare>({
   get: () => query.value?.compare ?? 'last_year',
@@ -68,14 +71,19 @@ const period = computed(() =>
             v-for="p in presets"
             :key="p"
             type="button"
-            class="min-h-10 rounded-control border border-line px-3 text-sm"
+            class="min-h-10 rounded-control border border-line px-3 text-sm disabled:opacity-60"
             :class="active === p ? 'toggle-on border-transparent' : 'text-ink-2'"
             :aria-pressed="active === p"
+            :disabled="unavailable(p)"
+            :aria-describedby="unavailable(p) ? 'no-finished-day' : undefined"
             @click="pick(p)"
           >
             {{ presetLabel(p) }}
           </button>
         </div>
+        <p v-if="presets.some(unavailable)" id="no-finished-day" class="text-sm text-ink-2">
+          {{ t('reports.noFinishedDay') }}
+        </p>
         <div v-if="query" class="flex flex-wrap items-end gap-4">
           <div class="flex flex-col gap-1 text-sm">
             <span class="text-ink-2" aria-hidden="true">{{ t('reports.period') }}</span>

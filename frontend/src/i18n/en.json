@@ -268,6 +268,7 @@
     },
     "days": "{n} of {m} days with data",
     "todayExcluded": "today is still running and not included",
+    "noFinishedDay": "A report covers finished days only. A period that starts today is available from tomorrow.",
     "figures": "Key figures",
     "noBase": "no comparison value",
     "points": "pts",
