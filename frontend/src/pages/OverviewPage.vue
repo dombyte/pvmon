@@ -79,7 +79,7 @@ const selectedLabel = computed(() =>
     <div
       v-if="state && model"
       class="grid flex-1 grid-cols-1 gap-3"
-      :class="phone ? '' : 'min-[1280px]:grid-cols-2'"
+      :class="phone ? '' : 'min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(32.5rem,max-content)]'"
     >
       <div class="flex min-w-0 flex-col gap-3">
         <PowerNow v-if="phone" :state="state" @select="selected = $event" />
@@ -93,7 +93,8 @@ const selectedLabel = computed(() =>
           :keys="trend.keys.value"
         />
       </div>
-      <div class="flex min-w-0 flex-col gap-3">
+      <!-- 520 px, wider for large figures, but at most 610 px (30 % above the first width). -->
+      <div class="flex max-w-[38rem] min-w-0 flex-col gap-3">
         <KpiTiles :rows="energy.rows.value" :phone="phone" :value="today" />
         <EnergyTable
           class="flex-1"
