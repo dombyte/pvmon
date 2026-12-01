@@ -44,6 +44,8 @@ const (
 	FlagGap       = 2
 	FlagResetSeen = 4
 	FlagImported  = 8
+	// FlagUnplaced marks a slot of a Span: its stored Wh is not all that flowed in it.
+	FlagUnplaced = 16
 )
 
 // SeriesKey identifies a series by meter and channel.
@@ -92,11 +94,20 @@ type EnergyBucket struct {
 	Flags    int
 }
 
+// Span is energy that flowed somewhere in the slots First..Last, at times that nothing
+// measured (spec 5.3). It is in no bucket.
+type Span struct {
+	SeriesID    int64
+	First, Last int64
+	Wh          float64
+}
+
 // Batch is everything one collector writes in one transaction.
 type Batch struct {
 	Gauges   []GaugeBucket
 	Energy   []EnergyBucket
 	Counters []CounterState
+	Spans    []Span
 	// TodayStart is the first slot of the current local day; writes to earlier slots
 	// invalidate the derived cache of their periods in the same transaction.
 	TodayStart int64
@@ -151,6 +162,8 @@ type ReadStore interface {
 	// absent from the map.
 	SumEnergyMany(ctx context.Context, ids []int64, from, to, closedBefore int64,
 	) (map[int64]EnergySum, error)
+	// Spans returns the spans of several series that overlap the slots [from, to).
+	Spans(ctx context.Context, ids []int64, from, to int64) ([]Span, error)
 	// Carry returns the carried energy (spec 7.4) per series ID; absent = 0.
 	Carry(ctx context.Context, ids []int64) (map[int64]float64, error)
 	// StatusEvents returns a device's status changes in [from, to) (unix ms), newest first

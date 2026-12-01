@@ -3,6 +3,7 @@ package derive
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/storage"
@@ -20,7 +21,11 @@ func (s *Service) total(ctx context.Context, ids map[string]int64) (map[string]A
 	if err != nil {
 		return nil, err
 	}
+	all := Period{From: 0, To: math.MaxInt64}
 	out, err := s.sumParts(ctx, ids, LevelYear, years)
+	if err == nil {
+		err = s.addSpans(ctx, ids, out, all, years)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -63,13 +68,24 @@ func (s *Service) bucketAggs(ctx context.Context, ids map[string]int64, periods 
 			return nil, fmt.Errorf("derive: %w", err)
 		}
 		for _, b := range bs {
-			est := b.Flags&(storage.FlagEstimated|storage.FlagGap) != 0
-			a := Agg{Wh: b.Wh, Data: true, Estimated: est}
-			if b.Flags&storage.FlagGap != 0 {
-				a.Missing = []string{periods[b.Slot-from].Key}
-			}
-			out[b.Slot-from][name] = a
+			out[b.Slot-from][name] = bucketAgg(b, periods[b.Slot-from].Key)
 		}
 	}
 	return out, nil
+}
+
+// bucketAgg is the aggregate of one slot.
+func bucketAgg(b storage.EnergyBucket, key string) Agg {
+	a := Agg{
+		Wh: b.Wh, Data: true,
+		Estimated: b.Flags&(storage.FlagEstimated|storage.FlagGap) != 0,
+	}
+	if b.Flags&(storage.FlagGap|storage.FlagUnplaced) != 0 {
+		a.Missing = []string{key}
+	}
+	if b.Flags&storage.FlagUnplaced != 0 {
+		// Part of what flowed here is in a span: the bucket alone understates.
+		a.Wh, a.Data = 0, false
+	}
+	return a
 }

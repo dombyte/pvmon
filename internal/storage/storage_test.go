@@ -158,6 +158,8 @@ func TestWriteDomains(t *testing.T) {
 		{DomainCollector, "user", false},
 		{DomainDerive, "carry", true},
 		{DomainDerive, "b15_energy", false},
+		{DomainCollector, "unplaced_energy", true},
+		{DomainDerive, "unplaced_energy", false},
 		{DomainConfig, "audit_log", true},
 		{DomainConfig, "session", false},
 		{DomainAuth, "session", true},
@@ -175,6 +177,42 @@ func TestWriteDomains(t *testing.T) {
 		assert.Equal(t, tc.table, de.Table)
 		assert.Contains(t, de.Error(), tc.d.String()+" may not write "+tc.table)
 	}
+}
+
+func TestSpans(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, _ := newStorage(t)
+	c, r := s.Collector(), s.Read()
+	span := Span{SeriesID: 1, First: 10, Last: 20, Wh: 5.5}
+	// A value cached for a day of the span is dropped with the write: its rows are in it.
+	require.NoError(t, s.Derive().CachePut(ctx, 0, s.Derive().CacheGen(),
+		map[string]string{"x|day|1970-01-01": "{}"}))
+	batch := Batch{
+		TodayStart: 1000, Spans: []Span{span},
+		Energy: []EnergyBucket{{SeriesID: 1, Slot: 10, Wh: 1, Flags: FlagUnplaced}},
+	}
+	require.NoError(t, c.Flush(ctx, batch))
+	cached, err := s.Derive().CacheGet(ctx, []string{"x|day|1970-01-01"}, 0)
+	require.NoError(t, err)
+	assert.Empty(t, cached)
+	require.NoError(t, c.Flush(ctx, Batch{Spans: []Span{span}}), "the same span adds up")
+	span.Wh = 11
+	for _, tc := range []struct {
+		from, to int64
+		want     []Span
+	}{{0, 10, nil}, {0, 11, []Span{span}}, {20, 30, []Span{span}}, {21, 30, nil}} {
+		got, err := r.Spans(ctx, []int64{1, 2}, tc.from, tc.to)
+		require.NoError(t, err)
+		assert.Equal(t, tc.want, got, "[%d, %d)", tc.from, tc.to)
+	}
+	inside, err := r.SumEnergy(ctx, 1, 10, 21)
+	require.NoError(t, err)
+	assert.InDelta(t, 12, inside.Wh, 1e-9, "bucket and span")
+	assert.Equal(t, FlagUnplaced, inside.Flags)
+	cut, err := r.SumEnergy(ctx, 1, 10, 20)
+	require.NoError(t, err)
+	assert.InDelta(t, 1, cut.Wh, 1e-9, "a span that reaches outside does not count")
 }
 
 func TestStatus(t *testing.T) {

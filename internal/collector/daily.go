@@ -30,6 +30,7 @@ type Daily struct {
 	seen time.Time // last reading that was not held: the glitch guard counts from there
 	fell bool      // dropped, and the drop has not turned out to be a glitch
 	low  reading   // lowest value since the drop, when it was last read
+	last reading   // value since the drop, when it last changed
 	rose bool      // climbed from low, still below the base
 }
 
@@ -58,6 +59,7 @@ type Group struct {
 	loc       *time.Location
 	last      time.Time // previous poll
 	lastReset time.Time // last confirmed reset (zero = none seen yet)
+	start     time.Time // poll before that reset's drop, if this run saw it without a gap
 	pending   *pendingReset
 	warned    time.Time // lastReset for which a missing reset was reported
 }
@@ -113,6 +115,7 @@ func (g *Group) book(at time.Time, gap bool, readings []Reading, stuck []bool,
 		// member's booking spans it. The start is taken before members get new bases.
 		gap = gap || confirmed.gap
 		from = g.resetFrom(confirmed)
+		g.start = time.Time{}
 	}
 	for i, m := range g.members {
 		if !readings[i].Valid {
@@ -122,10 +125,31 @@ func (g *Group) book(at time.Time, gap bool, readings []Reading, stuck []bool,
 			out[i] = m.update(readings[i].Value, at, gap, false, g.pending != nil)
 			continue
 		}
-		out[i] = m.update(readings[i].Value, at, gap, true, false)
-		out[i].From = from
+		out[i] = g.release(m, readings[i].Value, at, gap, from)
 	}
 	return out
+}
+
+// release books the confirmed reset of one member from from.
+func (g *Group) release(m *Daily, v float64, at time.Time, gap bool, from time.Time) Delta {
+	out := m.update(v, at, gap, true, false)
+	out.From = from
+	if !gap {
+		g.keepBase(m, from)
+	}
+	return out
+}
+
+// keepBase dates the base of a just reset member back to its last change, so the next
+// step covers all the time since then, not only since the confirmation: the reset itself
+// for a member still at 0, else the poll that first read its value.
+func (g *Group) keepBase(m *Daily, from time.Time) {
+	switch {
+	case m.base.v == 0:
+		m.base.at, g.start = from, from
+	case m.last.v == m.base.v:
+		m.base.at = m.last.at
+	}
 }
 
 // resetFrom is where a confirmed reset books its new energy from. Without a gap the reset
@@ -231,11 +255,15 @@ func (g *Group) expectedReset(at time.Time) time.Time {
 	return r
 }
 
-// PeriodStart returns the start of the device day containing at: the last confirmed reset,
-// or before the first one the configured rollover. Energy shown by a daily register belongs
-// to the period since then and is never booked before it.
+// PeriodStart returns the start of the device day containing at: the last confirmed reset
+// (the poll before its drop where a member kept its base there), or before the first one
+// the configured rollover. Energy shown by a daily register belongs to the period since
+// then and is never booked before it.
 func (g *Group) PeriodStart(at time.Time) time.Time {
 	if !g.lastReset.IsZero() && !g.lastReset.After(at) {
+		if !g.start.IsZero() {
+			return g.start
+		}
 		return g.lastReset
 	}
 	r := g.resetTime(at)
@@ -249,11 +277,19 @@ func (d *Daily) dropped(v float64) bool {
 	return d.base.v-v > d.cfg.EffectiveResolution(d.base.v)
 }
 
+// note remembers when the value last changed since a drop.
+func (d *Daily) note(v float64, at time.Time) {
+	if !d.fell || v != d.last.v {
+		d.last = reading{v, at}
+	}
+}
+
 // watch follows the drop of a member. A drop is a glitch when the value returns to its old
 // level in one reading. After a reset the counter climbs from the low value instead, as
 // fast as the max power allows: the drop stays, also when the climb reaches or passes the
 // old value (spec 5.3).
 func (d *Daily) watch(v float64, at time.Time) {
+	d.note(v, at)
 	switch {
 	case !d.fell:
 		d.fell, d.low, d.rose = d.dropped(v), reading{v, at}, false

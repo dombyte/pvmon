@@ -407,6 +407,86 @@ func (_c *MockReadStore_SeriesID_Call) RunAndReturn(run func(ctx context.Context
 	return _c
 }
 
+// Spans provides a mock function for the type MockReadStore
+func (_mock *MockReadStore) Spans(ctx context.Context, ids []int64, from int64, to int64) ([]storage.Span, error) {
+	ret := _mock.Called(ctx, ids, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Spans")
+	}
+
+	var r0 []storage.Span
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []int64, int64, int64) ([]storage.Span, error)); ok {
+		return returnFunc(ctx, ids, from, to)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []int64, int64, int64) []storage.Span); ok {
+		r0 = returnFunc(ctx, ids, from, to)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]storage.Span)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []int64, int64, int64) error); ok {
+		r1 = returnFunc(ctx, ids, from, to)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReadStore_Spans_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Spans'
+type MockReadStore_Spans_Call struct {
+	*mock.Call
+}
+
+// Spans is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []int64
+//   - from int64
+//   - to int64
+func (_e *MockReadStore_Expecter) Spans(ctx any, ids any, from any, to any) *MockReadStore_Spans_Call {
+	return &MockReadStore_Spans_Call{Call: _e.mock.On("Spans", ctx, ids, from, to)}
+}
+
+func (_c *MockReadStore_Spans_Call) Run(run func(ctx context.Context, ids []int64, from int64, to int64)) *MockReadStore_Spans_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []int64
+		if args[1] != nil {
+			arg1 = args[1].([]int64)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReadStore_Spans_Call) Return(spans []storage.Span, err error) *MockReadStore_Spans_Call {
+	_c.Call.Return(spans, err)
+	return _c
+}
+
+func (_c *MockReadStore_Spans_Call) RunAndReturn(run func(ctx context.Context, ids []int64, from int64, to int64) ([]storage.Span, error)) *MockReadStore_Spans_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // StatusEvents provides a mock function for the type MockReadStore
 func (_mock *MockReadStore) StatusEvents(ctx context.Context, device string, from int64, to int64, limit int) ([]storage.StatusEvent, error) {
 	ret := _mock.Called(ctx, device, from, to, limit)

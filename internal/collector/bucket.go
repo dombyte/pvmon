@@ -33,7 +33,10 @@ type Accumulator struct {
 	gauges   map[slotKey]*gaugeAcc
 	energy   map[slotKey]*storage.EnergyBucket
 	counters map[int64]storage.CounterState
+	spans    map[spanKey]float64
 }
+
+type spanKey struct{ series, first, last int64 }
 
 // NewAccumulator returns an empty accumulator.
 func NewAccumulator() *Accumulator {
@@ -41,6 +44,7 @@ func NewAccumulator() *Accumulator {
 		gauges:   map[slotKey]*gaugeAcc{},
 		energy:   map[slotKey]*storage.EnergyBucket{},
 		counters: map[int64]storage.CounterState{},
+		spans:    map[spanKey]float64{},
 	}
 }
 
@@ -77,6 +81,20 @@ func (a *Accumulator) AddEnergy(series int64, e Energy) {
 	eachSlot(e.From, e.To, func(slot int64, part time.Duration) {
 		a.add(slotKey{series, slot}, e.Wh*part.Seconds()/total, e.Flags, e.counterAt(slot))
 	})
+}
+
+// AddSpan books e.Wh as energy of unknown time in (From, To] and flags those slots. The
+// caller books their rows. A span of one slot is exact and goes into its bucket.
+func (a *Accumulator) AddSpan(series int64, e Energy) {
+	first, last := Slot(e.From), Slot(e.To.Add(-time.Nanosecond))
+	if e.From.IsZero() || first >= last {
+		a.add(slotKey{series, last}, e.Wh, e.Flags, nil)
+		return
+	}
+	for slot := first; slot <= last; slot++ {
+		a.add(slotKey{series, slot}, 0, storage.FlagUnplaced, nil)
+	}
+	a.spans[spanKey{series, first, last}] += e.Wh
 }
 
 // AddShaped books e over the slots of (From, To] in proportion to their weight w (energy
@@ -148,7 +166,8 @@ func (a *Accumulator) SetCounter(st storage.CounterState) { a.counters[st.Series
 
 // Empty reports whether nothing is pending.
 func (a *Accumulator) Empty() bool {
-	return len(a.gauges) == 0 && len(a.energy) == 0 && len(a.counters) == 0
+	return len(a.gauges) == 0 && len(a.energy) == 0 && len(a.counters) == 0 &&
+		len(a.spans) == 0
 }
 
 // Batch drains everything pending into one storage batch, sorted for stable writes.
@@ -167,6 +186,15 @@ func (a *Accumulator) Batch(todayStart int64) storage.Batch {
 	for _, c := range a.counters {
 		b.Counters = append(b.Counters, c)
 	}
+	for k, wh := range a.spans {
+		b.Spans = append(b.Spans, storage.Span{
+			SeriesID: k.series, First: k.first, Last: k.last, Wh: wh,
+		})
+	}
+	sort.Slice(b.Spans, func(i, j int) bool {
+		return less(b.Spans[i].SeriesID,
+			b.Spans[i].First, b.Spans[j].SeriesID, b.Spans[j].First)
+	})
 	sort.Slice(b.Gauges, func(i, j int) bool {
 		return less(b.Gauges[i].SeriesID,
 			b.Gauges[i].Slot, b.Gauges[j].SeriesID, b.Gauges[j].Slot)
@@ -182,6 +210,7 @@ func (a *Accumulator) Batch(todayStart int64) storage.Batch {
 	clear(a.gauges)
 	clear(a.energy)
 	clear(a.counters)
+	clear(a.spans)
 	return b
 }
 
@@ -197,6 +226,9 @@ func less(s1, t1, s2, t2 int64) bool {
 func (a *Accumulator) Restore(b storage.Batch) {
 	for _, e := range b.Energy {
 		a.add(slotKey{e.SeriesID, e.Slot}, e.Wh, e.Flags, e.Counter)
+	}
+	for _, s := range b.Spans {
+		a.spans[spanKey{s.SeriesID, s.First, s.Last}] += s.Wh
 	}
 	for _, g := range b.Gauges {
 		k := slotKey{g.SeriesID, g.Slot}

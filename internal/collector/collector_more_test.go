@@ -209,6 +209,29 @@ func (e *env) total(t *testing.T, meter, ch string, from, to time.Time) storage.
 	return tot
 }
 
+func (e *env) buckets(t *testing.T, meter, ch string, from, to time.Time,
+) []storage.EnergyBucket {
+	t.Helper()
+	id, err := e.store.Read().SeriesID(context.Background(),
+		storage.SeriesKey{Meter: meter, Channel: ch})
+	require.NoError(t, err)
+	out, err := e.store.Read().EnergyBuckets(context.Background(), id, collector.Slot(from),
+		collector.Slot(to))
+	require.NoError(t, err)
+	return out
+}
+
+func (e *env) spans(t *testing.T, meter, ch string, from, to time.Time) []storage.Span {
+	t.Helper()
+	id, err := e.store.Read().SeriesID(context.Background(),
+		storage.SeriesKey{Meter: meter, Channel: ch})
+	require.NoError(t, err)
+	out, err := e.store.Read().Spans(context.Background(), []int64{id}, collector.Slot(from),
+		collector.Slot(to))
+	require.NoError(t, err)
+	return out
+}
+
 // runStopped starts c, runs the clock to end and stops c (flushing).
 func (e *env) runStopped(t *testing.T, c *collector.Collector, end time.Time) {
 	t.Helper()

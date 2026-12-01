@@ -64,7 +64,6 @@ func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollRes
 		}
 	}
 	r.bookCounters(b)
-	r.bookShares(b)
 	r.bookIntegrations(b)
 	r.bookNetting(b)
 	r.bookGauges(b)

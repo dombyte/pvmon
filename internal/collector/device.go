@@ -14,9 +14,12 @@ type Source interface {
 	Fetch(ctx context.Context) (profile.Sample, error)
 }
 
-// GapAfter: a poll more than the interval plus this after the last successful one is a
-// gap poll (app not running, clock jump > 5 min; spec 5.2, 5.3).
+// GapAfter is the one limit of what pvmon bridges: a longer time without a reading,
+// between two polls or over a restart, is unmeasured (spec 5.3).
 const GapAfter = 5 * time.Minute
+
+// gapIntervals is the limit of a slow device in intervals: one failed poll is below it.
+const gapIntervals = 2
 
 // deviceRun is the runtime state of one device, owned by the collector goroutine.
 type deviceRun struct {
@@ -156,11 +159,15 @@ func (r *deviceRun) isGap(at time.Time) bool {
 	return r.failed || r.isOutage(at)
 }
 
-// isOutage reports whether the device was not read for longer than a slow cycle (spec 5.2,
-// 5.3). One failed poll in between is a slow cycle.
+// limit is the longest time without a reading that is still bridged. A slow device gets
+// two intervals, so one failed poll never counts.
+func (r *deviceRun) limit() time.Duration { return max(GapAfter, gapIntervals*r.dev.Interval) }
+
+// isOutage reports whether the device was not read for longer than the limit (spec 5.2,
+// 5.3).
 func (r *deviceRun) isOutage(at time.Time) bool {
 	return r.lastOK.IsZero() || at.Before(r.lastOK) ||
-		at.Sub(r.lastOK) > r.dev.Interval+GapAfter
+		at.Sub(r.lastOK) > r.limit()
 }
 
 // noteOutage remembers where an outage began for every counter: the delta that later moves
@@ -187,6 +194,17 @@ func (r *deviceRun) addPower(vals decoded, at time.Time) {
 			}
 			s.Add(p.Num, at)
 		}
+	}
+}
+
+// settle ends the spans that the booking of d at at closed for counter x.
+func (r *deviceRun) settle(x ref, d Delta, baseAt, at time.Time) {
+	if d.ResetSeen {
+		// The booking covered any outage, also when the base stays before this poll.
+		delete(r.gapFrom, x)
+	}
+	if baseAt.Equal(at) {
+		r.rebase(x, at)
 	}
 }
 

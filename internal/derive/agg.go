@@ -1,6 +1,7 @@
 package derive
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/dombyte/pvmon/internal/storage"
@@ -60,4 +61,25 @@ func dayAgg(day string, sm storage.EnergySum, expected int) Agg {
 		a.Missing = []string{day}
 	}
 	return a
+}
+
+// spanAgg adds one span that overlaps p. Inside p and in none of its parts, its energy
+// counts here. A day that holds only a piece of it is incomplete.
+func spanAgg(a Agg, sp storage.Span, p Period, parts []Period) Agg {
+	inside := func(q Period) bool { return sp.First >= q.From && sp.Last < q.To }
+	switch {
+	case inside(p) && !slices.ContainsFunc(parts, inside):
+		return a.Plus(Agg{Wh: sp.Wh, Data: true, Estimated: true})
+	case !inside(p) && len(parts) == 0:
+		return cutDay(a, sp, p)
+	}
+	return a
+}
+
+// cutDay marks a day that a span reaches out of: it is incomplete, and without any data
+// when the span covers all of it.
+func cutDay(a Agg, sp storage.Span, p Period) Agg {
+	covered := sp.First <= p.From && sp.Last >= p.To-1
+	a.Data = a.Data && !covered
+	return a.Plus(Agg{Estimated: true, Missing: []string{p.Key}})
 }

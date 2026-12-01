@@ -42,10 +42,13 @@ func (s *Storage) Read() ReadStore { return &readStore{s: s} }
 // domainTables lists the tables each domain may write (spec 7.5).
 func domainTables() map[Domain][]string {
 	return map[Domain][]string{
-		DomainCollector: {"series", "b15_gauge", "b15_energy", "counter_state", "status_event"},
-		DomainDerive:    {"derived_cache", "carry"},
-		DomainConfig:    {"config_object", "config_setting", "config_history", "audit_log"},
-		DomainAuth:      {"user", "session", "api_token", "audit_log"},
+		DomainCollector: {
+			"series", "b15_gauge", "b15_energy", "unplaced_energy", "counter_state",
+			"status_event",
+		},
+		DomainDerive: {"derived_cache", "carry"},
+		DomainConfig: {"config_object", "config_setting", "config_history", "audit_log"},
+		DomainAuth:   {"user", "session", "api_token", "audit_log"},
 	}
 }
 

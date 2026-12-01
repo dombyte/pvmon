@@ -35,18 +35,48 @@ func (r *deviceRun) bookCounters(b *booking) {
 		if base == nil {
 			continue
 		}
-		if cp.book != nil && bookable(d, read) {
-			r.bookDelta(b, cp, d, base)
+		if to := r.targets(b, cp); len(to) > 0 && bookable(d, read) {
+			r.bookDelta(b, cp, d, base, to)
 		}
-		if baseAt.Equal(b.at) {
-			r.rebase(cp.ref, b.at)
-		}
+		r.settle(cp.ref, d, baseAt, b.at)
 		b.acc.SetCounter(r.counterState(cp, base, baseAt, b.at))
 	}
 }
 
-// bookDelta books a counter delta, shaped by the meter's power where it covers the span.
-func (r *deviceRun) bookDelta(b *booking, cp counterPlan, d Delta, base *float64) {
+// target is one series that a counter delta is booked into.
+type target struct {
+	series storage.SeriesKey
+	part   float64 // of the delta
+	share  bool    // split of a shared counter: estimated, without the raw counter
+}
+
+// targets returns the series of counter cp: its own and every share of it (spec 4.2).
+func (r *deviceRun) targets(b *booking, cp counterPlan) []target {
+	var out []target
+	if cp.book != nil {
+		out = append(out, target{series: *cp.book, part: 1})
+	}
+	var shares []sharePlan
+	for _, sp := range r.plan.shares {
+		if sp.of == cp.ref {
+			shares = append(shares, sp)
+		}
+	}
+	weights, total := shareWeights(b.vals, shares)
+	for i, sp := range shares {
+		part := 1.0 / float64(len(sp.peers)) // no power anywhere: split evenly
+		if total > 0 {
+			part = weights[i] / total
+		}
+		out = append(out, target{series: sp.series, part: part, share: true})
+	}
+	return out
+}
+
+// bookDelta books a counter delta, shaped by the meter's power where it covers the time.
+func (r *deviceRun) bookDelta(b *booking, cp counterPlan, d Delta, base *float64,
+	to []target,
+) {
 	from := b.from[cp.ref]
 	if s, ok := r.shapes[cp.ref]; !ok || !s.covers(from) {
 		from = r.spreadFrom(b, cp.ref, d)
@@ -56,13 +86,72 @@ func (r *deviceRun) bookDelta(b *booking, cp counterPlan, d Delta, base *float64
 		// The slots up to the last booking have their rows; write only what changed.
 		e.From = maxTime(e.From, r.booked[cp.ref])
 	}
-	var w map[int64]float64
-	if s, ok := r.shapes[cp.ref]; ok {
-		w = s.Weights(e.From, e.Wh)
+	w, lost := r.place(cp.ref, e)
+	keys := make([]storage.SeriesKey, len(to))
+	for i, t := range to {
+		keys[i] = t.series
+		b.book(r.ids[t.series], t.of(e), w, t.of(lost))
 	}
-	b.acc.AddShaped(r.ids[*cp.book], e, w)
 	r.booked[cp.ref] = b.at
-	r.markEstimated(b, cp.ref, e.From, *cp.book)
+	r.markEstimated(b, cp.ref, e.From, keys...)
+}
+
+// of is the part of e that belongs to the target.
+func (t target) of(e Energy) Energy {
+	e.Wh *= t.part
+	if t.share {
+		e.Flags, e.Counter = e.Flags|storage.FlagEstimated, nil
+	}
+	return e
+}
+
+// place tells where the delta e of counter x flowed: the weight of each slot from the
+// measured power, and what nothing measured as lost (zero when all of it is known).
+// Energy is never spread over unmeasured time (spec 5.3).
+func (r *deviceRun) place(x ref, e Energy) (map[int64]float64, Energy) {
+	var (
+		w    map[int64]float64
+		lost Energy
+	)
+	if s, ok := r.shapes[x]; ok {
+		w, lost = s.Weights(e.From, e.Wh)
+	}
+	if lost.From.IsZero() && !measured(w, e) {
+		lost = e // no power over the time: nothing places any of it
+	}
+	// Up to the limit the time is bridged, as over failed polls.
+	if e.Wh <= 0 || lost.To.Sub(lost.From) <= r.limit() {
+		return w, Energy{}
+	}
+	// A poll interval before a slot boundary is the same uncertainty: a reset seen at the
+	// first poll of a day must not make the span reach into the day before.
+	if next := SlotStart(Slot(lost.From) + 1); next.Sub(lost.From) <= r.dev.Interval {
+		lost.From = next
+	}
+	return w, lost
+}
+
+// measured reports whether the weights show any flow in the slots of e.
+func measured(w map[int64]float64, e Energy) bool {
+	for slot, x := range w {
+		if x > 0 && slot >= Slot(e.From) && slot <= Slot(e.To) {
+			return true
+		}
+	}
+	return false
+}
+
+// book books e into the slots by weight w. The part of it that is lost, if any, becomes a
+// span over its time.
+func (b *booking) book(series int64, e Energy, w map[int64]float64, lost Energy) {
+	if lost.From.IsZero() {
+		b.acc.AddShaped(series, e, w)
+		return
+	}
+	e.Wh -= lost.Wh
+	b.acc.AddShaped(series, e, w)
+	lost.Flags = e.Flags
+	b.acc.AddSpan(series, lost)
 }
 
 // spreadFrom is where an even spread of delta d starts. Without power, nothing tells when
@@ -117,31 +206,6 @@ func (r *deviceRun) counterState(cp counterPlan, base *float64, at, seen time.Ti
 		st.GapFrom = g.UnixMilli()
 	}
 	return st
-}
-
-// bookShares splits counter deltas over share channels by their (positive) power.
-func (r *deviceRun) bookShares(b *booking) {
-	byOf := map[ref][]sharePlan{}
-	for _, sp := range r.plan.shares {
-		byOf[sp.of] = append(byOf[sp.of], sp)
-	}
-	for of, shares := range byOf {
-		d, read := b.deltas[of]
-		if !bookable(d, read) {
-			continue
-		}
-		weights, total := shareWeights(b.vals, shares)
-		for i, sp := range shares {
-			w := 1.0 / float64(len(sp.peers)) // no power anywhere: split evenly
-			if total > 0 {
-				w = weights[i] / total
-			}
-			b.acc.AddEnergy(r.ids[sp.series], Energy{
-				Wh: d.Wh * w, From: r.spreadFrom(b, of, d), To: b.at,
-				Flags: flagsOf(d) | storage.FlagEstimated,
-			})
-		}
-	}
 }
 
 // shareWeights returns the positive power of each share and the total over all its peers,
@@ -296,7 +360,8 @@ func (r *deviceRun) netPower(b *booking, np *nettingPlan) (float64, bool) {
 
 // bookNet books the net of this poll since the last successful poll and returns that
 // start. Both counters were read there, so their deltas since their bases are the deltas
-// since that poll, also when a counter has not moved for hours.
+// since that poll, also when a counter has not moved for hours. When that poll is further
+// back than the limit, the net is a span: nothing tells when it flowed.
 func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time {
 	from := maxTime(b.from[np.imp], r.lastOK)
 	key, other := np.in, np.out
@@ -304,8 +369,18 @@ func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time 
 		key, other, net = np.out, np.in, -net
 	}
 	// The other direction gets 0 Wh, so both series have complete slots.
-	b.acc.AddEnergy(r.ids[key], Energy{Wh: net, From: from, To: b.at})
-	b.acc.AddEnergy(r.ids[other], Energy{From: from, To: b.at})
+	moved := b.deltas[np.imp].Wh > 0 || b.deltas[np.exp].Wh > 0
+	unknown := moved && b.at.Sub(from) > r.limit()
+	for _, k := range []struct {
+		series storage.SeriesKey
+		wh     float64
+	}{{key, net}, {other, 0}} {
+		e, lost := Energy{Wh: k.wh, From: from, To: b.at}, Energy{}
+		if unknown {
+			lost = e
+		}
+		b.book(r.ids[k.series], e, nil, lost)
+	}
 	return from
 }
 

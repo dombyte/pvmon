@@ -190,18 +190,24 @@ func planCounter(pl *devicePlan, d *site.Device, cs counterSpec) {
 	} else {
 		key := storage.SeriesKey{Meter: m.ID, Channel: r.channel}
 		cp.input, cp.book = key, &key
-		cp.power, cp.sign = ref{r.block, "power"}, powerSign(d, m, r)
 	}
+	// Also a counter without its own series: its shares are placed by its power.
+	cp.power, cp.sign = ref{r.block, "power"}, powerSign(d, m, r)
 	pl.counters = append(pl.counters, cp)
 }
 
 // powerSign is the sign of the block power that flows into counter r of meter m (spec 2),
-// or 0 when the block has no power channel or the role has no direction for r.
+// or 0 when the block has no power channel or the role has no direction for r. Without a
+// meter the role of the block applies.
 func powerSign(d *site.Device, m *site.Meter, r ref) float64 {
 	if _, ok := d.Profile.Blocks[r.block].Channels["power"]; !ok {
 		return 0
 	}
-	switch pos, neg := site.IntegratedChannels(m.Role); r.channel {
+	role := d.Profile.Blocks[r.block].Role
+	if m != nil {
+		role = m.Role
+	}
+	switch pos, neg := site.IntegratedChannels(role); r.channel {
 	case pos:
 		return 1
 	case neg:

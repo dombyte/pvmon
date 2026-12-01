@@ -8,32 +8,62 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// weights is the weight map of s since from.
+func weights(s *Shape, from time.Time) map[int64]float64 {
+	w, _ := s.Weights(from, 0)
+	return w
+}
+
+func TestShapeReportsUnexplainedEnergy(t *testing.T) {
+	t.Parallel()
+	t0 := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	min := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
+	s := NewShape(1)
+	s.Add(400, t0)
+	s.Add(400, min(15))               // 100 Wh measured
+	for _, m := range []int{30, 60} { // two outages, each followed by one reading
+		s.Lose(min(m))
+		s.Add(0, min(m))
+	}
+	w, lost := s.Weights(t0, 250)
+	assert.InDelta(t, 100, w[Slot(t0)], 1e-9)
+	assert.Equal(t, Energy{Wh: 150, From: min(15), To: min(60)}, lost,
+		"what the power does not explain, from the first to the last outage")
+	_, lost = s.Weights(t0, 80)
+	assert.Zero(t, lost.Wh, "never negative")
+	_, lost = s.Weights(min(60), 80)
+	assert.True(t, lost.From.IsZero(), "no outage since from")
+}
+
 func TestShapeIntegratesOneDirection(t *testing.T) {
 	t.Parallel()
 	t0 := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	s := NewShape(-1) // e.g. battery energy_in: negative power charges
-	assert.Nil(t, s.Weights(t0, 0), "nothing covered yet")
+	assert.Nil(t, weights(s, t0), "nothing covered yet")
 	s.Add(-1000, t0)
 	s.Add(-1000, t0) // same instant: ignored
 	s.Add(-1000, t0.Add(30*time.Minute))
 	s.Add(500, t0.Add(45*time.Minute)) // discharging: trapezoid of the clipped part
-	w := s.Weights(t0, 0)
+	w := weights(s, t0)
 	require.NotNil(t, w)
 	assert.InDelta(t, 250, w[Slot(t0)], 1e-9)
 	assert.InDelta(t, 250, w[Slot(t0.Add(15*time.Minute))], 1e-9)
 	assert.InDelta(t, 125, w[Slot(t0.Add(30*time.Minute))], 1e-9, "1 kW → 0 W over 15 min")
-	assert.Nil(t, s.Weights(t0.Add(-time.Minute), 0), "the span before the shape is unknown")
-	late := s.Weights(t0.Add(10*time.Minute), 0)
+	_, lost := s.Weights(t0.Add(-time.Minute), 2000)
+	assert.Equal(t, Energy{Wh: 2000 - 625, From: t0.Add(-time.Minute), To: t0}, lost,
+		"the time before the first reading is unmeasured")
+	late := weights(s, t0.Add(10*time.Minute))
 	assert.InDelta(t, 250.0/3, late[Slot(t0)], 1e-9, "5 of the 15 covered minutes")
 	assert.InDelta(t, 250, late[Slot(t0.Add(15*time.Minute))], 1e-9)
-	assert.InDelta(t, 250, s.Weights(t0, 0)[Slot(t0)], 1e-9, "the shape itself is unchanged")
+	assert.InDelta(t, 250, weights(s, t0)[Slot(t0)], 1e-9, "the shape itself is unchanged")
 	s.Pin() // the reading at 12:30 may have started a reset
-	pinned := s.Weights(t0.Add(30*time.Minute), 0)
+	pinned := weights(s, t0.Add(30*time.Minute))
 	assert.InDelta(t, 125, pinned[Slot(t0.Add(30*time.Minute))], 1e-9,
 		"all of the slot flowed after the pinned reading, not a share by time")
 	s.Cut(t0.Add(45 * time.Minute))
-	assert.Empty(t, s.Weights(t0.Add(45*time.Minute), 0))
-	assert.Nil(t, s.Weights(t0, 0), "a cut forgets the old span")
+	assert.Empty(t, weights(s, t0.Add(45*time.Minute)))
+	_, lost = s.Weights(t0, 10)
+	assert.Equal(t, t0.Add(45*time.Minute), lost.To, "a cut forgets the old span")
 }
 
 func TestAddShaped(t *testing.T) {

@@ -23,6 +23,7 @@ type Reader interface {
 	) (map[int64]storage.EnergySum, error)
 	EnergyBuckets(ctx context.Context, seriesID, from, to int64) ([]storage.EnergyBucket, error)
 	GaugeBuckets(ctx context.Context, seriesID, from, to int64) ([]storage.GaugeBucket, error)
+	Spans(ctx context.Context, ids []int64, from, to int64) ([]storage.Span, error)
 	Carry(ctx context.Context, ids []int64) (map[int64]float64, error)
 	FirstSlot(ctx context.Context) (int64, bool, error)
 }
@@ -301,12 +302,23 @@ func (s *Service) compute(ctx context.Context, ids map[string]int64, level Level
 ) (map[string]Agg, error) {
 	switch level {
 	case LevelMonth:
-		return s.sumParts(ctx, ids, LevelDay, Days(p, s.loc))
+		return s.sumPeriod(ctx, ids, p, LevelDay, Days(p, s.loc))
 	case LevelYear:
-		return s.sumParts(ctx, ids, LevelMonth, Months(p, s.loc))
+		return s.sumPeriod(ctx, ids, p, LevelMonth, Months(p, s.loc))
 	default:
 		return s.day(ctx, ids, p)
 	}
+}
+
+// sumPeriod is p as the sum of its parts plus the spans that only p holds.
+func (s *Service) sumPeriod(ctx context.Context, ids map[string]int64, p Period,
+	level Level, parts []Period,
+) (map[string]Agg, error) {
+	out, err := s.sumParts(ctx, ids, level, parts)
+	if err != nil {
+		return nil, err
+	}
+	return out, s.addSpans(ctx, ids, out, p, parts)
 }
 
 func (s *Service) sumParts(ctx context.Context, ids map[string]int64, level Level,
@@ -346,7 +358,7 @@ func (s *Service) day(ctx context.Context, ids map[string]int64, p Period,
 	for name, id := range ids {
 		out[name] = dayAgg(p.Key, sums[id], expected)
 	}
-	return out, nil
+	return out, s.addSpans(ctx, ids, out, p, nil)
 }
 
 // cacheKey is "<series>|<level>|<period>" (spec 7.1), the form storage invalidates.

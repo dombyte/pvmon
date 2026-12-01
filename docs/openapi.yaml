@@ -793,7 +793,9 @@ components:
               values: { type: array, items: { $ref: "#/components/schemas/EnergyValue" } }
     EnergyValue:
       type: object
-      description: A series with the unit `Wh` has `wh`. A ratio series has `pct`.
+      description: >-
+        A series with the unit `Wh` has `wh`. A ratio series has `pct`. At the level
+        `bucket`, a slot of an outage with unknown timing has no value (`null`).
       required: [period, complete, estimated, missing_days, missing]
       properties:
         period: { type: string }

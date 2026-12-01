@@ -364,13 +364,13 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 
 - A reset is a data event. Time never triggers it, because device clocks drift and often have no NTP and no DST.
 - A drop of a member beyond its resolution is pending. It must persist for 15 min. Meanwhile pvmon holds the members of the group, and the device counter buffers the energy.
-- Then every member of the `reset_group` (all counters of the device reset together) books its value since the reset plus any held pre-reset rise. The booking is spread from the poll before the drop. Nothing is lost or counted twice.
+- Then every member of the `reset_group` (all counters of the device reset together) books its value since the reset plus any held pre-reset rise. The booking is spread from the poll before the drop. Nothing is lost or counted twice. The new base of a member is dated to its last change, so the next step covers all the time since then. For a member that still reads 0, that is the poll before the drop. Otherwise it is the poll that first read the new value. After a gap, the base is dated to the release.
 - After a gap, pvmon places the reset at its expected instant. A restart that already saw the drop counts as a gap. The expected instant is the wall-clock time of the last confirmed reset. Before the first reset it is the `rollover`. It is never before the last reading before the drop. The rest of the old day stays open and never becomes 0.
 - Held polls book nothing. Their slots stay open until the release books them.
 - A member can show the reset but keep its value. Pvmon logs this member as stuck, and it continues normally.
 - A drop that vanishes earlier is a glitch. A drop vanishes when the value returns to its old level in one reading. After a reset the counter climbs from the low value in steps that `max_power` can explain: the drop stays, also when the climb reaches or passes the old value within the 15 min. Such a member books its value since the reset. A register that reads low and then climbs back in steps counts as a reset.
 - A false reset that lasts longer than 15 min ends in an implausible jump. Pvmon holds this jump. It becomes the new base without energy when the next reading confirms it.
-- Pvmon never books the energy of a daily register before the last confirmed reset (`counter_state.reset`). Before the first reset, the limit is the configured `rollover`.
+- Pvmon never books the energy of a daily register before the last confirmed reset (`counter_state.reset`). For a member that kept its base at the poll before the drop, the limit is that poll until a restart. Before the first reset, the limit is the configured `rollover`.
 - Pvmon logs once when no reset occurred for 25 h.
 
 **State for each input series (`counter_state`):**
@@ -392,23 +392,30 @@ Pvmon writes the state in the same transaction as the bucket upsert. The raw bas
 - At least one poll of that device failed since its last successful poll.
 - The app was not running in between.
 
-**Outage.** An outage is a gap poll more than the device interval + 5 min after the last successful poll. After a restart, the last successful poll is `seen`. One failed poll and a quick restart are slow cycles, not outages.
+**Outage.** The limit is 5 min, or two device intervals when that is longer. An outage is a gap poll more than the limit after the last successful poll. After a restart, the last successful poll is `seen`. Failed polls and restarts within the limit are slow cycles, not outages: pvmon bridges them.
 
-**Spreading a counter delta.** A counter delta covers the time since its base exactly. The base is the last reading that changed the value: an unchanged reading keeps it, for `lifetime` and `daily_reset` alike. After a restart, a `lifetime` base starts at `seen`: the power since its last change is not restored, and up to `seen` the counter stood still. A `daily_reset` base keeps its last change, because it limits where a reset is placed. A delta of 0 Wh is booked only since the last booking of the counter, so pvmon writes only the new slots. Netting books the net of a poll since the last successful poll: both counters were read there. Pvmon spreads the delta over the slots of that time:
+**Placing a counter delta.** A counter delta covers the time since its base exactly. The base is the last reading that changed the value: an unchanged reading keeps it, for `lifetime` and `daily_reset` alike. After a restart, a `lifetime` base starts at `seen`: the power since its last change is not restored, and up to `seen` the counter stood still. A `daily_reset` base keeps its last change, because it limits where a reset is placed. A delta of 0 Wh is booked only since the last booking of the counter, so pvmon writes only the new slots. Netting books the net of a poll since the last successful poll: both counters were read there. Pvmon places the delta in the slots of that time. It never spreads energy over unmeasured time: that energy becomes a span (below).
 
-- in proportion to the power of the same block in the direction of the counter (section 2), integrated per slot (trapezoid between polls, bridged over failed polls). A coarse step (for example 0.1 kWh) then lands where the power flowed. An outage is not bridged. The part of the delta that the measured power does not explain is spread evenly over the time of the outages. When the delta is smaller than the measured energy, the measured slots are scaled down.
-- evenly when the block has no power, the power does not cover the whole time (after a restart) or shows no flow in it and in no outage. Without power over the whole time, the even spread starts no earlier than the last poll that read the counter before a restart or an outage: until then the counter stood still. A reset booking starts at the reset.
-- A shared counter (section 4.2) is spread the same way as a counter without power.
+- in proportion to the power of the same block in the direction of the counter (section 2), integrated per slot (trapezoid between polls, bridged over failed polls). A coarse step (for example 0.1 kWh) then lands where the power flowed. An outage is not bridged. When the delta differs from the measured energy and no time is unmeasured, the measured slots are scaled.
+- A shared counter (section 4.2) is split into its shares by the power of the poll that books it. Each share is placed like its counter.
+
+**Unmeasured time.** The time before the first power reading of a run (a restart) and every outage are unmeasured. The part of the delta that the measured power does not explain is a span from the start of the first to the end of the last unmeasured stretch. Several stretches share one span. The whole delta is a span when the measured power shows no flow in its time, or the block has no power.
+
+**Tolerance.** The limit is the only one: it applies to failed polls, restarts, netting and counters without power. A span that covers at most the limit is not needed. Pvmon then books the delta in proportion to the power, or to the time without power. A span that starts at most one interval before a slot boundary starts at that boundary.
+
+**Spans.** A span is energy with a known amount in a known range of slots, but with unknown times inside it (`unplaced_energy`, 7.1). It is in no bucket. Its slots get their rows with the flag `unplaced`; they hold only what pvmon could place. A span within one slot is exact and goes into that bucket.
 
 Every slot of the time gets a row, also with 0 Wh.
 
 The time can start after the base, for example at a daily reset. Pvmon then counts only the part of the first slot's power that is after the start. At a daily reset the start is the poll before the first drop, and pvmon remembers the power up to that poll, so the part is exact. Without that value (the reset is placed in an outage or an earlier run, or after a restart), pvmon takes the part in proportion to the time. The power before the start belongs to the previous period.
 
-**Estimates.** For `lifetime` and `daily_reset`, only the slots from the start of an outage to the poll that books its delta are flagged `estimated`. A delta that falls into one slot is exact and is not flagged. The total is exact, so the affected days stay complete and show ≈. For `none`, the gap stays a gap: pvmon flags the slots from the last successful poll to the current poll `gap`, so the affected days are incomplete.
+**Estimates.** For `lifetime` and `daily_reset`, only the slots from the start of an outage to the poll that books its delta are flagged `estimated`. A delta that falls into one slot is exact and is not flagged. The total is exact: a day that holds the whole time stays complete and shows ≈ (5.4 for spans over midnight). For `none`, the gap stays a gap: pvmon flags the slots from the last successful poll to the current poll `gap`, so the affected days are incomplete.
 
 ### 5.4 Completeness and estimates
 
 - A day of a series is complete when all its slots have energy without `gap` (DST: 92, 96 or 100 slots). The day of a site quantity is complete when the day of every contributing meter is complete.
+- A period holds a span when all slots of the span lie in it. Its energy then counts there. A day that holds only a part of a span is incomplete and does not count it. A day that a span covers entirely has no value. The month, year or lifetime that holds the whole span counts it, and stays incomplete through its days.
+- A slot of a span (`unplaced`) has no value at bucket level. Charts leave a gap there.
 - Pvmon marks incomplete periods (`n/m days`). It never shows them as 0 kWh. Missing periods stay empty in charts.
 - Estimated contributions propagate. These are the `estimated` flag, integrated meters and shared-counter splits. When any input is estimated, the derived value is ≈.
 
@@ -474,7 +481,7 @@ default: // method 2
 }
 switch {
 case gapPoll:
-    bookGapNet(net) // net spread over the gap's buckets; days incomplete
+    bookGapNet(net) // after an outage: a span (5.3)
 case net >= 0:
     imp.add(net)
 default:
@@ -482,7 +489,7 @@ default:
 }
 ```
 
-After an outage, only the net across the gap is known. Pvmon books it as net, and the days are incomplete. Pvmon never books raw counter values. `site/grid_net` is the same in both modes.
+When the last successful poll is more than the limit back (5.3), only the net across that time is known. Pvmon books it as a span in its direction, and the other direction gets a span of 0 Wh (5.3, 5.4). Pvmon never books raw counter values. `site/grid_net` is the same in both modes.
 
 **Detect which mode a meter needs.** The devices view shows this check. It never changes the setting.
 
@@ -516,7 +523,7 @@ SQLite (WAL, one connection) stores only raw data in 15-minute buckets, plus mas
 
 | Class | Tables | Lost if deleted? |
 | --- | --- | --- |
-| Raw data | `b15_gauge`, `b15_energy`, `status_event` | yes |
+| Raw data | `b15_gauge`, `b15_energy`, `unplaced_energy`, `status_event` | yes |
 | Master data | `series`, `counter_state`, `config_*`, `user`, `session`, `api_token`, `audit_log`, `meta` | yes |
 | Carry | `carry` (energy of purged time, for lifetime totals) | yes |
 | Cache | `derived_cache` | no, pvmon recomputes it |
@@ -551,8 +558,15 @@ CREATE TABLE b15_energy (
   series_id INTEGER NOT NULL, slot INTEGER NOT NULL,
   wh INTEGER NOT NULL,                   -- mWh in this bucket (>= 0)
   counter INTEGER,                       -- raw counter at bucket end in mWh; NULL if integrated
-  flags INTEGER NOT NULL DEFAULT 0,      -- 1 estimated, 2 gap, 4 reset_seen, 8 imported
+  flags INTEGER NOT NULL DEFAULT 0,      -- 1 estimated, 2 gap, 4 reset_seen, 8 imported, 16 unplaced
   PRIMARY KEY (series_id, slot)
+) WITHOUT ROWID;
+
+CREATE TABLE unplaced_energy (          -- spans (5.3)
+  series_id INTEGER NOT NULL,
+  first INTEGER NOT NULL, last INTEGER NOT NULL, -- first and last slot
+  wh INTEGER NOT NULL,                   -- mWh
+  PRIMARY KEY (series_id, first, last)
 ) WITHOUT ROWID;
 
 CREATE TABLE counter_state (
@@ -612,12 +626,12 @@ CREATE TABLE audit_log (
 
 - By default, pvmon stores the history of only `power`, `soc` and the energy counters of each meter. Diagnostic channels (string voltages, temperatures, frequency) are live only. To store them, list them in `devices.<id>.history`.
 - Site quantities have no raw rows.
-- Pvmon stores bucket values (`b15_gauge`, `b15_energy`) as fixed-point integers in 1/1000 of their unit (mWh, mW, 0.001 %). This is far below the resolution of any meter. It is about 25 % smaller than `REAL`, and sums are exact. Each flush rounds its share once (at most 0.0005 for each flush and value). Only `storage` converts between the fixed-point form and the unit.
+- Pvmon stores bucket and span values (`b15_gauge`, `b15_energy`, `unplaced_energy`) as fixed-point integers in 1/1000 of their unit (mWh, mW, 0.001 %). This is far below the resolution of any meter. It is about 25 % smaller than `REAL`, and sums are exact. Each flush rounds its share once (at most 0.0005 for each flush and value). Only `storage` converts between the fixed-point form and the unit.
 - Everything else keeps full precision. Rounding for display happens only in the presentation layer.
 
 ### 7.3 Derived cache
 
-- Pvmon caches only closed periods, at day, month and year level. It builds months from cached days and years from cached months. It computes today, the current month and the current year fresh (the current day has at most 96 rows for each series, plus the cached closed days).
+- Pvmon caches only closed periods, at day, month and year level. It builds months from cached days and years from cached months, plus the spans that only the month or year holds (5.4). It computes today, the current month and the current year fresh (the current day has at most 96 rows for each series, plus the cached closed days).
 - A period that ends before the first stored slot has no data and nothing missing. Pvmon answers it without SQL and never caches it.
 - A write to a past slot (gap fill, import, data correction) deletes the cache keys of the day, month, year and lifetime that contain it. The deletion happens in the same transaction as the write.
 - The cache keeps a generation that every invalidation bumps. A cache write is dropped when its computation started under an older generation. A value that was computed before a past-slot write is therefore not stored after it.
@@ -627,7 +641,7 @@ CREATE TABLE audit_log (
 
 ### 7.4 Retention
 
-`storage.retention` deletes whole local days from buckets, status events, audit log and cache. Before it deletes, pvmon adds the purged energy to `carry`. It does this for each raw series and for each derived site quantity, in the same transaction. Lifetime totals therefore stay app-lifetime. `meta.purged_before` records the boundary.
+`storage.retention` deletes whole local days from buckets, spans, status events, audit log and cache. Before it deletes, pvmon adds the purged energy to `carry`. It does this for each raw series and for each derived site quantity, in the same transaction. Lifetime totals therefore stay app-lifetime. `meta.purged_before` records the boundary.
 
 Retention never runs `VACUUM`. New buckets reuse the freed pages, so the file stays about the same size. To shrink the file, run the CLI job `pvmon vacuum` (13). Sessions expire by their own lifetime.
 
@@ -637,7 +651,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 | Writer | May write | Through |
 | --- | --- | --- |
-| collector | `b15_gauge`, `b15_energy`, `counter_state`, `status_event`, `series` (new series) | collector store interface, `livecache` |
+| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series) | collector store interface, `livecache` |
 | derive service | `derived_cache`; `carry` and purges only during retention | derive store interface |
 | config service | `config_*`, `audit_log` | config store interface |
 | auth service | `user`, `session`, `api_token`, `audit_log` | auth store interface |
@@ -645,7 +659,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 | all other components | nothing | read-only interfaces |
 
 - Storage rejects a write outside the domain of the caller with a typed error. A test covers this.
-- A bucket upsert and its `counter_state` are written in one transaction. The raw base and the booked energy therefore always match after a crash (5.3).
+- A bucket upsert, its spans and its `counter_state` are written in one transaction. The raw base and the booked energy therefore always match after a crash (5.3).
 - A write to a past slot deletes the affected `derived_cache` keys in the same transaction (7.3).
 - Only `storage` converts bucket values to the fixed-point form (7.2).
 - Sums run in SQL with explicit slot bounds and one grouped query for each period.
@@ -836,7 +850,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 }
 ```
 
-**Energy value shape:** `{ "period": "2026-11-18", "wh": 6213.4, "complete": true, "estimated": false, "missing_days": 0, "missing": [] }`. `missing` lists the incomplete local days of the period (bucket level: the slot itself). `missing_days` is its length.
+**Energy value shape:** `{ "period": "2026-11-18", "wh": 6213.4, "complete": true, "estimated": false, "missing_days": 0, "missing": [] }`. `missing` lists the incomplete local days of the period (bucket level: the slot itself). A slot of a span has the value `null` (5.4). `missing_days` is its length.
 
 - JSON rounds to 2 decimals. Storage keeps 1/1000 of the unit (section 7.2).
 - A ratio series (unit `%`) has its number in `pct` instead of `wh`.
@@ -1219,7 +1233,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
 **Definitions:**
 
 - Self-sufficiency = (consumption − import) / consumption. Self-consumption rate = (PV − export) / PV. Both come from summed energy, never from averaged ratios.
-- **Time-resolved estimates:** Grid charging of the battery = min(charge, import) per 15-minute bucket. For each bucket, direct grid share = clamp((import − grid charge) / consumption, 0, 1) and battery share = min(1 − direct grid share, discharge / consumption). The grid part of the battery = min(1, Σ grid charge / Σ discharge) over the days of the loadpoint section that have 15-minute values, so bought energy counts once, as grid, also when the battery delivers it. Loadpoint PV energy = Σ loadpoint energy × (1 − direct grid share − grid part × battery share). Without grid charging this is energy × (1 − import / consumption). House PV energy = the same sum for the consumption − loadpoint PV energy, kept within 0 and House; it has no value when House is not positive. A day with gaps uses solar share = clamp(1 − import / consumption, 0, 1) of its daily balance. The report sums these over the period and marks them ≈. A bucket with gaps falls back to the daily balance for that day. The report states this.
+- **Time-resolved estimates:** Grid charging of the battery = min(charge, import) per 15-minute bucket. For each bucket, direct grid share = clamp((import − grid charge) / consumption, 0, 1) and battery share = min(1 − direct grid share, discharge / consumption). The grid part of the battery = min(1, Σ grid charge / Σ discharge) over the days of the loadpoint section that have 15-minute values, so bought energy counts once, as grid, also when the battery delivers it. Loadpoint PV energy = Σ loadpoint energy × (1 − direct grid share − grid part × battery share). Without grid charging this is energy × (1 − import / consumption). House PV energy = the same sum for the consumption − loadpoint PV energy, kept within 0 and House; it has no value when House is not positive. A day with gaps uses solar share = clamp(1 − import / consumption, 0, 1) of its daily balance. The report sums these over the period and marks them ≈. A bucket with gaps or of a span falls back to the daily balance for that day. The report states this.
 - The consumption sources (grid, battery, solar) are capped so that they add up to consumption. The residual is the "balance difference", never "losses".
 - A day counts only with data for every series of the section. The report lists missing days and never counts them as 0 kWh. Ratios that need stable data (battery quotient, balance difference) appear only from 28 complete days.
 - The report keeps standard figures apart from the estimates of this app (≈; CSV columns `_est_kwh`).

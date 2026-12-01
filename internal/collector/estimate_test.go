@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/site"
@@ -32,6 +33,8 @@ type load struct {
 	power func(time.Time) float64
 	wh    float64
 	last  time.Time
+	// extra, if set, is a draw that the counter sees and the power register does not.
+	extra func(time.Time) float64
 	// reset, if set, is when the device restarts its daily counter at 0.
 	reset time.Time
 }
@@ -41,7 +44,11 @@ func (l *load) words(now time.Time) map[int]uint16 {
 		l.wh = 0
 	}
 	if !l.last.IsZero() {
-		l.wh += l.power(now) * now.Sub(l.last).Hours()
+		p := l.power(now)
+		if l.extra != nil {
+			p += l.extra(now)
+		}
+		l.wh += p * now.Sub(l.last).Hours()
 	}
 	l.last = now
 	return map[int]uint16{100: uint16(l.power(now)), 101: uint16(math.Floor(l.wh / 100))}
@@ -171,6 +178,157 @@ func TestResetInsideSlotSplitsByPower(t *testing.T) {
 	// poll of power may lie on either side.
 	after := load * minutes(135).Sub(r.l.reset).Hours()
 	assert.InDelta(t, after, r.slot(t, 120).Wh, 100+load*pollInterval.Hours())
+}
+
+// TestStepAfterResetStartsAtReset: the counter still reads 0 when the reset is confirmed.
+// Its first step then covers the time since the reset, not since the confirmation.
+func TestStepAfterResetStartsAtReset(t *testing.T) {
+	t.Parallel()
+	const load = 300.0 // W: the first step comes 20 min after the reset
+	r := newCoarseRun(t, constant(load))
+	r.l.reset = minutes(128)
+	r.session(t, minutes(210))
+	edge := load*pollInterval.Hours() + 1
+	assert.InDelta(t, load*7/60, r.slot(t, 120).Wh, edge, "the new day before the boundary")
+	for _, m := range []int{135, 150, 165} {
+		assert.InDelta(t, load/4, r.slot(t, m).Wh, edge, "slot %d", m)
+	}
+}
+
+// TestStepBeforeConfirmationKeepsItsTime: the counter steps while the reset is pending.
+// The next step covers the time since that change, not since the confirmation.
+func TestStepBeforeConfirmationKeepsItsTime(t *testing.T) {
+	t.Parallel()
+	const load = 600.0 // W: steps 10 and 20 min after the reset, confirmation after 15
+	r := newCoarseRun(t, constant(load))
+	r.l.reset = minutes(121)
+	r.session(t, minutes(180))
+	assert.InDelta(t, load*14/60, r.slot(t, 120).Wh, 10, "the new day before the boundary")
+	assert.InDelta(t, load/4, r.slot(t, 135).Wh, 10)
+}
+
+// TestResetEndsAnEarlierOutage: a counter stands still from before an outage until the
+// reset. Its first step of the new day does not cover that outage.
+func TestResetEndsAnEarlierOutage(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, func(now time.Time) float64 {
+		if now.Before(minutes(30)) || !now.Before(minutes(150)) {
+			return 600
+		}
+		return 0
+	})
+	r.failFrom, r.fail = minutes(60), minutes(80)
+	r.l.reset = minutes(120)
+	r.session(t, minutes(195))
+	for _, m := range []int{150, 165, 180} {
+		assert.Zero(t, r.slot(t, m).Flags&storage.FlagEstimated, "slot %d", m)
+	}
+}
+
+// TestOutageWhileResetPending: a short outage inside the 15 min of a pending reset. What
+// the power does not explain there is a span, never lost.
+func TestOutageWhileResetPending(t *testing.T) {
+	t.Parallel()
+	const load = 4000.0 // W
+	r := newCoarseRun(t, constant(load))
+	r.l.reset = minutes(121)
+	r.failFrom, r.fail = minutes(129), minutes(135).Add(30*time.Second)
+	r.session(t, minutes(180))
+	tot := r.e.total(t, "backup", "energy_in", minutes(120), minutes(180))
+	assert.InDelta(t, load*59/60, tot.Wh, 100+load*pollInterval.Hours())
+	require.Len(t, r.e.spans(t, "backup", "energy_in", minutes(120), minutes(180)), 1)
+}
+
+// TestCounterWithoutFlowInPowerIsASpan: the counter steps while the power reads 0. Nothing
+// tells when that energy flowed, so no slot gets a share of it.
+func TestCounterWithoutFlowInPowerIsASpan(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, constant(0))
+	r.l.extra = func(now time.Time) float64 { return 200 } // draw below the power register
+	r.session(t, minutes(65))
+	spans := r.e.spans(t, "backup", "energy_in", moreStart, minutes(75))
+	require.NotEmpty(t, spans)
+	for _, b := range r.e.buckets(t, "backup", "energy_in", moreStart, minutes(60)) {
+		assert.Zero(t, b.Wh, "slot %d", b.Slot)
+	}
+}
+
+// TestRestartKeepsOnlyTheMeasuredPart: after a restart the power measured since then places
+// its energy; what flowed while pvmon was stopped stays a span.
+func TestRestartKeepsOnlyTheMeasuredPart(t *testing.T) {
+	t.Parallel()
+	const load = 1200.0 // W: one counter step each 5 min
+	r := newCoarseRun(t, constant(load))
+	r.session(t, minutes(20))
+	r.idle(minutes(50))
+	r.session(t, minutes(90))
+	spans := r.e.spans(t, "backup", "energy_in", moreStart, minutes(90))
+	require.Len(t, spans, 1)
+	assert.InDelta(t, load/2, spans[0].Wh, 110, "30 min stopped")
+	assert.Equal(t, collector.Slot(minutes(45)), spans[0].Last, "ends at the restart")
+	assert.InDelta(t, load/4, r.slot(t, 60).Wh, 100, "measured again")
+}
+
+// TestShareOfUnmeteredCounterFollowsItsPower: only a string has a meter. Its share is
+// still placed by the power of the parent block, not kept as a span.
+func TestShareOfUnmeteredCounterFollowsItsPower(t *testing.T) {
+	t.Parallel()
+	const profile = profHead + `  pv:
+    role: pv
+    channels:
+      power: { addr: 100, type: u16, unit: W }
+      energy_out: { addr: 101, type: u16, scale: 0.1, unit: kWh, counter: daily_reset,
+        reset_group: daily, resolution: 0.1 }
+  pv1:
+    role: pv
+    channels:
+      power: { addr: 100, type: u16, unit: W }
+      energy_out: { derive: share, of: pv.energy_out, by: power }
+  grid:
+    role: grid
+    channels:
+      power: { addr: 104, type: i32, unit: W }
+`
+	e := newEnv(t, moreStart)
+	r := &coarseRun{
+		e: e, s: oneDevice(t, profile, site.DeviceSpec{Unit: 1}, "pv1", "grid"),
+		l: &load{power: constant(1200)},
+	}
+	r.session(t, minutes(60))
+	assert.Empty(t, e.spans(t, "pv1", "energy_out", moreStart, minutes(60)))
+	got := e.total(t, "pv1", "energy_out", minutes(15), minutes(30))
+	assert.InDelta(t, 300, got.Wh, 100)
+}
+
+// TestOneLimit: failed polls and a restart are bridged up to GapAfter and are unmeasured
+// beyond it, also across a slot boundary.
+func TestOneLimit(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		down    time.Duration
+		restart bool
+		spans   bool
+	}{
+		"failed polls": {down: 4 * time.Minute},
+		"restart":      {down: 4 * time.Minute, restart: true},
+		"long failure": {down: 7 * time.Minute, spans: true},
+		"long restart": {down: 7 * time.Minute, restart: true, spans: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newCoarseRun(t, constant(6000)) // a step each minute
+			from := minutes(30).Add(-c.down / 2)
+			if c.restart {
+				r.session(t, from)
+				r.idle(from.Add(c.down))
+			} else {
+				r.failFrom, r.fail = from, from.Add(c.down)
+			}
+			r.session(t, minutes(60))
+			got := r.e.spans(t, "backup", "energy_in", moreStart, minutes(60))
+			assert.Equal(t, c.spans, len(got) > 0, "%v", got)
+		})
+	}
 }
 
 // TestShortFailureIsNotEstimated: one failed poll is a slow cycle, not an outage.

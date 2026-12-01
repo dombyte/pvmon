@@ -5,13 +5,15 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
+	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/storage"
 )
 
 // TestOutageEnergyStaysInOutage: the counter is idle, then the load runs only while the
-// device cannot be read. The energy lands in the flagged outage slots, not on the last
-// slot where power was measured.
+// device cannot be read. The energy is kept as a span of the outage: not on the last slot
+// where power was measured, and not spread over the slots.
 func TestOutageEnergyStaysInOutage(t *testing.T) {
 	t.Parallel()
 	r := newCoarseRun(t, func(now time.Time) float64 {
@@ -30,7 +32,17 @@ func TestOutageEnergyStaysInOutage(t *testing.T) {
 	// The outage starts in the last of these slots, so only that one is flagged.
 	assert.Zero(t, r.e.total(t, "backup", "energy_in", moreStart, minutes(45)).Flags&
 		storage.FlagEstimated)
-	outage := r.e.total(t, "backup", "energy_in", minutes(60), minutes(90))
-	assert.InDelta(t, 2000, outage.Wh, 101)
-	assert.NotZero(t, outage.Flags&storage.FlagEstimated)
+	// Nothing measured when it flowed: it is a span over the outage, not part of a slot.
+	// The last successful poll was less than an interval before minute 60, so the span
+	// starts with that slot.
+	slots := r.e.buckets(t, "backup", "energy_in", minutes(45), minutes(105))
+	for _, b := range slots[1:4] {
+		assert.NotZero(t, b.Flags&storage.FlagUnplaced, "slot %d", b.Slot)
+		assert.Less(t, b.Wh, 1.0, "slot %d", b.Slot)
+	}
+	spans := r.e.spans(t, "backup", "energy_in", minutes(45), minutes(105))
+	require.Len(t, spans, 1)
+	assert.InDelta(t, 2000, spans[0].Wh, 101)
+	assert.Equal(t, collector.Slot(minutes(60)), spans[0].First)
+	assert.Equal(t, collector.Slot(minutes(90)), spans[0].Last)
 }
