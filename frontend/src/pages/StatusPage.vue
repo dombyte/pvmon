@@ -55,7 +55,6 @@ const dayLink = (id: string) => (day: string) => ({
 
 <template>
   <Page :title="t('nav.status')">
-    <p class="-mt-3 text-sm text-ink-2">{{ t('status.subtitle', { n }) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <StatusLegend />
@@ -103,6 +102,7 @@ const dayLink = (id: string) => (day: string) => ({
           />
         </li>
       </ul>
+      <p class="border-t border-line pt-3 text-xs text-ink-2">{{ t('status.subtitle', { n }) }}</p>
     </Card>
   </Page>
 </template>

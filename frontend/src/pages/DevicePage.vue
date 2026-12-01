@@ -38,11 +38,14 @@ watch(device, async (d) => {
 
 <template>
   <Page :title="device?.id ?? id">
-    <RouterLink :to="{ name: 'devices' }" class="-mt-3 flex items-center gap-1 text-sm text-accent">
+    <RouterLink
+      :to="{ name: 'devices' }"
+      class="flex min-h-11 items-center gap-1 self-start rounded-control border border-line bg-tile px-3 text-sm"
+    >
       <ChevronLeft :size="16" aria-hidden="true" />{{ t('nav.devices') }}
     </RouterLink>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
-    <div v-if="device" class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-3">
+    <div v-if="device" class="grid grid-cols-1 gap-3 min-[1024px]:grid-cols-3">
       <Card :title="t('devices.info')">
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           <dt class="text-ink-2">{{ t('devices.stateLabel') }}</dt>
