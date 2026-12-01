@@ -392,13 +392,16 @@ Pvmon writes the state in the same transaction as the bucket upsert. The raw bas
 - At least one poll of that device failed since its last successful poll.
 - The app was not running in between.
 
-**Outage.** An outage is a gap poll more than the device interval + 5 min after the last successful poll. After a restart, the last successful poll is `seen`. One failed poll and a quick restart are slow cycles, not outages.
+**Outage.** The limit is 5 min, or two device intervals when that is longer. An outage is a gap poll more than the limit after the last successful poll. After a restart, the last successful poll is `seen`. Failed polls and restarts within the limit are slow cycles, not outages: pvmon bridges them.
 
-**Placing a counter delta.** A counter delta covers the time since its base exactly. The base is the last reading that changed the value: an unchanged reading keeps it, for `lifetime` and `daily_reset` alike. After a restart, a `lifetime` base starts at `seen`: the power since its last change is not restored, and up to `seen` the counter stood still. A `daily_reset` base keeps its last change, because it limits where a reset is placed. A delta of 0 Wh is booked only since the last booking of the counter, so pvmon writes only the new slots. Netting books the net of a poll since the last successful poll: both counters were read there. Pvmon places the delta in the slots of that time. Energy that flowed in an outage at unknown times is never spread over them: it becomes a span (below).
+**Placing a counter delta.** A counter delta covers the time since its base exactly. The base is the last reading that changed the value: an unchanged reading keeps it, for `lifetime` and `daily_reset` alike. After a restart, a `lifetime` base starts at `seen`: the power since its last change is not restored, and up to `seen` the counter stood still. A `daily_reset` base keeps its last change, because it limits where a reset is placed. A delta of 0 Wh is booked only since the last booking of the counter, so pvmon writes only the new slots. Netting books the net of a poll since the last successful poll: both counters were read there. Pvmon places the delta in the slots of that time. It never spreads energy over unmeasured time: that energy becomes a span (below).
 
-- in proportion to the power of the same block in the direction of the counter (section 2), integrated per slot (trapezoid between polls, bridged over failed polls). A coarse step (for example 0.1 kWh) then lands where the power flowed. An outage is not bridged. The part of the delta that the measured power does not explain is a span from the start of the first to the end of the last outage in that time. Several outages share one span. When the delta is smaller than the measured energy, the measured slots are scaled down.
-- as one span over the whole time when it covers an outage and the block has no power or the power does not cover the whole time (after a restart). A shared counter (section 4.2) is split into one span per share, by the power of the poll that books it.
-- evenly when the time covers no outage and the block has no power, the power does not cover the whole time or shows no flow in it. Without power over the whole time, the even spread starts no earlier than the last poll that read the counter before a restart: until then the counter stood still. A reset booking without a gap starts at the reset. A shared counter without an outage is spread the same way.
+- in proportion to the power of the same block in the direction of the counter (section 2), integrated per slot (trapezoid between polls, bridged over failed polls). A coarse step (for example 0.1 kWh) then lands where the power flowed. An outage is not bridged. When the delta differs from the measured energy and no time is unmeasured, the measured slots are scaled.
+- A shared counter (section 4.2) is split into its shares by the power of the poll that books it. Each share is placed like its counter.
+
+**Unmeasured time.** The time before the first power reading of a run (a restart) and every outage are unmeasured. The part of the delta that the measured power does not explain is a span from the start of the first to the end of the last unmeasured stretch. Several stretches share one span. The whole delta is a span when the measured power shows no flow in its time, or the block has no power.
+
+**Tolerance.** The limit is the only one: it applies to failed polls, restarts, netting and counters without power. A span that covers at most the limit is not needed. Pvmon then books the delta in proportion to the power, or to the time without power. A span that starts at most one interval before a slot boundary starts at that boundary.
 
 **Spans.** A span is energy with a known amount in a known range of slots, but with unknown times inside it (`unplaced_energy`, 7.1). It is in no bucket. Its slots get their rows with the flag `unplaced`; they hold only what pvmon could place. A span within one slot is exact and goes into that bucket.
 
@@ -486,7 +489,7 @@ default:
 }
 ```
 
-After an outage, only the net across the gap is known. Pvmon books it as a span in its direction, and the other direction gets a span of 0 Wh (5.3, 5.4). Pvmon never books raw counter values. `site/grid_net` is the same in both modes.
+When the last successful poll is more than the limit back (5.3), only the net across that time is known. Pvmon books it as a span in its direction, and the other direction gets a span of 0 Wh (5.3, 5.4). Pvmon never books raw counter values. `site/grid_net` is the same in both modes.
 
 **Detect which mode a meter needs.** The devices view shows this check. It never changes the setting.
 

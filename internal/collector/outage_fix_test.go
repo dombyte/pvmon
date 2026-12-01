@@ -33,15 +33,16 @@ func TestOutageEnergyStaysInOutage(t *testing.T) {
 	assert.Zero(t, r.e.total(t, "backup", "energy_in", moreStart, minutes(45)).Flags&
 		storage.FlagEstimated)
 	// Nothing measured when it flowed: it is a span over the outage, not part of a slot.
-	// The outage starts at the last successful poll, in the slot of minute 45.
+	// The last successful poll was less than an interval before minute 60, so the span
+	// starts with that slot.
 	slots := r.e.buckets(t, "backup", "energy_in", minutes(45), minutes(105))
-	for _, b := range slots[:4] {
+	for _, b := range slots[1:4] {
 		assert.NotZero(t, b.Flags&storage.FlagUnplaced, "slot %d", b.Slot)
 		assert.Less(t, b.Wh, 1.0, "slot %d", b.Slot)
 	}
 	spans := r.e.spans(t, "backup", "energy_in", minutes(45), minutes(105))
 	require.Len(t, spans, 1)
 	assert.InDelta(t, 2000, spans[0].Wh, 101)
-	assert.Equal(t, collector.Slot(minutes(45)), spans[0].First)
+	assert.Equal(t, collector.Slot(minutes(60)), spans[0].First)
 	assert.Equal(t, collector.Slot(minutes(90)), spans[0].Last)
 }

@@ -545,7 +545,12 @@ Gaps between this document and the repository:
 - **Old estimates.** Databases written before outages were told apart from slow cycles flag `estimated` after every failed poll and restart. Their coarse counter steps are spread evenly, and they keep 0 Wh slots before the first poll of a daily counter. A `backfill` (not built) can reshape them from `b15_gauge`.
 - **Reset in the middle of a slot.** When pvmon did not see the poll before the drop (the reset is placed in an outage or an earlier run, or pvmon restarted before the confirmation), the first slot of a reset booking is split by time only (`shortcut:` in `collector.Shape.after`). When the power changes around the reset, energy can move to the next slot. The total is exact.
 - **Restarts in short windows.** A pending daily reset and the held net of netting method 1 are not persisted. A restart before the reset is confirmed, after the new day passed the old value, loses the old value. A restart loses less than 2 Wh of held net.
-- **Old outage spreads.** Databases written before outages became spans keep the energy of an outage spread over its slots. No `backfill` (not built) rewrites them.
+- **Old outage spreads.** Databases written before outages became spans keep the energy of outages, restarts and counters without power spread over its slots. No `backfill` (not built) rewrites them.
+- **Bridged time across a slot boundary.** pvmon bridges up to the limit of SPEC.md section 5.3. Up to the energy of that time can then be in the adjacent slot. After a restart, pvmon has no earlier power reading. All the energy of the restart then goes into the slots measured after it. At 5 min, this is about 250 Wh at 3 kW. The totals are exact. The behaviour stays for now. These options were discussed:
+  - A: Make a span of each unmeasured stretch that crosses a slot boundary. No interruption then moves energy. The slots become gaps.
+  - B: Keep the bridge and persist the last power reading. A restart then splits the energy between the two sides.
+  - C (recommended): B, but bridge across a boundary only up to a set energy, for example 50 Wh. Make a span of a larger amount.
+- **Span queries.** `Spans` reads every span of a series before the end of the range. A counter without power adds many spans, so this query grows with its history.
 - **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
 - **Old reset bases.** Databases written before a reset base was dated to the last change spread the first steps after a reset from the confirmation. The day totals are exact.
 - **Fast climb after a reset.** A new day that reaches the old value in one reading counts as a glitch.

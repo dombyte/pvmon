@@ -74,18 +74,18 @@ func (s *Shape) covers(from time.Time) bool {
 	return !s.since.IsZero() && !s.since.After(from)
 }
 
-// Weights returns the weight per slot of the time since from for a delta of total Wh when
-// the shape covers all of that time, else nil. The first slot counts only with its part
-// after from: after a counter reset the power before it belongs to the previous period.
-// That part is exact when from is pinned. Energy that the measured power does not explain
-// flowed in the outages at unknown times: it is returned as lost.
+// Weights returns the weight per slot of the measured power since from for a delta of
+// total Wh, or nil without any reading. The first slot counts only with its part after
+// from: after a counter reset the power before it belongs to the previous period. That
+// part is exact when from is pinned. Energy that the measured power does not explain
+// flowed while nothing was measured: it is returned as lost, with that time.
 func (s *Shape) Weights(from time.Time, total float64) (map[int64]float64, Energy) {
-	if !s.covers(from) {
+	if s.since.IsZero() {
 		return nil, Energy{}
 	}
 	w := maps.Clone(s.wh)
 	first := Slot(from)
-	if x, ok := w[first]; ok {
+	if x, ok := w[first]; ok && s.covers(from) {
 		w[first] = s.after(from, x)
 	}
 	return w, s.unexplained(w, from, total)
@@ -105,8 +105,9 @@ func (s *Shape) after(from time.Time, x float64) float64 {
 }
 
 // unexplained returns the part of total above the measured weights since from, over the
-// time from the first to the last outage since then (zero without an outage). Several
-// outages share it: nothing tells how it splits between them.
+// time from the first to the last unmeasured stretch since then (zero without one): the
+// time before the first reading and every outage. Several stretches share it: nothing
+// tells how it splits between them.
 func (s *Shape) unexplained(w map[int64]float64, from time.Time, total float64) Energy {
 	for slot, x := range w {
 		if slot >= Slot(from) {
@@ -114,7 +115,7 @@ func (s *Shape) unexplained(w map[int64]float64, from time.Time, total float64) 
 		}
 	}
 	var out Energy
-	for _, l := range s.lost {
+	for _, l := range s.unmeasured(from) {
 		if !l.to.After(from) {
 			continue
 		}
@@ -127,4 +128,13 @@ func (s *Shape) unexplained(w map[int64]float64, from time.Time, total float64) 
 		out.Wh = max(0, total)
 	}
 	return out
+}
+
+// unmeasured returns the stretches since from without power readings: the time before the
+// first reading and the outages.
+func (s *Shape) unmeasured(from time.Time) []span {
+	if s.covers(from) {
+		return s.lost
+	}
+	return append([]span{{from, s.since}}, s.lost...)
 }

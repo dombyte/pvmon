@@ -49,7 +49,9 @@ func TestShapeIntegratesOneDirection(t *testing.T) {
 	assert.InDelta(t, 250, w[Slot(t0)], 1e-9)
 	assert.InDelta(t, 250, w[Slot(t0.Add(15*time.Minute))], 1e-9)
 	assert.InDelta(t, 125, w[Slot(t0.Add(30*time.Minute))], 1e-9, "1 kW → 0 W over 15 min")
-	assert.Nil(t, weights(s, t0.Add(-time.Minute)), "the span before the shape is unknown")
+	_, lost := s.Weights(t0.Add(-time.Minute), 2000)
+	assert.Equal(t, Energy{Wh: 2000 - 625, From: t0.Add(-time.Minute), To: t0}, lost,
+		"the time before the first reading is unmeasured")
 	late := weights(s, t0.Add(10*time.Minute))
 	assert.InDelta(t, 250.0/3, late[Slot(t0)], 1e-9, "5 of the 15 covered minutes")
 	assert.InDelta(t, 250, late[Slot(t0.Add(15*time.Minute))], 1e-9)
@@ -60,7 +62,8 @@ func TestShapeIntegratesOneDirection(t *testing.T) {
 		"all of the slot flowed after the pinned reading, not a share by time")
 	s.Cut(t0.Add(45 * time.Minute))
 	assert.Empty(t, weights(s, t0.Add(45*time.Minute)))
-	assert.Nil(t, weights(s, t0), "a cut forgets the old span")
+	_, lost = s.Weights(t0, 10)
+	assert.Equal(t, t0.Add(45*time.Minute), lost.To, "a cut forgets the old span")
 }
 
 func TestAddShaped(t *testing.T) {

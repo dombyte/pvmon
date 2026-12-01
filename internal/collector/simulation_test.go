@@ -502,7 +502,13 @@ func (s *sim) checkFlags(bad *problems, sr series, slot int64, at string) {
 	// flags every slot from the outage start to then.
 	mayEstimate := sr.integrated || sr.shared || s.afterOutage(slot)
 	bad.addf(!mayEstimate && flags&storage.FlagEstimated != 0, "%s flagged estimated", at)
-	bad.addf(!s.afterOutage(slot) && flags&storage.FlagUnplaced != 0, "%s in a span", at)
+	bad.addf(!s.mayBeUnplaced(sr, slot) && flags&storage.FlagUnplaced != 0, "%s in a span", at)
+}
+
+// mayBeUnplaced: after an outage, and without power, where nothing places a step that
+// covers more than the limit.
+func (s *sim) mayBeUnplaced(sr series, slot int64) bool {
+	return !sr.shaped && !sr.shared || s.afterOutage(slot)
 }
 
 func (s *sim) mayGap(sr series) bool { return sr.integrated && s.interrupted() }

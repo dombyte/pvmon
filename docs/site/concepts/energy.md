@@ -26,8 +26,11 @@ total values from these intervals.
 - pvmon does not show missing data as 0. A chart shows a gap.
 - An incomplete period shows the number of complete days, as `n/m days`.
 - The mark ≈ shows an estimate.
-- After an outage, a counter shows how much energy flowed, but not when. pvmon does not
-  distribute this energy over the outage time. The day view shows a gap there.
+- pvmon bridges failed readings and restarts of up to 5 minutes. For a device with an
+  interval of more than 150 seconds, the limit is two intervals.
+- After a longer time without a reading, a counter shows how much energy flowed, but not
+  when. The same applies to a counter without a power value. pvmon does not distribute this
+  energy over that time. The day view shows a gap there.
 - The day, month, year and lifetime values include this energy.
 - If the outage includes midnight, the days are incomplete and do not include it. The month,
   year or lifetime that contains the complete outage includes it.
