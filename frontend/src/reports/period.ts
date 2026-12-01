@@ -35,6 +35,9 @@ export function presetRange(p: Preset, today: LocalDate): { from: LocalDate; to:
   }
 }
 
+/** Whether a range starting at `from` has a finished day; today alone gives a 400. */
+export const hasFinishedDay = (from: LocalDate, today: LocalDate) => from < today
+
 /** The preset whose days equal from..to, if any. */
 export function presetOf(from: string, to: string, today: LocalDate): Preset | null {
   return (
@@ -51,7 +54,7 @@ export function reportQuery(q: Record<string, unknown>, today: LocalDate): Repor
   const fallback = presetRange('last_month', today)
   let from = str(q.from)
   let to = str(q.to)
-  if (!parseLocalDate(from) || !parseLocalDate(to) || from > to || to > today) {
+  if (!parseLocalDate(from) || !parseLocalDate(to) || from > to || to > today || !hasFinishedDay(from, today)) {
     ;({ from, to } = fallback)
   }
   const c = str(q.compare)

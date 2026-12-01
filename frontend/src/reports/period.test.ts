@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { presetOf, presetRange, reportQuery } from './period'
+import { hasFinishedDay, presetOf, presetRange, reportQuery } from './period'
 
 describe('report periods', () => {
   const today = '2026-11-20'
@@ -44,5 +44,14 @@ describe('report periods', () => {
       compare: 'last_year',
     })
     expect(reportQuery({ from: ['a'] }, today).from).toBe('2026-10-01')
+  })
+
+  it('rejects periods that start today', () => {
+    const has = (p: 'this_month' | 'this_year', day: string) =>
+      hasFinishedDay(presetRange(p, day).from, day)
+    expect(has('this_month', '2026-12-01')).toBe(false)
+    expect(has('this_year', '2026-12-01')).toBe(true)
+    expect(has('this_year', '2027-01-01')).toBe(false)
+    expect(reportQuery({ from: today, to: today }, today).from).toBe('2026-10-01')
   })
 })

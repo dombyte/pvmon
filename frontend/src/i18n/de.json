@@ -268,6 +268,7 @@
     },
     "days": "{n} von {m} Tagen mit Daten",
     "todayExcluded": "Heute läuft noch und ist nicht enthalten",
+    "noFinishedDay": "Ein Bericht umfasst nur abgeschlossene Tage. Ein Zeitraum, der heute beginnt, ist ab morgen verfügbar.",
     "figures": "Kennzahlen",
     "noBase": "kein Vergleichswert",
     "points": "Pkt.",
