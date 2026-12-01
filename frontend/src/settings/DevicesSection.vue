@@ -4,6 +4,7 @@
 import { ChevronDown, Download, Lock, Plus } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
 import { downloadConfig, errorKey, fetchConfig, fetchProfiles } from '@/api/client'
 import Card from '@/components/Card.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
@@ -22,6 +23,8 @@ const props = defineProps<{ add?: boolean }>()
 const emit = defineEmits<{ saved: [] }>()
 const { t } = useI18n()
 const site = useSiteStore()
+const route = useRoute()
+const router = useRouter()
 const w = createWizard()
 const loaded = ref(false)
 const error = ref<string | null>(null)
@@ -65,8 +68,13 @@ const info = (d: DraftObject) =>
 const unreadable = (d: DraftObject) =>
   w.orig.value.find((o) => o.kind === 'device' && o.id === d.id)?.unreadable ?? []
 
-function done(): void {
+/** Leaves the add flow; the address stops asking for it, so a reload shows the list. */
+function leave(): void {
   adding.value = false
+  if (route.query.add) void router.replace({ query: { ...route.query, add: undefined } })
+}
+function done(): void {
+  leave()
   saved.value = true
   emit('saved')
 }
@@ -90,7 +98,7 @@ async function exportConfig(): Promise<void> {
     <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <template v-if="loaded">
       <p v-if="saved" class="text-sm" role="status">{{ t('wizard.save.done') }}</p>
-      <AddDevice v-if="adding" @close="adding = false" @saved="done" />
+      <AddDevice v-if="adding" @close="leave" @saved="done" />
       <template v-else>
         <div class="flex flex-wrap items-center gap-2">
           <p class="mr-auto font-semibold">

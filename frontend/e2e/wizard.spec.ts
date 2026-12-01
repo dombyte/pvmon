@@ -71,6 +71,8 @@ test('adding a device: meters, check and save', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Konfiguration speichern' }).click()
   await expect(page.getByText('Gespeichert und übernommen.')).toBeVisible()
+  // A reload shows the device list, not the add flow again.
+  await expect(page).toHaveURL(/section=devices$/)
 })
 
 test('a silent device is reported', async ({ page }) => {
