@@ -35,8 +35,8 @@ for (const scheme of ['light', 'dark'] as const) {
     await mockServer(page, site, { me: admin })
     await page.goto('/settings')
     await expect(page.getByRole('heading', { name: 'Einstellungen', level: 1 })).toBeVisible()
-    await expect(page.getByText('home-assistant')).toBeVisible()
-    await expect(page.getByText('config_change')).toBeVisible()
+    // Desktop opens the first area, the compact layout lists the areas.
+    await expect(page.getByRole('navigation', { name: 'Bereiche' }).or(page.getByLabel('Name der Anlage')).first()).toBeVisible()
     await shoot(page, `settings-${scheme}.png`)
   })
 
@@ -86,19 +86,33 @@ test('login returns to the page asked for', async ({ page }) => {
   await expect(page).toHaveURL(/\/history$/)
 })
 
-test('settings show field problems and the new token once', async ({ page }) => {
+test('settings take a custom value and show field problems', async ({ page }) => {
   await mockServer(page, site, { me: admin })
-  await page.goto('/settings')
-  await page.getByLabel('Intervall der Live-Berechnung').fill('soon')
-  await page.getByRole('button', { name: 'Speichern' }).first().click()
-  await expect(page.getByText('invalid duration "soon"')).toBeVisible()
+  await page.goto('/settings?section=plant')
+  const interval = page.getByRole('group', { name: 'Abfrageintervall (Standard)' })
+  await interval.getByRole('button', { name: 'Eigener' }).click()
+  await page.getByLabel('Abfrageintervall (Standard): eigener Wert').fill('7')
+  await page.getByRole('button', { name: 'Speichern' }).click()
+  await expect(page.getByText('invalid duration', { exact: false })).toBeVisible()
   await expect(page.getByLabel('Öffentlicher Lesezugriff')).toBeDisabled()
+})
+
+test('the new token shows once and passwords are typed twice', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  await page.goto('/settings?section=access')
   await page.getByLabel('Name', { exact: true }).last().fill('grafana')
   await page.getByRole('button', { name: 'Erstellen' }).click()
   await expect(page.getByText('pvm_n3w_s3cr3tvalue')).toBeVisible()
   const revoke = page.getByRole('button', { name: 'Widerrufen' })
   await revoke.click()
   await expect(page.getByRole('button', { name: 'Widerrufen – sicher?' })).toBeVisible()
+
+  await page.getByLabel('Passwort', { exact: true }).fill(shortPassword)
+  await page.getByLabel('Passwort wiederholen').fill('different')
+  await expect(page.getByText('Die Passwörter stimmen nicht überein.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled()
+  await page.getByLabel('Passwort wiederholen').fill(shortPassword)
+  await expect(page.getByRole('button', { name: 'Hinzufügen' })).toBeEnabled()
 })
 
 test('admin pages need a login', async ({ page }) => {

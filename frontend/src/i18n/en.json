@@ -364,28 +364,20 @@
     "none": "None yet.",
     "lockedHint": "Set in config.yaml or the environment.",
     "general": {
-      "title": "General",
       "siteName": "Site name",
-      "interval": "Live calculation interval",
+      "interval": "Poll interval (default)",
       "offlineAfter": "Offline after",
       "publicRead": "Public read access",
       "publicReadHint": "Anyone in the network sees energy data without signing in.",
       "retention": "Keep data for",
       "backupInterval": "Backup interval",
       "maxBackups": "Backups to keep",
-      "intro": "Changes apply without restart. Durations like 5s, 15m, 24h or 10y."
+      "intervalHint": "Applies to every device without its own value."
     },
     "objects": {
-      "title": "Connections, devices and meters",
-      "intro": "Objects from config.yaml are locked; the wizard edits the others. The export shows the full configuration.",
-      "connections": "Connections",
-      "devices": "Devices",
-      "meters": "Meters",
       "file": "config.yaml",
-      "ui": "UI, {when}",
       "unreadable": "Secret could not be decrypted, enter it again: {paths}",
-      "export": "Export config.yaml",
-      "wizard": "Edit in the wizard"
+      "export": "Export config.yaml"
     },
     "users": {
       "title": "Users",
@@ -419,22 +411,41 @@
       "title": "Audit log (30 days)",
       "detail": "Details",
       "more": "Show more"
+    },
+    "areas": {
+      "label": "Areas",
+      "plant": "Plant",
+      "plantHelp": "Name and behaviour",
+      "devices": "Devices and meters",
+      "devicesHelp": "Set up and check",
+      "access": "Access",
+      "accessHelp": "Users and API tokens",
+      "data": "Data and backup",
+      "dataHelp": "Retention and backups",
+      "log": "Log",
+      "logHelp": "Changes of the last 30 days"
+    },
+    "custom": "Custom",
+    "customValue": "{name}: custom value",
+    "unit": "{name}: unit",
+    "units": {
+      "s": "s",
+      "m": "min",
+      "h": "h",
+      "d": "days",
+      "y": "years"
+    },
+    "devices": {
+      "count": "{n} device | {n} devices",
+      "remove": "Remove device"
     }
   },
   "wizard": {
-    "title": "Setup wizard",
     "cancel": "Cancel",
-    "edit": "Edit",
     "back": "Back",
     "next": "Next",
-    "unsaved": "Changes are not saved until the last step.",
     "steps": {
-      "label": "Wizard steps",
-      "devices": "Devices",
-      "meters": "Meters",
-      "hierarchy": "Hierarchy",
-      "check": "Check",
-      "save": "Save"
+      "label": "Wizard steps"
     },
     "probe": {
       "failed": "The device did not answer: {error}",
@@ -469,13 +480,17 @@
       "id": "Device ID",
       "idHint": "Stable name in the configuration",
       "interval": "Poll interval",
-      "intervalHint": "Empty: the site interval, e.g. 10s",
       "update": "Apply",
-      "add": "Add device",
-      "addHint": "The meters are proposed from the profile; check them in the next step."
+      "tcpHelp": "Device on the network",
+      "rtuHelp": "Cable on RS485 or USB",
+      "httpHelp": "Web interface on the network",
+      "existing": "Existing connection",
+      "newConnection": "New connection",
+      "intervalDefault": "Default",
+      "intervalSite": "Site default: {value}",
+      "intervalOwn": "Own value for this device"
     },
     "devices": {
-      "intro": "Add every device pvmon reads: the inverter, a grid meter, wallboxes. Test reads a device once before it is added.",
       "none": "No devices yet.",
       "add": "Add device"
     },
@@ -518,7 +533,18 @@
       "intro": "The server checks the whole configuration and applies it without restart.",
       "nothing": "Nothing changed.",
       "submit": "Save configuration",
-      "done": "Saved and applied."
+      "done": "Saved and applied.",
+      "pending": "Unsaved changes",
+      "discard": "Discard changes"
+    },
+    "add": {
+      "profile": "Device",
+      "connection": "Connection",
+      "meters": "Meters",
+      "check": "Check",
+      "search": "Search vendor or model",
+      "noProfile": "No profile found.",
+      "another": "Add another device"
     }
   },
   "health": {

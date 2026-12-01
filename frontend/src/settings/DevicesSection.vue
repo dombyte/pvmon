@@ -1,0 +1,179 @@
+<script setup lang="ts">
+// Devices and their meters (spec 11.3, 11.14): one list; a device opens to be edited.
+// Changes collect in a draft until they are saved; config.yaml objects are locked.
+import { ChevronDown, Download, Lock, Plus } from '@lucide/vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { downloadConfig, errorKey, fetchConfig, fetchProfiles } from '@/api/client'
+import Card from '@/components/Card.vue'
+import ConfirmButton from '@/components/ConfirmButton.vue'
+import { saveBlob } from '@/composables/saveBlob'
+import { useSiteStore } from '@/stores/site'
+import AddDevice from '@/wizard/AddDevice.vue'
+import DeviceEditor from '@/wizard/DeviceEditor.vue'
+import { changesOf, deviceAddress, type DraftObject } from '@/wizard/draft'
+import HierarchyStep from '@/wizard/HierarchyStep.vue'
+import MetersStep from '@/wizard/MetersStep.vue'
+import SaveStep from '@/wizard/SaveStep.vue'
+import { createWizard } from '@/wizard/state'
+
+/** `add`: start with a new device (first start, spec 11.14). */
+const props = defineProps<{ add?: boolean }>()
+const emit = defineEmits<{ saved: [] }>()
+const { t } = useI18n()
+const site = useSiteStore()
+const w = createWizard()
+const loaded = ref(false)
+const error = ref<string | null>(null)
+const adding = ref(false)
+const open = ref<string | null>(null)
+const saved = ref(false)
+
+onMounted(async () => {
+  try {
+    const [cfg, prof] = await Promise.all([fetchConfig(true), fetchProfiles(true)])
+    w.reset(cfg.objects)
+    w.profiles.value = prof.profiles
+    w.siteInterval.value = String(cfg.settings['site.interval']?.value ?? '')
+    loaded.value = true
+    adding.value = props.add === true
+  } catch (err) {
+    error.value = errorKey(err)
+  }
+})
+
+const devices = computed(() => w.draft.value.filter((o) => o.kind === 'device'))
+const dirty = computed(() => changesOf(w.orig.value, w.draft.value).length > 0)
+const stateOf = (id: string) =>
+  site.model?.devices.find((d) => d.id === id)?.state ?? 'unconfigured'
+const colors = {
+  online: 'var(--battery)',
+  offline: 'var(--fault)',
+  stale: 'var(--notice)',
+  unconfigured: 'var(--ink-2)',
+}
+// Keys spelled out for the i18n key check.
+const stateText = (id: string) =>
+  ({
+    online: t('devices.state.online'),
+    offline: t('devices.state.offline'),
+    stale: t('devices.state.stale'),
+    unconfigured: t('devices.state.unconfigured'),
+  })[stateOf(id)]
+const info = (d: DraftObject) =>
+  [d.body.profile, deviceAddress(d, w.draft.value)].filter(Boolean).join(' · ')
+const unreadable = (d: DraftObject) =>
+  w.orig.value.find((o) => o.kind === 'device' && o.id === d.id)?.unreadable ?? []
+
+function done(): void {
+  adding.value = false
+  saved.value = true
+  emit('saved')
+}
+function start(): void {
+  saved.value = false
+  open.value = null
+  adding.value = true
+}
+async function exportConfig(): Promise<void> {
+  error.value = null
+  try {
+    saveBlob(await downloadConfig(), 'config.yaml')
+  } catch (err) {
+    error.value = errorKey(err)
+  }
+}
+</script>
+
+<template>
+  <div class="flex min-w-0 flex-col gap-3">
+    <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
+    <template v-if="loaded">
+      <p v-if="saved" class="text-sm" role="status">{{ t('wizard.save.done') }}</p>
+      <AddDevice v-if="adding" @close="adding = false" @saved="done" />
+      <template v-else>
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="mr-auto font-semibold">
+            {{ t('settings.devices.count', { n: devices.length }, devices.length) }}
+          </p>
+          <button
+            type="button"
+            class="flex min-h-11 items-center gap-1.5 rounded-control border border-line bg-tile px-3 text-sm"
+            @click="exportConfig"
+          >
+            <Download :size="16" aria-hidden="true" />{{ t('settings.objects.export') }}
+          </button>
+          <button
+            type="button"
+            class="flex min-h-11 items-center gap-1.5 rounded-control bg-accent px-3 text-sm font-semibold text-on-accent"
+            @click="start"
+          >
+            <Plus :size="16" aria-hidden="true" />{{ t('wizard.devices.add') }}
+          </button>
+        </div>
+        <Card v-if="!devices.length">
+          <p class="text-sm">{{ t('wizard.devices.none') }}</p>
+        </Card>
+        <section
+          v-for="d in devices"
+          :key="d.id"
+          class="glass rounded-card px-4 md:px-5"
+          :aria-label="d.id"
+        >
+          <button
+            type="button"
+            class="flex min-h-16 w-full items-center gap-3 text-left"
+            :aria-expanded="open === d.id"
+            @click="open = open === d.id ? null : d.id"
+          >
+            <span
+              class="size-2.5 shrink-0 rounded-full"
+              :style="{ background: colors[stateOf(d.id)] }"
+            />
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="font-semibold">{{ d.id }}</span>
+              <span class="truncate text-xs text-ink-2">{{ info(d) }}</span>
+            </span>
+            <span class="text-xs text-ink-2">{{ stateText(d.id) }}</span>
+            <span v-if="d.locked" class="flex items-center gap-1 text-xs text-ink-2">
+              <Lock :size="12" aria-hidden="true" />{{ t('settings.objects.file') }}
+            </span>
+            <ChevronDown
+              :size="18"
+              class="shrink-0 text-ink-2 transition-transform"
+              :class="open === d.id ? 'rotate-180' : ''"
+              aria-hidden="true"
+            />
+          </button>
+          <div v-if="open === d.id" class="flex flex-col gap-4 border-t border-line py-4">
+            <p v-if="unreadable(d).length" class="text-sm text-fault">
+              {{ t('settings.objects.unreadable', { paths: unreadable(d).join(', ') }) }}
+            </p>
+            <p v-if="d.locked" class="rounded-control bg-well p-3 text-sm">
+              {{ t('settings.lockedHint') }}
+            </p>
+            <DeviceEditor v-else :device="d.id" @cancel="open = null" />
+            <MetersStep :device="d.id" />
+            <HierarchyStep :device="d.id" />
+            <ConfirmButton
+              v-if="!d.locked"
+              class="self-start"
+              :label="t('settings.devices.remove')"
+              @confirm="w.remove(d.id)"
+            />
+          </div>
+        </section>
+        <Card v-if="dirty" :title="t('wizard.save.pending')">
+          <SaveStep @saved="done" />
+          <button
+            type="button"
+            class="mt-3 min-h-11 text-sm text-ink-2 underline"
+            @click="w.reset(w.orig.value)"
+          >
+            {{ t('wizard.save.discard') }}
+          </button>
+        </Card>
+      </template>
+    </template>
+  </div>
+</template>

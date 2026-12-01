@@ -50,11 +50,11 @@ export function createAppRouter(): Router {
         component: () => import('@/pages/SettingsPage.vue'),
         meta: { titleKey: 'nav.settings', admin: true },
       },
+      // The first start links here: adding the first device (spec 11.14).
       {
         path: '/wizard',
         name: 'wizard',
-        component: () => import('@/pages/WizardPage.vue'),
-        meta: { titleKey: 'wizard.title', admin: true },
+        redirect: { name: 'settings', query: { section: 'devices', add: '1' } },
       },
       {
         path: '/login',
