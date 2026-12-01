@@ -67,18 +67,13 @@ const note = computed<QualityNote | undefined>(() => {
   const r = report.value
   if (!r) return undefined
   const { complete_days, days, fallback_days } = r.summary
-  const rows = [{ name: t('reports.days', { n: complete_days, m: days }), value: '' }]
+  const rows = [{ name: t('reports.daysWithData'), value: `${complete_days} / ${days}` }]
   if (r.missing_days.length) {
     const list = r.missing_days.slice(0, maxDays).map((d) => formatLocalDate(d, lang.value))
-    rows.push({ name: `${t('reports.missing')} ${list.join(', ')}`, value: '' })
+    rows.push({ name: t('reports.missing'), value: list.join(', ') })
   }
   if (fallback_days)
-    rows.push({ name: t('reports.fallback', { n: fallback_days }, fallback_days), value: '' })
-  for (const q of r.quality)
-    rows.push({
-      name: q.label,
-      value: t('reports.meterDays', { missing: q.missing_days, estimated: q.estimated_days }),
-    })
+    rows.push({ name: t('reports.fallbackShort'), value: String(fallback_days) })
   return { title: t('reports.quality'), rows }
 })
 </script>

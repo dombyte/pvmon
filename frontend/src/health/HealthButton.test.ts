@@ -49,7 +49,7 @@ describe('HealthButton', () => {
     await button.trigger('click')
     await flushPromises()
     const text = w.get('dialog').text()
-    expect(text).toContain('Netz · Eingang')
+    expect(text).toMatch(/Netz15\smin fehlen · 15\smin geschätzt/)
     expect(text).toContain('1 von 2 online')
     expect(text).toContain('Offline')
     expect(text).toContain('13:42:05')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barFill, levelOf, summarize } from './model'
+import { barFill, levelOf, slotSpan, summarize } from './model'
 
 const series = (meter: string, measured: number, estimated: number, missing: number) => ({
   meter,
@@ -17,8 +17,15 @@ describe('summarize', () => {
     })
     expect(q).toMatchObject({ percent: 70, measured: 60, estimated: 10, missing: 30 })
     expect(q.level).toBe('patchy')
-    expect(q.gaps.map((s) => s.meter)).toEqual(['c', 'b'])
-    expect(q.estimates.map((s) => s.meter)).toEqual(['b', 'c'])
+    expect(q.meters.map((m) => m.meter)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('lists each meter once, with its worst counter', () => {
+    const q = summarize({
+      slots: 10,
+      series: [series('a', 9, 1, 0), { ...series('a', 6, 0, 4), channel: 'energy_out' }],
+    })
+    expect(q.meters).toEqual([{ meter: 'a', missing: 4, estimated: 1 }])
   })
 
   it('shows 100 only for complete data', () => {
@@ -40,6 +47,11 @@ describe('summarize', () => {
       'patchy',
       'poor',
     ])
+  })
+
+  it('tells the time slots cover, in days once it is long', () => {
+    expect(slotSpan(5)).toEqual({ ms: 4_500_000 })
+    expect(slotSpan(240)).toEqual({ days: 2.5 })
   })
 
   it('fills the bars one after the other', () => {

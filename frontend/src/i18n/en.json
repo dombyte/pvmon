@@ -260,7 +260,6 @@
       "previous": "Previous period",
       "none": "No comparison"
     },
-    "days": "{n} of {m} days with data",
     "todayExcluded": "today is still running and not included",
     "noFinishedDay": "A report covers finished days only. A period that starts today is available from tomorrow.",
     "figures": "Key figures",
@@ -309,12 +308,12 @@
     "weekday": "Mean consumption Mon–Fri",
     "weekend": "Mean consumption Sat–Sun",
     "table": "Table",
-    "quality": "Data quality",
-    "missing": "Missing:",
-    "fallback": "{n} day with gaps uses the daily balance for estimates. | {n} days with gaps use the daily balance for estimates.",
+    "quality": "Report",
+    "missing": "Missing days",
     "estimates": "≈ marks estimates from 15-minute values; the PDF explains the calculation on its last page.",
     "tableRows": "{n} rows · tap to expand",
-    "meterDays": "{missing} missing · {estimated} estimated"
+    "daysWithData": "Days with data",
+    "fallbackShort": "Days using the daily balance"
   },
   "date": {
     "prevMonth": "Previous month",
@@ -557,19 +556,18 @@
       "none": "No data yet"
     },
     "split": "{measured} % measured · {estimated} % estimated · {missing} % missing",
-    "series": "Series",
     "devices": "Devices",
-    "estimated": "Estimated",
     "update": "Last update",
-    "date": "Date",
-    "time": "Time",
-    "in": "in",
-    "out": "out",
-    "slots": "{n} quarter hour | {n} quarter hours",
-    "more": "{n} more",
-    "complete": "{n} series complete | {n} series complete",
-    "noEstimate": "Nothing estimated",
     "online": "{online} of {total} online",
-    "refresh": "Refresh now"
+    "refresh": "Refresh now",
+    "isMissing": "{time} missing",
+    "isEstimated": "{time} estimated",
+    "days": "{n} days",
+    "estimatedHelp": "Estimated means calculated instead of measured, for example after an outage.",
+    "scopeToday": "Today so far",
+    "scopeRange": "Shown period",
+    "data": "Data per meter",
+    "full": "Complete",
+    "latest": "Latest"
   }
 }

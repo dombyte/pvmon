@@ -32,7 +32,7 @@ const color = (r: EnergyRow) => (r.color === 'neutral' ? 'var(--ink-2)' : `var(-
         <span class="shrink-0 rounded-full border-2" :class="phone ? 'size-3.5' : 'size-2.5'" :style="{ borderColor: color(r) }" />
         {{ title(r) }}
       </p>
-      <p class="mt-1 text-[22px] font-semibold whitespace-nowrap">
+      <p class="mt-1 text-[22px] leading-tight font-semibold md:text-2xl [&_.unit]:text-sm">
         <EnergyCell :value="value(r.name)" :ratio="r.ratio" unit />
       </p>
     </div>

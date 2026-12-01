@@ -48,7 +48,7 @@ const label = (r: EnergyRow) => t(r.labelKey)
       </button>
     </div>
     <!-- On desktop the rows share the height the card is given. -->
-    <table class="w-full" :class="phone ? 'text-sm' : 'flex-1 text-[13px]'">
+    <table class="w-full whitespace-nowrap" :class="phone ? 'text-sm' : 'flex-1 text-[13px]'">
       <thead v-if="!phone">
         <tr class="border-b border-line text-ink-2">
           <th scope="col" class="py-2 text-left font-normal">{{ t('energy.colSeries') }}</th>

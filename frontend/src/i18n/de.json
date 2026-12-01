@@ -260,7 +260,6 @@
       "previous": "Vorheriger Zeitraum",
       "none": "Kein Vergleich"
     },
-    "days": "{n} von {m} Tagen mit Daten",
     "todayExcluded": "Heute läuft noch und ist nicht enthalten",
     "noFinishedDay": "Ein Bericht umfasst nur abgeschlossene Tage. Ein Zeitraum, der heute beginnt, ist ab morgen verfügbar.",
     "figures": "Kennzahlen",
@@ -309,12 +308,12 @@
     "weekday": "Mittlerer Verbrauch Mo–Fr",
     "weekend": "Mittlerer Verbrauch Sa–So",
     "table": "Tabelle",
-    "quality": "Datenqualität",
-    "missing": "Fehlend:",
-    "fallback": "{n} Tag mit Lücken nutzt für Schätzungen die Tagesbilanz. | {n} Tage mit Lücken nutzen für Schätzungen die Tagesbilanz.",
+    "quality": "Bericht",
+    "missing": "Fehlende Tage",
     "estimates": "≈ kennzeichnet Schätzungen aus 15-Minuten-Werten; die PDF erklärt die Berechnung auf der letzten Seite.",
     "tableRows": "{n} Zeilen · zum Aufklappen tippen",
-    "meterDays": "{missing} fehlend · {estimated} geschätzt"
+    "daysWithData": "Tage mit Daten",
+    "fallbackShort": "Tage mit Tagesbilanz"
   },
   "date": {
     "prevMonth": "Vorheriger Monat",
@@ -557,19 +556,18 @@
       "none": "Noch keine Daten"
     },
     "split": "{measured} % gemessen · {estimated} % geschätzt · {missing} % fehlen",
-    "series": "Serien",
     "devices": "Geräte",
-    "estimated": "Geschätzt",
     "update": "Aktualisierung",
-    "date": "Datum",
-    "time": "Uhrzeit",
-    "in": "Eingang",
-    "out": "Ausgang",
-    "slots": "{n} Viertelstunde | {n} Viertelstunden",
-    "more": "{n} weitere",
-    "complete": "{n} Serie vollständig | {n} Serien vollständig",
-    "noEstimate": "Nichts geschätzt",
     "online": "{online} von {total} online",
-    "refresh": "Jetzt aktualisieren"
+    "refresh": "Jetzt aktualisieren",
+    "isMissing": "{time} fehlen",
+    "isEstimated": "{time} geschätzt",
+    "days": "{n} Tage",
+    "estimatedHelp": "Geschätzt heißt: berechnet statt direkt gemessen, zum Beispiel nach einem Ausfall.",
+    "scopeToday": "Heute bis jetzt",
+    "scopeRange": "Angezeigter Zeitraum",
+    "data": "Daten je Zähler",
+    "full": "Vollständig",
+    "latest": "Zuletzt"
   }
 }

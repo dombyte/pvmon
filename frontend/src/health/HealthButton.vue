@@ -5,12 +5,19 @@ import { RefreshCw, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fetchDevices, fetchQuality } from '@/api/client'
-import type { DeviceInfo, QualitySeries } from '@/api/types'
+import type { DeviceInfo } from '@/api/types'
 import { usePolled } from '@/composables/usePolled'
-import { formatDateTime, formatNumber, type Lang } from '@/format'
+import { formatDateTime, formatDuration, formatNumber, type Lang } from '@/format'
 import { todayIn } from '@/format/localdate'
 import { useSiteStore } from '@/stores/site'
-import { barFill, summarize, type Level, type QualityNote } from './model'
+import {
+  barFill,
+  slotSpan,
+  summarize,
+  type Level,
+  type MeterQuality,
+  type QualityNote,
+} from './model'
 
 /** `range`: the local days the page shows, today without it; `note`: its own details. */
 const props = defineProps<{ range?: { from: string; to: string }; note?: QualityNote }>()
@@ -18,7 +25,6 @@ const { t, locale } = useI18n()
 const lang = computed(() => locale.value as Lang)
 const site = useSiteStore()
 const refreshMs = 60_000
-const listed = 4
 
 const range = computed(() => {
   if (!site.model) return null
@@ -69,12 +75,13 @@ const percent = computed(() =>
 )
 const label = computed(() => `${t('health.title')}: ${percent.value}, ${word.value}`)
 
-function seriesName(s: QualitySeries): string {
-  const name = site.model?.meters.find((m) => m.id === s.meter)?.label ?? s.meter
-  const way = s.channel === 'energy_in' ? t('health.in') : t('health.out')
-  return `${name} · ${way}`
+/** "1 h 15 min" or "2.5 days" for a number of 15-minute slots. */
+function duration(slots: number): string {
+  const span = slotSpan(slots)
+  return 'ms' in span
+    ? formatDuration(span.ms, lang.value)
+    : t('health.days', { n: formatNumber(span.days, lang.value, 1, 0) })
 }
-const slots = (n: number) => t('health.slots', { n: formatNumber(n, lang.value, 0) }, n)
 
 interface Row {
   id: string
@@ -84,32 +91,26 @@ interface Row {
 }
 interface Section {
   title: string
-  sum: string
+  sum?: string
   rows: Row[]
 }
 const ok = 'var(--battery)'
-/** The worst series by name, the rest as one row. */
-function seriesRows(list: QualitySeries[], key: 'missing' | 'estimated', c: string): Row[] {
-  const rows = list.slice(0, listed).map((s) => ({
-    id: `${s.meter}/${s.channel}`,
-    name: seriesName(s),
-    value: slots(s[key]),
-    color: c,
-  }))
-  const rest = list.length - rows.length
-  if (rest > 0) rows.push({ id: 'rest', name: t('health.more', { n: rest }), value: '', color: c })
-  return rows
-}
-const seriesSection = computed<Section | null>(() => {
-  const v = q.value
-  if (!v) return null
-  const complete = v.series - v.gaps.length
-  const rows = seriesRows(v.gaps, 'missing', 'var(--fault)')
-  if (complete > 0) {
-    rows.push({ id: 'ok', name: t('health.complete', { n: complete }, complete), value: '', color: ok })
+/** "complete", or how long the meter's data is missing or estimated. */
+function meterRow(m: MeterQuality): Row {
+  const parts: string[] = []
+  if (m.missing) parts.push(t('health.isMissing', { time: duration(m.missing) }))
+  if (m.estimated) parts.push(t('health.isEstimated', { time: duration(m.estimated) }))
+  const worst = m.missing ? 'var(--fault)' : m.estimated ? 'var(--notice)' : ok
+  return {
+    id: m.meter,
+    name: site.model?.meters.find((x) => x.id === m.meter)?.label ?? m.meter,
+    value: parts.join(' · ') || t('health.full'),
+    color: worst,
   }
-  return { title: t('health.series'), sum: `${complete} / ${v.series}`, rows }
-})
+}
+const dataSection = computed<Section | null>(() =>
+  q.value?.slots ? { title: t('health.data'), rows: q.value.meters.map(meterRow) } : null,
+)
 const stateText = (d: DeviceInfo) => {
   const at = d.last_poll && site.model
     ? formatDateTime(d.last_poll.at, lang.value, site.model.tz, { timeStyle: 'medium' })
@@ -131,46 +132,34 @@ const deviceSection = computed<Section>(() => {
     rows: list.map((d) => ({ id: d.id, name: d.id, value: stateText(d), color: deviceColor[d.state] })),
   }
 })
-const estimateSection = computed<Section | null>(() => {
-  const v = q.value
-  if (!v) return null
-  const rows = seriesRows(v.estimates, 'estimated', 'var(--notice)')
-  if (!rows.length) rows.push({ id: 'none', name: t('health.noEstimate'), value: '', color: ok })
-  return { title: t('health.estimated'), sum: String(v.estimates.length), rows }
-})
 /** Server time of the newest poll: when the data last changed. */
 const updated = computed(() => {
   const polls = devices.data.value?.devices.map((d) => d.last_poll?.at ?? '') ?? []
   return polls.sort().at(-1) ?? ''
 })
 const updateSection = computed<Section>(() => {
-  const at = (options: Intl.DateTimeFormatOptions) =>
+  const at =
     site.model && updated.value
-      ? formatDateTime(updated.value, lang.value, site.model.tz, options)
+      ? formatDateTime(updated.value, lang.value, site.model.tz, {
+          dateStyle: 'medium',
+          timeStyle: 'medium',
+        })
       : '–'
   return {
     title: t('health.update'),
-    sum: '',
-    rows: [
-      { id: 'date', name: t('health.date'), value: at({ dateStyle: 'full' }), color: ok },
-      { id: 'time', name: t('health.time'), value: at({ timeStyle: 'medium' }), color: ok },
-    ],
+    rows: [{ id: 'at', name: t('health.latest'), value: at, color: ok }],
   }
 })
 const noteSection = computed<Section | null>(() => {
   const n = props.note
   if (!n) return null
   const rows = n.rows.map((r) => ({ id: r.name, ...r, color: 'var(--ink-2)' }))
-  return { title: n.title, sum: '', rows }
+  return { title: n.title, rows }
 })
 const sections = computed(() =>
-  [
-    noteSection.value,
-    seriesSection.value,
-    deviceSection.value,
-    estimateSection.value,
-    updateSection.value,
-  ].filter((s): s is Section => s !== null),
+  [dataSection.value, noteSection.value, deviceSection.value, updateSection.value].filter(
+    (s): s is Section => s !== null,
+  ),
 )
 </script>
 
@@ -225,6 +214,9 @@ const sections = computed(() =>
             <span class="text-2xl font-bold tabular-nums">{{ percent }}</span>
             <span class="font-semibold">{{ word }}</span>
           </div>
+          <p class="text-xs text-ink-2">
+            {{ props.range ? t('health.scopeRange') : t('health.scopeToday') }}
+          </p>
           <div class="mt-1.5 flex h-3 overflow-hidden rounded-full bg-line" aria-hidden="true">
             <span :style="{ width: `${q.measured}%`, background: color }" />
             <span class="opacity-35" :style="{ width: `${q.estimated}%`, background: color }" />
@@ -250,6 +242,7 @@ const sections = computed(() =>
             </li>
           </ul>
         </section>
+        <p v-if="q?.estimated" class="text-xs text-ink-2">{{ t('health.estimatedHelp') }}</p>
         <button
           type="button"
           class="flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-tile text-sm hover:bg-well"

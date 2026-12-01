@@ -259,7 +259,7 @@ export const uiVersion = '1.0.0-e2e'
 export async function mockServer(
   page: Page,
   site: SiteModel,
-  opts: { target?: BrowserContext; version?: () => string; me?: Me } = {},
+  opts: { target?: BrowserContext; version?: () => string; me?: Me; scale?: number } = {},
 ): Promise<void> {
   const target = opts.target ?? page
   const version = opts.version ?? (() => uiVersion)
@@ -277,7 +277,13 @@ export async function mockServer(
   await target.route('**/api/v1/version', (r) =>
     r.fulfill(json({ version: version(), commit: 'e2e', build_date: '', go: '' })),
   )
-  await target.route((u) => u.pathname === '/api/v1/energy', (r) => r.fulfill(json(energy(new URL(r.request().url())))))
+  // `scale` blows the energy figures up, to see that large numbers still fit.
+  await target.route((u) => u.pathname === '/api/v1/energy', (r) => {
+    const body = energy(new URL(r.request().url()))
+    for (const v of body.series.flatMap((s) => s.values))
+      if (typeof v.wh === 'number') v.wh *= opts.scale ?? 1
+    return r.fulfill(json(body))
+  })
   await target.route((u) => u.pathname === '/api/v1/quality', (r) =>
     r.fulfill(
       json({

@@ -63,6 +63,35 @@ for (const [name, site] of Object.entries(setups)) {
   }
 }
 
+test('overview holds large energy figures', async ({ page }, info) => {
+  await mockServer(page, setups.r4!, { scale: 1000 })
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(page.getByText('3.579.600,0').or(page.getByText('3.900,0 kWh')).first()).toBeVisible()
+  await expect(page.locator('main table').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  // Nothing may reach out of its card, and the page may not scroll sideways.
+  const spilled = await page.evaluate(() =>
+    [...document.querySelectorAll('main, main .glass')]
+      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .map((el) => `${el.textContent?.slice(0, 40)}: ${el.scrollWidth} > ${el.clientWidth}`),
+  )
+  expect(spilled).toEqual([])
+  await expect(page).toHaveScreenshot('overview-large-figures.png')
+})
+
+test('the data quality popover', async ({ page }) => {
+  await mockServer(page, setups.r4!)
+  await page.goto('/')
+  await page.getByRole('button', { name: /Datenqualität/ }).click()
+  const popover = page.getByRole('dialog', { name: 'Datenqualität' })
+  await expect(popover.getByText('Zuletzt')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page).toHaveScreenshot('data-quality.png')
+  const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze()
+  expect(axe.violations.map((v) => v.id)).toEqual([])
+})
+
 test('trend pins a day with its links', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the trend chart is a desktop widget')
   await mockServer(page, setups.r4!)
