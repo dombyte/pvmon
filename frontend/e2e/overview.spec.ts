@@ -166,13 +166,14 @@ test('manual update check answers in place', async ({ page }, info) => {
 
 // A notched phone (iPhone 15: 393 × 852, insets 59 / 34). Chromium has no real insets, so
 // the test sets the inset variables and draws the island and the home indicator.
-for (const path of ['/', '/day?date=2026-11-18', '/more']) {
+for (const path of ['/', '/day?date=2026-11-18', 'more']) {
   test(`notch ${path}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'compact layout only')
     await page.setViewportSize({ width: 393, height: 852 })
     await mockServer(page, setups.r4!)
-    await page.goto(path)
+    await page.goto(path === 'more' ? '/' : path)
     await expect(page.locator('h1')).toBeVisible()
+    if (path === 'more') await page.getByRole('button', { name: 'Mehr' }).click()
     if (path.startsWith('/day')) {
       await expect(page.getByText('96 von 96 Viertelstunden vollständig')).toBeVisible()
       await expect(page.locator('[role="img"] svg')).toHaveCount(3)

@@ -15,9 +15,9 @@ const list = ref<HTMLUListElement | null>(null)
 const open = ref(false)
 const up = ref(false)
 // The list is fixed-positioned in the nearest landmark, outside the glass cards: they are
-// stacking contexts and would cover it.
+// stacking contexts and would cover it. In a modal dialog it stays inside the dialog.
 const host = ref<HTMLElement | null>(null)
-onMounted(() => (host.value = root.value?.closest<HTMLElement>('main, aside, nav') ?? document.body))
+onMounted(() => (host.value = root.value?.closest<HTMLElement>('dialog, main, aside, nav') ?? document.body))
 const place = ref<Record<string, string>>({})
 const active = ref(0)
 const selected = computed(() => Math.max(0, props.options.findIndex((o) => o.value === model.value)))

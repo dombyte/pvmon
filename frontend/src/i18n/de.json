@@ -12,7 +12,9 @@
     "settings": "Einstellungen",
     "more": "Mehr",
     "main": "Hauptnavigation",
-    "mobile": "Navigation"
+    "mobile": "Navigation",
+    "collapse": "Menü einklappen",
+    "expand": "Menü ausklappen"
   },
   "pages": {
     "placeholder": "Diese Seite ist noch nicht gebaut.",

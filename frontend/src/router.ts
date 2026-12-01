@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory, type Router } from 'vue-router'
-import MorePage from '@/pages/MorePage.vue'
 import OverviewPage from '@/pages/OverviewPage.vue'
 import PlaceholderPage from '@/pages/PlaceholderPage.vue'
 import { useSessionStore } from '@/stores/session'
@@ -69,7 +68,6 @@ export function createAppRouter(): Router {
         component: () => import('@/pages/SetupPage.vue'),
         meta: { titleKey: 'setup.title', bare: true },
       },
-      { path: '/more', name: 'more', component: MorePage, meta: { titleKey: 'nav.more' } },
       {
         path: '/:rest(.*)*',
         name: 'not-found',

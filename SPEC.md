@@ -1030,10 +1030,11 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
   - no page zoom by pinch or double tap, and no page scroll bar
   - a bottom navigation docked to the screen edge (full width, top edge only, items above the home indicator and inset from the rounded display corners)
   - 5 items: Overview, Day view, History, Reports, More
+  - More opens a small popover above the bar: Devices, Status, Settings and the status card. A close button, a click beside it or Escape closes it
 - Otherwise the desktop layout applies.
-- **Desktop:** the sidebar is 248 px wide and has the full viewport height. It never scrolls. Navigation is at the top. The status card (devices online, version, admin login/logout) is at the bottom. Only the content area scrolls. Content has no maximum width.
+- **Desktop:** the sidebar is 248 px wide and has the full viewport height. A button at its top collapses it to 84 px with icons only (per browser). Navigation is at the top. The status card (devices online, version, admin login/logout) is at the bottom and shows only in the wide sidebar. Only the content area scrolls. Content has no maximum width.
 - The **phone variant of the flow** applies only when the pointer is coarse **and** the width is below 768 px. Tablets get the desktop components in the compact shell.
-- Every page renders inside one `Page` component (padding, title). Cards use one `Card` component.
+- Every page renders inside one `Page` component (padding and a header of fixed height). Page controls are in the content, never in the header. The header scrolls with the content. Cards use one `Card` component.
 - Breakpoints: 768 px (compact), 1024 px (two-column cards), 1440 px (three columns on the overview).
 
 ### 11.3 Pages
