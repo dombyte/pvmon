@@ -382,6 +382,7 @@ func TestEnergyReaderErrors(t *testing.T) {
 			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything).Return(nil, nil)
+			expectNoSpans(rd)
 			c.EXPECT().CachePut(mock.Anything, int64(0), mock.Anything, mock.Anything).
 				Return(errBoom)
 		}},
@@ -394,7 +395,18 @@ func TestEnergyReaderErrors(t *testing.T) {
 			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+			expectNoSpans(rd)
 			rd.EXPECT().Carry(mock.Anything, mock.Anything).Return(nil, errBoom)
+		}},
+		{"spans", LevelDay, func(rd *mocks.MockReader, c *mocks.MockCache) {
+			rd.EXPECT().SeriesID(mock.Anything, key).Return(1, nil)
+			c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).
+				Return(nil, nil)
+			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
+			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything,
+				mock.Anything, mock.Anything).Return(nil, nil)
+			rd.EXPECT().Spans(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+				Return(nil, errBoom)
 		}},
 		{"first slot total", LevelTotal, func(rd *mocks.MockReader, _ *mocks.MockCache) {
 			rd.EXPECT().SeriesID(mock.Anything, key).Return(1, nil)
@@ -423,6 +435,11 @@ func TestEnergyReaderErrors(t *testing.T) {
 	}
 }
 
+func expectNoSpans(rd *mocks.MockReader) {
+	rd.EXPECT().Spans(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+		Return(nil, nil).Maybe()
+}
+
 func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 	t.Parallel()
 	loc := berlin(t)
@@ -438,6 +455,7 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 		mock.Anything).Return(map[int64]storage.EnergySum{7: {Wh: 3, Buckets: 96, Closed: 96}}, nil)
 	c.EXPECT().CacheGen().Return(0)
 	c.EXPECT().CachePut(mock.Anything, int64(0), mock.Anything, mock.Anything).Return(nil)
+	expectNoSpans(rd)
 	svc, err := New(buildSite(t, false, false), rd, c,
 		clocktest.New(time.Date(2026, 11, 19, 12, 0, 0, 0, loc)), loc)
 	require.NoError(t, err)

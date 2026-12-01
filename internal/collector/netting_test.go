@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/site"
@@ -89,9 +90,16 @@ func TestNettingAcrossOutageBooksCounterNet(t *testing.T) {
 
 	from, to := moreStart.Add(-time.Hour), moreStart.Add(2*time.Hour)
 	assert.InDelta(t, 1600, e.total(t, "grid", "energy_in", from, to).Wh, 110, "80 min at 1.2 kW")
-	gap := e.total(t, "grid", "energy_in", outFrom, outTo)
-	assert.InDelta(t, 600, gap.Wh, 110, "the outage's net comes from the counters")
-	assert.Equal(t, storage.FlagEstimated, gap.Flags&(storage.FlagEstimated|storage.FlagGap),
-		"outage buckets are estimated, not a gap")
+	// The span starts at the last poll before the outage and ends at the first after it.
+	gap := e.total(t, "grid", "energy_in", moreStart.Add(15*time.Minute),
+		moreStart.Add(time.Hour))
+	assert.Equal(t, storage.FlagEstimated|storage.FlagUnplaced,
+		gap.Flags&(storage.FlagEstimated|storage.FlagGap|storage.FlagUnplaced),
+		"the outage is a span, not a gap")
+	spans := e.spans(t, "grid", "energy_in", from, to)
+	require.Len(t, spans, 1)
+	assert.InDelta(t, 600, spans[0].Wh, 110)
+	require.Len(t, e.spans(t, "grid", "energy_out", from, to), 1,
+		"the other direction is unknown in the same slots")
 	assert.InDelta(t, 0, e.total(t, "grid", "energy_out", from, to).Wh, 0)
 }

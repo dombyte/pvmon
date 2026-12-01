@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/site"
@@ -216,6 +217,20 @@ func TestResetEndsAnEarlierOutage(t *testing.T) {
 	for _, m := range []int{150, 165, 180} {
 		assert.Zero(t, r.slot(t, m).Flags&storage.FlagEstimated, "slot %d", m)
 	}
+}
+
+// TestOutageWhileResetPending: a short outage inside the 15 min of a pending reset. What
+// the power does not explain there is a span, never lost.
+func TestOutageWhileResetPending(t *testing.T) {
+	t.Parallel()
+	const load = 4000.0 // W
+	r := newCoarseRun(t, constant(load))
+	r.l.reset = minutes(121)
+	r.failFrom, r.fail = minutes(129), minutes(135).Add(30*time.Second)
+	r.session(t, minutes(180))
+	tot := r.e.total(t, "backup", "energy_in", minutes(120), minutes(180))
+	assert.InDelta(t, load*59/60, tot.Wh, 100+load*pollInterval.Hours())
+	require.Len(t, r.e.spans(t, "backup", "energy_in", minutes(120), minutes(180)), 1)
 }
 
 // TestShortFailureIsNotEstimated: one failed poll is a slow cycle, not an outage.

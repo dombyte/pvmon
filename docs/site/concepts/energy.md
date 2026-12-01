@@ -25,8 +25,12 @@ total values from these intervals.
 
 - pvmon does not show missing data as 0. A chart shows a gap.
 - An incomplete period shows the number of complete days, as `n/m days`.
-- The mark ≈ shows an estimate. For example, pvmon distributes the counter energy of an
-  outage across the outage time. The total stays correct.
+- The mark ≈ shows an estimate.
+- After an outage, a counter shows how much energy flowed, but not when. pvmon does not
+  distribute this energy over the outage time. The day view shows a gap there.
+- The day, month, year and lifetime values include this energy.
+- If the outage includes midnight, the days are incomplete and do not include it. The month,
+  year or lifetime that contains the complete outage includes it.
 - For a device without a counter, the data of an outage stays missing.
 
 ## Time

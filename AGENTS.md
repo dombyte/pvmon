@@ -192,7 +192,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 | Writer | May write | Through |
 | --- | --- | --- |
-| collector | `b15_gauge`, `b15_energy`, `counter_state`, `status_event`, `series` (new series) | collector store interface, `livecache` |
+| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series) | collector store interface, `livecache` |
 | derive service | `derived_cache`; `carry` and purges only during retention | derive store interface |
 | config service | `config_*`, `audit_log` | config store interface |
 | auth service | `user`, `session`, `api_token`, `audit_log` | auth store interface |
@@ -200,7 +200,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 | all other components | nothing | read-only interfaces |
 
 - Storage rejects a write outside the domain of the caller with a typed error. A test covers this.
-- A bucket upsert and its `counter_state` are written in one transaction. The raw base and the booked energy therefore always match after a crash (5.3).
+- A bucket upsert, its spans and its `counter_state` are written in one transaction. The raw base and the booked energy therefore always match after a crash (5.3).
 - A write to a past slot deletes the affected `derived_cache` keys in the same transaction (7.3).
 - Only `storage` converts bucket values to the fixed-point form (7.2).
 - Sums run in SQL with explicit slot bounds and one grouped query for each period.
@@ -545,6 +545,8 @@ Gaps between this document and the repository:
 - **Old estimates.** Databases written before outages were told apart from slow cycles flag `estimated` after every failed poll and restart. Their coarse counter steps are spread evenly, and they keep 0 Wh slots before the first poll of a daily counter. A `backfill` (not built) can reshape them from `b15_gauge`.
 - **Reset in the middle of a slot.** When pvmon did not see the poll before the drop (the reset is placed in an outage or an earlier run, or pvmon restarted before the confirmation), the first slot of a reset booking is split by time only (`shortcut:` in `collector.Shape.after`). When the power changes around the reset, energy can move to the next slot. The total is exact.
 - **Restarts in short windows.** A pending daily reset and the held net of netting method 1 are not persisted. A restart before the reset is confirmed, after the new day passed the old value, loses the old value. A restart loses less than 2 Wh of held net.
+- **Old outage spreads.** Databases written before outages became spans keep the energy of an outage spread over its slots. No `backfill` (not built) rewrites them.
+- **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
 - **Old reset bases.** Databases written before a reset base was dated to the last change spread the first steps after a reset from the confirmation. The day totals are exact.
 - **Fast climb after a reset.** A new day that reaches the old value in one reading counts as a glitch.
 - **Reports.** The data-quality section does not list device changes in the period, because no device history is stored.

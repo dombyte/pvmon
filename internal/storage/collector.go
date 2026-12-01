@@ -104,10 +104,10 @@ func wrapRows(err error) error {
 	return nil
 }
 
-// Flush writes gauge and energy buckets and counter states in one transaction; energy is
+// Flush writes gauge and energy buckets, spans and counter states in one transaction; energy is
 // added to stored buckets, gauges are merged by covered seconds (spec 5.1, 5.3).
 func (c *collectorStore) Flush(ctx context.Context, b Batch) error {
-	tables := []string{"b15_gauge", "b15_energy", "counter_state"}
+	tables := []string{"b15_gauge", "b15_energy", "unplaced_energy", "counter_state"}
 	return c.s.write(ctx, DomainCollector, tables, func(tx *sql.Tx) error {
 		var slots []int64
 		for _, g := range b.Gauges {
@@ -121,6 +121,10 @@ func (c *collectorStore) Flush(ctx context.Context, b Batch) error {
 				return err
 			}
 			slots = append(slots, e.Slot)
+		}
+		// The slots of a span are in the energy buckets, so they invalidate its days.
+		if err := addSpans(ctx, tx, b.Spans); err != nil {
+			return err
 		}
 		if err := saveCounters(ctx, tx, b.Counters); err != nil {
 			return err
@@ -165,6 +169,22 @@ func upsertEnergy(ctx context.Context, tx *sql.Tx, e EnergyBucket) error {
 		e.SeriesID, e.Slot, wh, counter, e.Flags)
 	if err != nil {
 		return fmt.Errorf("storage: upsert energy %d/%d: %w", e.SeriesID, e.Slot, err)
+	}
+	return nil
+}
+
+func addSpans(ctx context.Context, tx *sql.Tx, spans []Span) error {
+	for _, s := range spans {
+		wh, err := toFixed(s.Wh)
+		if err != nil {
+			return fmt.Errorf("storage: span %d/%d: %w", s.SeriesID, s.First, err)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO unplaced_energy(series_id, first, last, wh)
+			VALUES(?,?,?,?) ON CONFLICT(series_id, first, last) DO UPDATE SET
+			wh = wh + excluded.wh`, s.SeriesID, s.First, s.Last, wh)
+		if err != nil {
+			return fmt.Errorf("storage: add span %d/%d: %w", s.SeriesID, s.First, err)
+		}
 	}
 	return nil
 }

@@ -291,7 +291,7 @@ func cut(key string) (string, string, bool) {
 }
 
 // TestReplayOutageAndDST runs the DST day (92 slots) with a 40-minute device outage: the
-// counters cover the gap, so the day still matches; the gap buckets are flagged.
+// counters cover the gap, so the day still matches with the outage as a span.
 func TestReplayOutageAndDST(t *testing.T) {
 	t.Parallel()
 	day := time.Date(2026, 3, 29, 0, 0, 0, 0, berlin)
@@ -315,7 +315,8 @@ func TestReplayOutageAndDST(t *testing.T) {
 	tot, err := r.store.Read().SumEnergy(context.Background(), id, collector.Slot(day),
 		collector.Slot(day.AddDate(0, 0, 1)))
 	require.NoError(t, err)
-	assert.Equal(t, storage.FlagEstimated, tot.Flags, "the counter covers the outage: estimated, not a gap")
+	assert.Equal(t, storage.FlagEstimated|storage.FlagUnplaced, tot.Flags,
+		"the counter covers the outage: a span, not a gap")
 	assert.Equal(t, int64(92), collector.Slot(day.AddDate(0, 0, 1))-collector.Slot(day))
 }
 
@@ -436,8 +437,8 @@ func (r *rig) idle(until time.Time) {
 
 // TestReplayRestartsOverMidnight: pvmon stops at 22:45, runs a few minutes at 07:30 (it
 // sees the daily reset but stops before confirming it) and comes back at 08:30. The new
-// day's energy is spread from the expected reset (midnight) as a gap, the rest of the old
-// day stays open, and no slot of the night is booked as a measured 0.
+// day's energy since the expected reset (midnight) is kept as a span, the rest of the old
+// day stays open, and no slot of the night gets a share of it.
 func TestReplayRestartsOverMidnight(t *testing.T) {
 	t.Parallel()
 	day := time.Date(2026, 11, 19, 0, 0, 0, 0, berlin)
@@ -460,11 +461,12 @@ func TestReplayRestartsOverMidnight(t *testing.T) {
 	night, err := r.store.Read().EnergyBuckets(ctx, id, collector.Slot(day),
 		collector.Slot(at(7, 30)))
 	require.NoError(t, err)
-	assert.Len(t, night, 30, "every slot since midnight is booked")
+	assert.Len(t, night, 30, "every slot since midnight has a row")
 	for _, b := range night {
-		assert.Equal(t, storage.FlagEstimated, b.Flags&(storage.FlagEstimated|storage.FlagGap),
-			"slot %d is an estimate, not a gap", b.Slot)
-		assert.Positive(t, b.Wh, "slot %d carries part of the night", b.Slot)
+		assert.Equal(t, storage.FlagEstimated|storage.FlagUnplaced,
+			b.Flags&(storage.FlagEstimated|storage.FlagGap|storage.FlagUnplaced),
+			"slot %d is part of a span, not a gap", b.Slot)
+		assert.Zero(t, b.Wh, "slot %d gets no invented share of the night", b.Slot)
 	}
 	assert.InDelta(t, float64(reg(r.src.model.house))*100, r.dayWh(t, "backup", "energy_in", day),
 		100, "the new day books what its daily register shows")

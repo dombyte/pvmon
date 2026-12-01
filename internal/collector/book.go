@@ -54,13 +54,38 @@ func (r *deviceRun) bookDelta(b *booking, cp counterPlan, d Delta, base *float64
 		// The slots up to the last booking have their rows; write only what changed.
 		e.From = maxTime(e.From, r.booked[cp.ref])
 	}
-	var w map[int64]float64
-	if s, ok := r.shapes[cp.ref]; ok {
-		w = s.Weights(e.From, e.Wh)
-	}
-	b.acc.AddShaped(r.ids[*cp.book], e, w)
+	r.shape(b, cp, d, e)
 	r.booked[cp.ref] = b.at
 	r.markEstimated(b, cp.ref, e.From, *cp.book)
+}
+
+// shape books e into its slots. What flowed in an outage at unknown times is kept apart
+// as a span, not spread over its slots (spec 5.3).
+func (r *deviceRun) shape(b *booking, cp counterPlan, d Delta, e Energy) {
+	var (
+		w    map[int64]float64
+		lost Energy
+	)
+	if s, ok := r.shapes[cp.ref]; ok {
+		w, lost = s.Weights(e.From, e.Wh)
+	}
+	if w == nil && b.outage(cp.ref, d) {
+		lost = e // without power over the time, nothing places any of it
+	}
+	series := r.ids[*cp.book]
+	e.Wh -= lost.Wh
+	b.acc.AddShaped(series, e, w)
+	// Whatever left the buckets goes into the span, so nothing is lost.
+	if d.Wh > 0 && !lost.From.IsZero() {
+		lost.Flags = e.Flags
+		b.acc.AddSpan(series, lost)
+	}
+}
+
+// outage reports whether delta d of counter x, with energy, covers an outage. A reset
+// booking without a gap starts at the reset, after any earlier outage.
+func (b *booking) outage(x ref, d Delta) bool {
+	return d.Wh > 0 && !b.gapFrom[x].IsZero() && (!d.ResetSeen || d.Gap)
 }
 
 // spreadFrom is where an even spread of delta d starts. Without power, nothing tells when
@@ -129,17 +154,30 @@ func (r *deviceRun) bookShares(b *booking) {
 			continue
 		}
 		weights, total := shareWeights(b.vals, shares)
+		outage := b.outage(of, d)
 		for i, sp := range shares {
 			w := 1.0 / float64(len(sp.peers)) // no power anywhere: split evenly
 			if total > 0 {
 				w = weights[i] / total
 			}
-			b.acc.AddEnergy(r.ids[sp.series], Energy{
+			r.bookShare(b, r.ids[sp.series], Energy{
 				Wh: d.Wh * w, From: r.spreadFrom(b, of, d), To: b.at,
 				Flags: flagsOf(d) | storage.FlagEstimated,
-			})
+			}, outage)
 		}
 	}
+}
+
+// bookShare books one share of a counter delta; after an outage as a span.
+func (r *deviceRun) bookShare(b *booking, series int64, e Energy, outage bool) {
+	if !outage {
+		b.acc.AddEnergy(series, e)
+		return
+	}
+	rows := e
+	rows.Wh = 0
+	b.acc.AddEnergy(series, rows)
+	b.acc.AddSpan(series, e)
 }
 
 // shareWeights returns the positive power of each share and the total over all its peers,
@@ -294,7 +332,8 @@ func (r *deviceRun) netPower(b *booking, np *nettingPlan) (float64, bool) {
 
 // bookNet books the net of this poll since the last successful poll and returns that
 // start. Both counters were read there, so their deltas since their bases are the deltas
-// since that poll, also when a counter has not moved for hours.
+// since that poll, also when a counter has not moved for hours. After an outage the net is
+// a span: nothing tells when it flowed.
 func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time {
 	from := maxTime(b.from[np.imp], r.lastOK)
 	key, other := np.in, np.out
@@ -302,8 +341,15 @@ func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time 
 		key, other, net = np.out, np.in, -net
 	}
 	// The other direction gets 0 Wh, so both series have complete slots.
-	b.acc.AddEnergy(r.ids[key], Energy{Wh: net, From: from, To: b.at})
-	b.acc.AddEnergy(r.ids[other], Energy{From: from, To: b.at})
+	moved := b.deltas[np.imp].Wh > 0 || b.deltas[np.exp].Wh > 0
+	lost := r.isOutage(b.at) && moved
+	for _, k := range []struct {
+		series storage.SeriesKey
+		wh     float64
+	}{{key, net}, {other, 0}} {
+		e := Energy{Wh: k.wh, From: from, To: b.at}
+		r.bookShare(b, r.ids[k.series], e, lost)
+	}
 	return from
 }
 

@@ -75,21 +75,20 @@ func (s *Shape) covers(from time.Time) bool {
 }
 
 // Weights returns the weight per slot of the time since from for a delta of total Wh when
-// the shape covers all of that time, else nil. Energy that the measured power does not
-// explain flowed in the outages, evenly over their time. The first slot counts only with
-// its part after from: after a counter reset the power before it belongs to the previous
-// period. That part is exact when from is pinned.
-func (s *Shape) Weights(from time.Time, total float64) map[int64]float64 {
+// the shape covers all of that time, else nil. The first slot counts only with its part
+// after from: after a counter reset the power before it belongs to the previous period.
+// That part is exact when from is pinned. Energy that the measured power does not explain
+// flowed in the outages at unknown times: it is returned as lost.
+func (s *Shape) Weights(from time.Time, total float64) (map[int64]float64, Energy) {
 	if !s.covers(from) {
-		return nil
+		return nil, Energy{}
 	}
 	w := maps.Clone(s.wh)
 	first := Slot(from)
 	if x, ok := w[first]; ok {
 		w[first] = s.after(from, x)
 	}
-	s.addLost(w, from, total)
-	return w
+	return w, s.unexplained(w, from, total)
 }
 
 // after is the part of x, the weight of the slot of from, that flowed after from.
@@ -105,23 +104,27 @@ func (s *Shape) after(from time.Time, x float64) float64 {
 	return x * end.Sub(from).Seconds() / covered.Seconds()
 }
 
-// addLost spreads the part of total above the measured weights since from over the outages.
-func (s *Shape) addLost(w map[int64]float64, from time.Time, total float64) {
+// unexplained returns the part of total above the measured weights since from, over the
+// time from the first to the last outage since then (zero without an outage). Several
+// outages share it: nothing tells how it splits between them.
+func (s *Shape) unexplained(w map[int64]float64, from time.Time, total float64) Energy {
 	for slot, x := range w {
 		if slot >= Slot(from) {
 			total -= x
 		}
 	}
-	var length time.Duration
+	var out Energy
 	for _, l := range s.lost {
-		length += max(0, l.to.Sub(maxTime(l.from, from)))
+		if !l.to.After(from) {
+			continue
+		}
+		if out.From.IsZero() {
+			out.From = maxTime(l.from, from)
+		}
+		out.To = l.to
 	}
-	if total <= 0 || length == 0 {
-		return
+	if !out.From.IsZero() {
+		out.Wh = max(0, total)
 	}
-	for _, l := range s.lost {
-		eachSlot(maxTime(l.from, from), l.to, func(slot int64, part time.Duration) {
-			w[slot] += total * part.Seconds() / length.Seconds()
-		})
-	}
+	return out
 }

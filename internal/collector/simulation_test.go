@@ -359,6 +359,21 @@ type series struct {
 	shaped     bool // power places the energy in its slots
 	netted     bool
 	rows       map[int64]storage.EnergyBucket
+	spans      []storage.Span
+}
+
+// booked is the energy of the slots [from, to): the buckets and the spans inside.
+func (sr series) booked(from, to int64) float64 {
+	got := 0.0
+	for slot := from; slot < to; slot++ {
+		got += sr.rows[slot].Wh
+	}
+	for _, sp := range sr.spans {
+		if sp.First >= from && sp.Last < to {
+			got += sp.Wh
+		}
+	}
+	return got
 }
 
 func (s *sim) series(t *testing.T) []series {
@@ -381,19 +396,20 @@ func (s *sim) series(t *testing.T) []series {
 		if declared && !c.Historised(channel) {
 			continue
 		}
-		sr.rows = s.rows(t, meter, channel)
+		sr.rows, sr.spans = s.rows(t, meter, channel)
 		out = append(out, sr)
 	}
 	return out
 }
 
-func (s *sim) rows(t *testing.T, meter, channel string) map[int64]storage.EnergyBucket {
+func (s *sim) rows(t *testing.T, meter, channel string,
+) (map[int64]storage.EnergyBucket, []storage.Span) {
 	t.Helper()
 	ctx := context.Background()
 	id, err := s.e.store.Read().SeriesID(ctx,
 		storage.SeriesKey{Meter: meter, Channel: channel})
 	if err != nil {
-		return nil // not historised (phase energy)
+		return nil, nil // not historised (phase energy)
 	}
 	b, err := s.e.store.Read().EnergyBuckets(ctx, id, collector.Slot(s.first),
 		collector.Slot(s.end)+1)
@@ -402,7 +418,10 @@ func (s *sim) rows(t *testing.T, meter, channel string) map[int64]storage.Energy
 	for _, x := range b {
 		out[x.Slot] = x
 	}
-	return out
+	spans, err := s.e.store.Read().Spans(ctx, []int64{id}, collector.Slot(s.first),
+		collector.Slot(s.end)+1)
+	require.NoError(t, err)
+	return out, spans
 }
 
 // tolerance is what a series may differ from the truth at one edge: one register step and
@@ -461,6 +480,9 @@ func (s *sim) checkSlot(bad *problems, sr series, slot int64) {
 	}
 	bad.addf(b.Wh < -1e-6, "%s negative: %.1f Wh", at, b.Wh)
 	s.checkFlags(bad, sr, slot, at)
+	if b.Flags&storage.FlagUnplaced != 0 {
+		return // part of what flowed here is in a span; the totals check it
+	}
 	// A share splits a delta by the power of one poll (spec 4.2): an estimate. An
 	// integrator misses the energy of a gap.
 	if s.mayGap(sr) || sr.shared || !sr.shaped || s.late(sr, slot) {
@@ -480,6 +502,7 @@ func (s *sim) checkFlags(bad *problems, sr series, slot int64, at string) {
 	// flags every slot from the outage start to then.
 	mayEstimate := sr.integrated || sr.shared || s.afterOutage(slot)
 	bad.addf(!mayEstimate && flags&storage.FlagEstimated != 0, "%s flagged estimated", at)
+	bad.addf(!s.afterOutage(slot) && flags&storage.FlagUnplaced != 0, "%s in a span", at)
 }
 
 func (s *sim) mayGap(sr series) bool { return sr.integrated && s.interrupted() }
@@ -504,10 +527,7 @@ func (s *sim) checkDays(t *testing.T, sr series) {
 		if s.disturbed(from) || s.disturbed(to) {
 			continue
 		}
-		got := 0.0
-		for slot := from; slot < to; slot++ {
-			got += sr.rows[slot].Wh
-		}
+		got := sr.booked(from, to)
 		// One poll of power may fall on either side of each reset.
 		tol := (s.resetPower(sr, days[i])+s.resetPower(sr, d))*simInterval.Hours() + 1
 		if s.sc.drift != 0 {
@@ -529,8 +549,9 @@ func (s *sim) checkNet(t *testing.T, all []series) {
 		if strings.HasSuffix(sr.key, "_out") {
 			sign = -1
 		}
-		for slot := collector.Slot(s.first) + 1; slot < collector.Slot(s.end)-8; slot++ {
-			got += sign * sr.rows[slot].Wh
+		from, to := collector.Slot(s.first)+1, collector.Slot(s.end)-8
+		got += sign * sr.booked(from, to)
+		for slot := from; slot < to; slot++ {
 			want += sign * s.dev.truth[sr.key][slot]
 		}
 		tol += sr.tolerance()
@@ -556,9 +577,8 @@ func (s *sim) checkTotal(t *testing.T, sr series) {
 		return // a gap stays a gap; shares are estimates
 	}
 	from, to := collector.Slot(s.first)+1, collector.Slot(s.end.Add(-2*time.Hour))
-	got, want := 0.0, 0.0
+	got, want := sr.booked(from, to), 0.0
 	for slot := from; slot < to; slot++ {
-		got += sr.rows[slot].Wh
 		want += s.dev.truth[sr.key][slot]
 	}
 	tol := s.totalTolerance(sr, want)
