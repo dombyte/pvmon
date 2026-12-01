@@ -115,6 +115,86 @@ func (_c *MockReader_Carry_Call) RunAndReturn(run func(ctx context.Context, ids 
 	return _c
 }
 
+// CountSlots provides a mock function for the type MockReader
+func (_mock *MockReader) CountSlots(ctx context.Context, ids []int64, from int64, to int64) (map[int64]storage.SlotCount, error) {
+	ret := _mock.Called(ctx, ids, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for CountSlots")
+	}
+
+	var r0 map[int64]storage.SlotCount
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []int64, int64, int64) (map[int64]storage.SlotCount, error)); ok {
+		return returnFunc(ctx, ids, from, to)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []int64, int64, int64) map[int64]storage.SlotCount); ok {
+		r0 = returnFunc(ctx, ids, from, to)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[int64]storage.SlotCount)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []int64, int64, int64) error); ok {
+		r1 = returnFunc(ctx, ids, from, to)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReader_CountSlots_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CountSlots'
+type MockReader_CountSlots_Call struct {
+	*mock.Call
+}
+
+// CountSlots is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []int64
+//   - from int64
+//   - to int64
+func (_e *MockReader_Expecter) CountSlots(ctx any, ids any, from any, to any) *MockReader_CountSlots_Call {
+	return &MockReader_CountSlots_Call{Call: _e.mock.On("CountSlots", ctx, ids, from, to)}
+}
+
+func (_c *MockReader_CountSlots_Call) Run(run func(ctx context.Context, ids []int64, from int64, to int64)) *MockReader_CountSlots_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []int64
+		if args[1] != nil {
+			arg1 = args[1].([]int64)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReader_CountSlots_Call) Return(int64ToSlotCount map[int64]storage.SlotCount, err error) *MockReader_CountSlots_Call {
+	_c.Call.Return(int64ToSlotCount, err)
+	return _c
+}
+
+func (_c *MockReader_CountSlots_Call) RunAndReturn(run func(ctx context.Context, ids []int64, from int64, to int64) (map[int64]storage.SlotCount, error)) *MockReader_CountSlots_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // EnergyBuckets provides a mock function for the type MockReader
 func (_mock *MockReader) EnergyBuckets(ctx context.Context, seriesID int64, from int64, to int64) ([]storage.EnergyBucket, error) {
 	ret := _mock.Called(ctx, seriesID, from, to)

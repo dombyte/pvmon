@@ -19,7 +19,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('/day?date=2026-11-18')
     await expect(page.getByRole('heading', { name: 'Tagesverlauf', level: 1 })).toBeVisible()
     await expect(page.getByText('Mi., 18. Nov. 2026', { exact: true })).toBeVisible()
-    await expect(page.getByText('96 von 96 Viertelstunden vollständig')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
     await expect(page.locator('[role="img"] svg')).toHaveCount(3)
 
     await page.evaluate(() => document.fonts.ready)
@@ -44,7 +44,7 @@ test('day navigates between days', async ({ page }) => {
   await expect(page).toHaveURL(/date=2026-11-18/)
   await page.getByRole('button', { name: 'Heute' }).click()
   await expect(page).toHaveURL(/\/day$/)
-  await expect(page.getByText(/von 96 Viertelstunden/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
 })
 
 test('day picks a date in the calendar and splits loadpoints', async ({ page }) => {

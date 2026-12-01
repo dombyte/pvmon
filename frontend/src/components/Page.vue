@@ -1,5 +1,8 @@
 <script setup lang="ts">
-defineProps<{ title: string }>()
+import HealthButton from '@/health/HealthButton.vue'
+
+/** `range`: the local days the page shows, for its data quality (default today). */
+defineProps<{ title: string; range?: { from: string; to: string } }>()
 </script>
 
 <template>
@@ -8,6 +11,7 @@ defineProps<{ title: string }>()
   <div class="flex min-h-full flex-col gap-3 px-4 pb-4 md:py-3 md:pr-5 md:pl-2">
     <header class="flex min-h-12 shrink-0 items-center justify-between gap-3">
       <h1 class="text-xl font-semibold">{{ title }}</h1>
+      <HealthButton :range="range" />
     </header>
     <slot />
   </div>

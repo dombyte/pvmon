@@ -165,3 +165,25 @@ func TestCachePutAfterPastWrite(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, got, 1, "a write to today keeps the generation")
 }
+
+func TestCountSlots(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, db := newStorage(t)
+	require.NoError(t, s.Collector().Flush(ctx, Batch{Energy: []EnergyBucket{
+		{SeriesID: 1, Slot: 10, Wh: 1},
+		{SeriesID: 1, Slot: 11, Wh: 2, Flags: FlagGap | FlagEstimated},
+		{SeriesID: 1, Slot: 12, Wh: 4, Flags: FlagEstimated},
+		{SeriesID: 1, Slot: 13, Wh: 8, Flags: FlagUnplaced},
+		{SeriesID: 1, Slot: 20, Wh: 100},
+		{SeriesID: 2, Slot: 10, Wh: 5, Flags: FlagImported},
+	}}))
+	got, err := s.Read().CountSlots(ctx, []int64{1, 2, 3}, 10, 20)
+	require.NoError(t, err)
+	assert.Equal(t, map[int64]SlotCount{
+		1: {Measured: 1, Estimated: 1}, 2: {Measured: 96},
+	}, got)
+	require.NoError(t, db.Close())
+	_, err = s.Read().CountSlots(ctx, []int64{1}, 0, 1)
+	require.Error(t, err)
+}

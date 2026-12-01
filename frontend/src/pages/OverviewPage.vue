@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
-import { formatDateTime, type Lang } from '@/format'
 import { useLayout } from '@/layout/mode'
 import { useSubscription } from '@/live/useSubscription'
 import { useOverviewEnergy } from '@/energy/useOverviewEnergy'
@@ -22,7 +21,7 @@ import { useNodeLabel } from '@/overview/useNodeLabel'
 import { useSessionStore } from '@/stores/session'
 import { useSiteStore } from '@/stores/site'
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const site = useSiteStore()
 const { phone } = useLayout()
 const label = useNodeLabel()
@@ -40,19 +39,6 @@ const get: Lookup = (key) => {
 }
 const state = computed(() => (model.value ? powerState(model.value, get) : null))
 
-/** Newest timestamp of any live value: "as of" in the header. */
-const asOf = computed(() => {
-  let newest = ''
-  for (const v of Object.values(values.value)) if (v?.ts && v.ts > newest) newest = v.ts
-  if (!newest || !site.model) return ''
-  const lang = locale.value as Lang
-  const tz = site.model.tz
-  return t('overview.asOf', {
-    date: formatDateTime(newest, lang, tz, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }),
-    time: formatDateTime(newest, lang, tz, { timeStyle: 'medium' }),
-  })
-})
-
 const energy = useOverviewEnergy(model)
 const today = (name: string) => energy.value(name, 'today')
 const trend = useTrend(model)
@@ -67,7 +53,6 @@ const selectedLabel = computed(() =>
 
 <template>
   <Page :title="t('nav.overview')">
-    <p v-if="asOf" class="-mt-3 text-sm text-ink-2">{{ asOf }}</p>
     <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="errorKey" class="text-sm" style="color: var(--fault)">
       {{ t(errorKey) }}

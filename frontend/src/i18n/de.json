@@ -21,7 +21,6 @@
     "notFound": "Seite nicht gefunden"
   },
   "sidebar": {
-    "devicesOnline": "{online} von {total} Geräten online",
     "noDevices": "Keine Geräte",
     "version": "Version {version}"
   },
@@ -71,7 +70,6 @@
     "loading": "Wird geladen"
   },
   "overview": {
-    "asOf": "{date} · Stand {time}",
     "empty": {
       "title": "Noch keine Geräte",
       "text": "pvmon liest noch kein Gerät. Der Einrichtungsassistent fügt Wechselrichter, Zähler und Wallboxen hinzu.",
@@ -151,7 +149,6 @@
     "close": "Auswahl aufheben"
   },
   "history": {
-    "subtitle": "Energie je Tag, Monat oder Jahr",
     "granularity": "Zeiteinheit",
     "days": "Tage",
     "months": "Monate",
@@ -168,14 +165,12 @@
     "hint": "Balken anklicken für Details",
     "hintTouch": "Seitlich wischen für den ganzen Zeitraum · Balken antippen für Details",
     "sum": "Summe {range}",
-    "withoutData": "ohne Daten: {n} von {m}",
     "colPeriod": "Zeitraum",
     "summary": "{range}: {values}",
     "chart": "Diagramm, seitlich scrollbar",
     "custom": "Benutzerdefiniert"
   },
   "day": {
-    "subtitle": "Leistung in 15-Minuten-Schritten (Mittelwerte)",
     "previous": "Vorheriger Tag",
     "next": "Nächster Tag",
     "pick": "Tag wählen",
@@ -188,10 +183,6 @@
     "gridUnit": "kW · oben Bezug, unten Einspeisung",
     "hint": "Maus bewegen: das Fadenkreuz folgt in allen Diagrammen.",
     "sum": "Summe {date}",
-    "quality": "Datenqualität",
-    "buckets": "{n} von {m} Viertelstunden vollständig",
-    "estimated": "Enthält geschätzte Anteile (≈).",
-    "measured": "Keine geschätzten Anteile.",
     "summary": "{date}: PV {pv}, Verbrauch {consumption}",
     "colTime": "Uhrzeit",
     "band": "PV min/max",
@@ -200,7 +191,8 @@
     "batteryUnitSoc": "kW · oben Laden, unten Entladen · Linie Ladestand %",
     "split": "{name} einzeln zeigen",
     "join": "{name} zusammenfassen",
-    "hintTouch": "Tippen: das Fadenkreuz folgt in allen Diagrammen."
+    "hintTouch": "Tippen: das Fadenkreuz folgt in allen Diagrammen.",
+    "powerUnit": "kW · 15-Minuten-Mittel"
   },
   "devices": {
     "meters": "Zähler: {list}",
@@ -530,5 +522,30 @@
       "submit": "Konfiguration speichern",
       "done": "Gespeichert und übernommen."
     }
+  },
+  "health": {
+    "title": "Datenqualität",
+    "level": {
+      "excellent": "Sehr gut",
+      "good": "Gut",
+      "patchy": "Lückenhaft",
+      "poor": "Schlecht",
+      "none": "Noch keine Daten"
+    },
+    "split": "{measured} % gemessen · {estimated} % geschätzt · {missing} % fehlen",
+    "series": "Serien",
+    "devices": "Geräte",
+    "estimated": "Geschätzt",
+    "update": "Aktualisierung",
+    "date": "Datum",
+    "time": "Uhrzeit",
+    "in": "Eingang",
+    "out": "Ausgang",
+    "slots": "{n} Viertelstunde | {n} Viertelstunden",
+    "more": "{n} weitere",
+    "complete": "{n} Serie vollständig | {n} Serien vollständig",
+    "noEstimate": "Nichts geschätzt",
+    "online": "{online} von {total} online",
+    "refresh": "Jetzt aktualisieren"
   }
 }

@@ -134,8 +134,3 @@ export function daySlots(
     soc: pick(socG, at, 'avg'),
   }))
 }
-
-/** Slots with consumption data (the balance of every source) of all slots. */
-export function dayQuality(slots: DaySlot[]): { complete: number; total: number } {
-  return { complete: slots.filter((s) => s.consumption !== null).length, total: slots.length }
-}

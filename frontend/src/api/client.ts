@@ -13,6 +13,7 @@ import type {
   NewToken,
   ProbeResult,
   ProfileInfo,
+  QualityResponse,
   ReportResponse,
   SettingView,
   SiteModel,
@@ -143,6 +144,9 @@ export function fetchGauge(q: GaugeQuery, signal?: AbortSignal): Promise<GaugeRe
   })
   return getJSON<GaugeResponse>(`/api/v1/gauge?${params.toString()}`, signal)
 }
+
+export const fetchQuality = (q: { from: string; to: string }, signal?: AbortSignal) =>
+  getJSON<QualityResponse>(`/api/v1/quality?${new URLSearchParams(q).toString()}`, signal)
 
 export const fetchDevices = (_q: true, signal?: AbortSignal) =>
   getJSON<{ devices: DeviceInfo[] }>('/api/v1/devices', signal)

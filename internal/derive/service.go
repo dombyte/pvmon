@@ -25,6 +25,8 @@ type Reader interface {
 	GaugeBuckets(ctx context.Context, seriesID, from, to int64) ([]storage.GaugeBucket, error)
 	Spans(ctx context.Context, ids []int64, from, to int64) ([]storage.Span, error)
 	Carry(ctx context.Context, ids []int64) (map[int64]float64, error)
+	CountSlots(ctx context.Context, ids []int64, from, to int64,
+	) (map[int64]storage.SlotCount, error)
 	FirstSlot(ctx context.Context) (int64, bool, error)
 }
 

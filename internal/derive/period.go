@@ -25,6 +25,9 @@ const (
 // slotSeconds is the bucket length (spec 5.2).
 const slotSeconds = 900
 
+// slotsPerDay is the slot count of a day without a DST change.
+const slotsPerDay = 24 * 3600 / slotSeconds
+
 // Range limits (spec 9.1).
 const (
 	MaxDays    = 3660

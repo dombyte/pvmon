@@ -42,7 +42,7 @@ function go(d: string): void {
   void router.replace({ query: d === today.value ? {} : { date: d } })
 }
 
-const { req, slots, sums, quality, error } = useDay(
+const { req, slots, sums, error } = useDay(
   computed(() => site.model),
   date,
 )
@@ -182,9 +182,6 @@ const sumRows = computed(() => {
   ]
   return rows.filter((r) => s.includes(r.series) || r.series in sums.value)
 })
-const estimated = computed(() =>
-  Object.values(sums.value).some((s) => s.values[0]?.estimated),
-)
 const title = computed(() =>
   date.value
     ? formatLocalDate(date.value, lang.value, {
@@ -208,8 +205,7 @@ const summary = computed(() =>
 </script>
 
 <template>
-  <Page :title="t('nav.day')">
-    <p class="-mt-3 text-sm text-ink-2">{{ t('day.subtitle') }}</p>
+  <Page :title="t('nav.day')" :range="date ? { from: date, to: date } : undefined">
     <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <div v-if="site.model && date" class="flex flex-wrap items-center gap-2">
@@ -284,7 +280,7 @@ const summary = computed(() =>
         <p v-if="p.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
         <div class="flex items-baseline justify-between">
           <h2 class="font-semibold">{{ t('day.powerTitle') }}</h2>
-          <span class="text-xs text-ink-2">kW</span>
+          <span class="text-xs text-ink-2">{{ t('day.powerUnit') }}</span>
         </div>
         <div ref="powerEl" class="mt-2 h-64 w-full" role="img" :aria-label="summary" />
         <div v-if="hasGrid" v-show="vis.grid">
@@ -335,12 +331,6 @@ const summary = computed(() =>
         >
           {{ t('trend.openReport') }}
         </RouterLink>
-      </Card>
-      <Card :title="t('day.quality')">
-        <p>{{ t('day.buckets', { n: quality.complete, m: quality.total }) }}</p>
-        <p class="mt-1 text-sm text-ink-2">
-          {{ estimated ? t('day.estimated') : t('day.measured') }}
-        </p>
       </Card>
       <div class="sr-only">
         <table>

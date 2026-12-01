@@ -278,6 +278,17 @@ export async function mockServer(
     r.fulfill(json({ version: version(), commit: 'e2e', build_date: '', go: '' })),
   )
   await target.route((u) => u.pathname === '/api/v1/energy', (r) => r.fulfill(json(energy(new URL(r.request().url())))))
+  await target.route((u) => u.pathname === '/api/v1/quality', (r) =>
+    r.fulfill(
+      json({
+        slots: 55,
+        series: [
+          { meter: 'grid', channel: 'energy_in', measured: 55, estimated: 0, missing: 0 },
+          { meter: 'pv', channel: 'energy_out', measured: 48, estimated: 3, missing: 4 },
+        ],
+      }),
+    ),
+  )
   await target.route((u) => u.pathname === '/api/v1/gauge', (r) => r.fulfill(json(gauge(new URL(r.request().url())))))
   await target.route(
     (u) => u.pathname === '/api/v1/report',

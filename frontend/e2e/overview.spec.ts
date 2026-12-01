@@ -39,7 +39,7 @@ for (const [name, site] of Object.entries(setups)) {
       await page.goto('/')
       await expect(page.getByRole('heading', { name: 'Übersicht', level: 1 })).toBeVisible()
       // Live values, energy and (desktop) the lazy chart have arrived.
-      await expect(page.getByText(/Stand 13:42:05/)).toBeVisible()
+      await expect(page.getByRole('button', { name: /Datenqualität/ })).toContainText('96 %')
       await expect(page.getByText('Heute', { exact: true }).first()).toBeVisible()
       if (info.project.name === 'desktop') {
         await expect(page.locator('[role="img"] svg').last()).toBeVisible()
@@ -175,7 +175,7 @@ for (const path of ['/', '/day?date=2026-11-18', 'more']) {
     await expect(page.locator('h1')).toBeVisible()
     if (path === 'more') await page.getByRole('button', { name: 'Mehr' }).click()
     if (path.startsWith('/day')) {
-      await expect(page.getByText('96 von 96 Viertelstunden vollständig')).toBeVisible()
+      await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
       await expect(page.locator('[role="img"] svg')).toHaveCount(3)
     }
     await page.addStyleTag({

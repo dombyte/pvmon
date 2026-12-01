@@ -289,6 +289,7 @@ func handlers(o ServeOptions, sup *health.Supervisor, d liveDeps, ah router.Auth
 	return router.Handlers{
 		Energy: eh, Gauge: gaugeHandler(dv, o.Location, log),
 		Report:  reportHandler(o, dv, log),
+		Quality: qualityHandler(o, dv, log),
 		Devices: deviceHandlers(o, d.st.Read(), sup, log),
 		Health:  handler.NewHealth(hs, log), Version: handler.NewVersion(o.Build, log),
 		Site: handler.NewSite(ss, log), Auth: ah,
@@ -302,6 +303,12 @@ func gaugeHandler(dv *derive.Service, loc *time.Location, log zerolog.Logger) ht
 	gs, _ := service.NewGauge(dv, loc)      //nolint:errcheck // deps set
 	gh, _ := handler.NewGauge(gs, loc, log) //nolint:errcheck // deps set
 	return gh
+}
+
+func qualityHandler(o ServeOptions, dv *derive.Service, log zerolog.Logger) http.Handler {
+	qs, _ := service.NewQuality(dv)                           //nolint:errcheck // deps set
+	qh, _ := handler.NewQuality(qs, o.Clock, o.Location, log) //nolint:errcheck // deps set
+	return qh
 }
 
 func reportHandler(o ServeOptions, dv *derive.Service, log zerolog.Logger) http.Handler {

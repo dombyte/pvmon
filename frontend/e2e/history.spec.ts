@@ -20,7 +20,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.goto('/history')
     await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: /21\. Okt\. – 19\. Nov\. 2026/ })).toBeVisible()
-    await expect(page.getByText('ohne Daten: 1 von 30')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
     await expect(page.locator('[role="img"] svg')).toBeVisible()
 
     await page.evaluate(() => document.fonts.ready)

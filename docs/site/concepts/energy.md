@@ -42,3 +42,9 @@ pvmon uses the clock of the server for all timestamps. It does not use the clock
 devices. Keep the server clock correct.
 
 A day has 96 intervals. On the days of a daylight saving time change, it has 92 or 100.
+
+## Data quality button
+
+The button at the top right of each page shows the share of expected 15-minute values for the
+days on screen. Without a period, it shows today. Measured and estimated values count. Select
+the button to see the incomplete series, the devices and the time of the newest poll.

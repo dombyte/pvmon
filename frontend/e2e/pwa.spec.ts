@@ -78,7 +78,7 @@ test('pwa shows the last data offline', async ({ page, context }) => {
   await context.route('**', (r) => (offline ? r.abort('internetdisconnected') : r.fallback()))
   await page.goto('/')
   await controlled(page)
-  await expect(page.getByText('Stand 13:42:05')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Datenqualität/ })).toContainText('96 %')
   await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toHaveCount(0)
 
   offline = true
@@ -90,7 +90,7 @@ test('pwa shows the last data offline', async ({ page, context }) => {
 
   offline = false
   await page.reload()
-  await expect(page.getByText('Stand 13:42:05')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Datenqualität/ })).toContainText('96 %')
   await expect(page.getByRole('status').filter({ hasText: 'Offline' })).toHaveCount(0)
 })
 

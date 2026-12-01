@@ -98,6 +98,21 @@ export interface GaugeResponse {
   series: GaugeSeries[]
 }
 
+/** Slot counts of one stored series (GET /api/v1/quality). */
+export interface QualitySeries {
+  meter: string
+  channel: string
+  measured: number
+  estimated: number
+  missing: number
+}
+
+/** GET /api/v1/quality; `slots` is what every series is expected to hold. */
+export interface QualityResponse {
+  slots: number
+  series: QualitySeries[]
+}
+
 /** One device of GET /api/v1/devices. */
 export interface DeviceInfo {
   id: string

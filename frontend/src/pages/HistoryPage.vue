@@ -120,8 +120,7 @@ const summary = computed(() =>
 </script>
 
 <template>
-  <Page :title="t('nav.history')">
-    <p class="-mt-3 text-sm text-ink-2">{{ t('history.subtitle') }}</p>
+  <Page :title="t('nav.history')" :range="range ? bounds(range) : undefined">
     <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <div v-if="range && site.model" class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-3">
@@ -217,9 +216,6 @@ const summary = computed(() =>
             <dd class="font-semibold tabular-nums">{{ percent(sum.selfSufficiency) }}</dd>
           </div>
         </dl>
-        <p v-if="sum.empty > 0" class="mt-2 text-xs text-ink-2">
-          {{ t('history.withoutData', { n: sum.empty, m: sum.total }) }}
-        </p>
       </Card>
       <div class="sr-only">
         <table>

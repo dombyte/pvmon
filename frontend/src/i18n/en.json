@@ -21,7 +21,6 @@
     "notFound": "Page not found"
   },
   "sidebar": {
-    "devicesOnline": "{online} of {total} devices online",
     "noDevices": "No devices",
     "version": "Version {version}"
   },
@@ -71,7 +70,6 @@
     "loading": "Loading"
   },
   "overview": {
-    "asOf": "{date} · as of {time}",
     "empty": {
       "title": "No devices yet",
       "text": "pvmon does not read any device yet. The setup wizard adds your inverter, meters and wallboxes.",
@@ -151,7 +149,6 @@
     "close": "Clear selection"
   },
   "history": {
-    "subtitle": "Energy per day, month or year",
     "granularity": "Granularity",
     "days": "Days",
     "months": "Months",
@@ -168,14 +165,12 @@
     "hint": "Click a bar for details",
     "hintTouch": "Swipe sideways for the whole range · tap a bar for details",
     "sum": "Total {range}",
-    "withoutData": "without data: {n} of {m}",
     "colPeriod": "Period",
     "summary": "{range}: {values}",
     "chart": "Chart, scrolls sideways",
     "custom": "Custom"
   },
   "day": {
-    "subtitle": "Power in 15-minute steps (averages)",
     "previous": "Previous day",
     "next": "Next day",
     "pick": "Choose day",
@@ -188,10 +183,6 @@
     "gridUnit": "kW · import up, export down",
     "hint": "Move the mouse: the crosshair follows in every chart.",
     "sum": "Total {date}",
-    "quality": "Data quality",
-    "buckets": "{n} of {m} quarter hours complete",
-    "estimated": "Contains estimated parts (≈).",
-    "measured": "No estimated parts.",
     "summary": "{date}: PV {pv}, consumption {consumption}",
     "colTime": "Time",
     "band": "PV min/max",
@@ -200,7 +191,8 @@
     "batteryUnitSoc": "kW · charge up, discharge down · line SoC %",
     "split": "Show {name} one by one",
     "join": "Combine {name}",
-    "hintTouch": "Tap: the crosshair follows in every chart."
+    "hintTouch": "Tap: the crosshair follows in every chart.",
+    "powerUnit": "kW · 15-minute mean"
   },
   "devices": {
     "meters": "Meters: {list}",
@@ -530,5 +522,30 @@
       "submit": "Save configuration",
       "done": "Saved and applied."
     }
+  },
+  "health": {
+    "title": "Data quality",
+    "level": {
+      "excellent": "Excellent",
+      "good": "Good",
+      "patchy": "Patchy",
+      "poor": "Poor",
+      "none": "No data yet"
+    },
+    "split": "{measured} % measured · {estimated} % estimated · {missing} % missing",
+    "series": "Series",
+    "devices": "Devices",
+    "estimated": "Estimated",
+    "update": "Last update",
+    "date": "Date",
+    "time": "Time",
+    "in": "in",
+    "out": "out",
+    "slots": "{n} quarter hour | {n} quarter hours",
+    "more": "{n} more",
+    "complete": "{n} series complete | {n} series complete",
+    "noEstimate": "Nothing estimated",
+    "online": "{online} of {total} online",
+    "refresh": "Refresh now"
   }
 }

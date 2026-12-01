@@ -63,7 +63,7 @@ const period = computed(() =>
 </script>
 
 <template>
-  <Page :title="t('nav.reports')">
+  <Page :title="t('nav.reports')" :range="query ? { from: query.from, to: query.to } : undefined">
     <Card>
       <div class="flex flex-col gap-4">
         <div class="flex flex-wrap gap-2" role="group" :aria-label="t('reports.period')">
