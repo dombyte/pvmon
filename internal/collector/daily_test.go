@@ -66,7 +66,8 @@ func TestDailyMidnightReset(t *testing.T) {
 		{local(2026, 11, 19, 0, 15, 10), []float64{300, 0, 300}, false, []Delta{d(100), none, none}},
 	})
 	assert.Equal(t, local(2026, 11, 19, 0, 0, 5), g.LastReset())
-	assert.Equal(t, g.LastReset(), g.PeriodStart(local(2026, 11, 19, 12, 0, 0)))
+	// a member still read 0, so the day of the group starts at the poll before the drop
+	assert.Equal(t, before, g.PeriodStart(local(2026, 11, 19, 12, 0, 0)))
 }
 
 func TestDailyGlitches(t *testing.T) {

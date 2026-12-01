@@ -364,13 +364,13 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 
 - A reset is a data event. Time never triggers it, because device clocks drift and often have no NTP and no DST.
 - A drop of a member beyond its resolution is pending. It must persist for 15 min. Meanwhile pvmon holds the members of the group, and the device counter buffers the energy.
-- Then every member of the `reset_group` (all counters of the device reset together) books its value since the reset plus any held pre-reset rise. The booking is spread from the poll before the drop. Nothing is lost or counted twice.
+- Then every member of the `reset_group` (all counters of the device reset together) books its value since the reset plus any held pre-reset rise. The booking is spread from the poll before the drop. Nothing is lost or counted twice. The new base of a member is dated to its last change, so the next step covers all the time since then. For a member that still reads 0, that is the poll before the drop. Otherwise it is the poll that first read the new value. After a gap, the base is dated to the release.
 - After a gap, pvmon places the reset at its expected instant. A restart that already saw the drop counts as a gap. The expected instant is the wall-clock time of the last confirmed reset. Before the first reset it is the `rollover`. It is never before the last reading before the drop. The rest of the old day stays open and never becomes 0.
 - Held polls book nothing. Their slots stay open until the release books them.
 - A member can show the reset but keep its value. Pvmon logs this member as stuck, and it continues normally.
 - A drop that vanishes earlier is a glitch. A drop vanishes when the value returns to its old level in one reading. After a reset the counter climbs from the low value in steps that `max_power` can explain: the drop stays, also when the climb reaches or passes the old value within the 15 min. Such a member books its value since the reset. A register that reads low and then climbs back in steps counts as a reset.
 - A false reset that lasts longer than 15 min ends in an implausible jump. Pvmon holds this jump. It becomes the new base without energy when the next reading confirms it.
-- Pvmon never books the energy of a daily register before the last confirmed reset (`counter_state.reset`). Before the first reset, the limit is the configured `rollover`.
+- Pvmon never books the energy of a daily register before the last confirmed reset (`counter_state.reset`). For a member that kept its base at the poll before the drop, the limit is that poll until a restart. Before the first reset, the limit is the configured `rollover`.
 - Pvmon logs once when no reset occurred for 25 h.
 
 **State for each input series (`counter_state`):**

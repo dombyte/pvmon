@@ -190,6 +190,17 @@ func (r *deviceRun) addPower(vals decoded, at time.Time) {
 	}
 }
 
+// settle ends the spans that the booking of d at at closed for counter x.
+func (r *deviceRun) settle(x ref, d Delta, baseAt, at time.Time) {
+	if d.ResetSeen {
+		// The booking covered any outage, also when the base stays before this poll.
+		delete(r.gapFrom, x)
+	}
+	if baseAt.Equal(at) {
+		r.rebase(x, at)
+	}
+}
+
 // rebase starts a new span for counter x after its base moved at at.
 func (r *deviceRun) rebase(x ref, at time.Time) {
 	delete(r.gapFrom, x)

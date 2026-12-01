@@ -173,6 +173,51 @@ func TestResetInsideSlotSplitsByPower(t *testing.T) {
 	assert.InDelta(t, after, r.slot(t, 120).Wh, 100+load*pollInterval.Hours())
 }
 
+// TestStepAfterResetStartsAtReset: the counter still reads 0 when the reset is confirmed.
+// Its first step then covers the time since the reset, not since the confirmation.
+func TestStepAfterResetStartsAtReset(t *testing.T) {
+	t.Parallel()
+	const load = 300.0 // W: the first step comes 20 min after the reset
+	r := newCoarseRun(t, constant(load))
+	r.l.reset = minutes(128)
+	r.session(t, minutes(210))
+	edge := load*pollInterval.Hours() + 1
+	assert.InDelta(t, load*7/60, r.slot(t, 120).Wh, edge, "the new day before the boundary")
+	for _, m := range []int{135, 150, 165} {
+		assert.InDelta(t, load/4, r.slot(t, m).Wh, edge, "slot %d", m)
+	}
+}
+
+// TestStepBeforeConfirmationKeepsItsTime: the counter steps while the reset is pending.
+// The next step covers the time since that change, not since the confirmation.
+func TestStepBeforeConfirmationKeepsItsTime(t *testing.T) {
+	t.Parallel()
+	const load = 600.0 // W: steps 10 and 20 min after the reset, confirmation after 15
+	r := newCoarseRun(t, constant(load))
+	r.l.reset = minutes(121)
+	r.session(t, minutes(180))
+	assert.InDelta(t, load*14/60, r.slot(t, 120).Wh, 10, "the new day before the boundary")
+	assert.InDelta(t, load/4, r.slot(t, 135).Wh, 10)
+}
+
+// TestResetEndsAnEarlierOutage: a counter stands still from before an outage until the
+// reset. Its first step of the new day does not cover that outage.
+func TestResetEndsAnEarlierOutage(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, func(now time.Time) float64 {
+		if now.Before(minutes(30)) || !now.Before(minutes(150)) {
+			return 600
+		}
+		return 0
+	})
+	r.failFrom, r.fail = minutes(60), minutes(80)
+	r.l.reset = minutes(120)
+	r.session(t, minutes(195))
+	for _, m := range []int{150, 165, 180} {
+		assert.Zero(t, r.slot(t, m).Flags&storage.FlagEstimated, "slot %d", m)
+	}
+}
+
 // TestShortFailureIsNotEstimated: one failed poll is a slow cycle, not an outage.
 func TestShortFailureIsNotEstimated(t *testing.T) {
 	t.Parallel()

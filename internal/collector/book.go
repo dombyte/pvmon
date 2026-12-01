@@ -38,9 +38,7 @@ func (r *deviceRun) bookCounters(b *booking) {
 		if cp.book != nil && bookable(d, read) {
 			r.bookDelta(b, cp, d, base)
 		}
-		if baseAt.Equal(b.at) {
-			r.rebase(cp.ref, b.at)
-		}
+		r.settle(cp.ref, d, baseAt, b.at)
 		b.acc.SetCounter(r.counterState(cp, base, baseAt, b.at))
 	}
 }
