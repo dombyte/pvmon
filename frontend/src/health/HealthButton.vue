@@ -175,15 +175,18 @@ const sections = computed(() =>
       @click="show"
     >
       <span class="flex h-4.5 items-end gap-0.5" aria-hidden="true">
+        <!-- A fill element, not a hard-stop gradient: Safari blurs gradient stops. -->
         <span
           v-for="(fill, i) in barFill(q?.percent ?? null)"
           :key="i"
-          class="w-1.25 rounded-xs"
-          :style="{
-            height: `${6 + i * 3}px`,
-            background: `linear-gradient(to top, ${color} ${fill}%, var(--line) ${fill}%)`,
-          }"
-        />
+          class="relative w-1.25 overflow-hidden rounded-xs bg-line"
+          :style="{ height: `${6 + i * 3}px` }"
+        >
+          <span
+            class="absolute inset-x-0 bottom-0"
+            :style="{ height: `${fill}%`, background: color }"
+          />
+        </span>
       </span>
       <span class="text-sm font-semibold tabular-nums">{{ percent }}</span>
     </button>

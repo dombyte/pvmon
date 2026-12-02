@@ -240,6 +240,14 @@ body {
 html {
   -webkit-tap-highlight-color: transparent;
 }
+/* iOS Safari zooms into a field whose text is under 16px and never zooms back. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
 
 /* Popups (select lists): opaque, so their text never competes with the page behind. */
 .glass-solid {
