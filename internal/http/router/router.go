@@ -14,6 +14,7 @@ type Handlers struct {
 	Energy  http.Handler
 	Gauge   http.Handler
 	Report  http.Handler
+	Quality http.Handler
 	Devices DeviceHandlers
 	Auth    AuthHandlers
 	Config  ConfigHandlers
@@ -107,6 +108,7 @@ func read(h Handlers) []route {
 		{"GET /api/v1/energy", accessRead, h.Energy},
 		{"GET /api/v1/gauge", accessRead, h.Gauge},
 		{"GET /api/v1/report", accessRead, h.Report},
+		{"GET /api/v1/quality", accessRead, h.Quality},
 		{"GET /api/v1/devices", accessRead, h.Devices.List},
 		{"GET /api/v1/devices/{id}", accessRead, h.Devices.Get},
 		{"GET /api/v1/devices/{id}/status", accessRead, h.Devices.Status},

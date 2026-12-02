@@ -12,14 +12,15 @@
     "settings": "Settings",
     "more": "More",
     "main": "Main navigation",
-    "mobile": "Navigation"
+    "mobile": "Navigation",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu"
   },
   "pages": {
     "placeholder": "This page is not built yet.",
     "notFound": "Page not found"
   },
   "sidebar": {
-    "devicesOnline": "{online} of {total} devices online",
     "noDevices": "No devices",
     "version": "Version {version}"
   },
@@ -69,7 +70,6 @@
     "loading": "Loading"
   },
   "overview": {
-    "asOf": "{date} · as of {time}",
     "empty": {
       "title": "No devices yet",
       "text": "pvmon does not read any device yet. The setup wizard adds your inverter, meters and wallboxes.",
@@ -149,7 +149,6 @@
     "close": "Clear selection"
   },
   "history": {
-    "subtitle": "Energy per day, month or year",
     "granularity": "Granularity",
     "days": "Days",
     "months": "Months",
@@ -166,14 +165,12 @@
     "hint": "Click a bar for details",
     "hintTouch": "Swipe sideways for the whole range · tap a bar for details",
     "sum": "Total {range}",
-    "withoutData": "without data: {n} of {m}",
     "colPeriod": "Period",
     "summary": "{range}: {values}",
     "chart": "Chart, scrolls sideways",
     "custom": "Custom"
   },
   "day": {
-    "subtitle": "Power in 15-minute steps (averages)",
     "previous": "Previous day",
     "next": "Next day",
     "pick": "Choose day",
@@ -186,10 +183,6 @@
     "gridUnit": "kW · import up, export down",
     "hint": "Move the mouse: the crosshair follows in every chart.",
     "sum": "Total {date}",
-    "quality": "Data quality",
-    "buckets": "{n} of {m} quarter hours complete",
-    "estimated": "Contains estimated parts (≈).",
-    "measured": "No estimated parts.",
     "summary": "{date}: PV {pv}, consumption {consumption}",
     "colTime": "Time",
     "band": "PV min/max",
@@ -198,7 +191,8 @@
     "batteryUnitSoc": "kW · charge up, discharge down · line SoC %",
     "split": "Show {name} one by one",
     "join": "Combine {name}",
-    "hintTouch": "Tap: the crosshair follows in every chart."
+    "hintTouch": "Tap: the crosshair follows in every chart.",
+    "powerUnit": "kW · 15-minute mean"
   },
   "devices": {
     "meters": "Meters: {list}",
@@ -266,7 +260,6 @@
       "previous": "Previous period",
       "none": "No comparison"
     },
-    "days": "{n} of {m} days with data",
     "todayExcluded": "today is still running and not included",
     "noFinishedDay": "A report covers finished days only. A period that starts today is available from tomorrow.",
     "figures": "Key figures",
@@ -315,14 +308,12 @@
     "weekday": "Mean consumption Mon–Fri",
     "weekend": "Mean consumption Sat–Sun",
     "table": "Table",
-    "quality": "Data quality",
-    "missing": "Missing:",
-    "fallback": "{n} day with gaps uses the daily balance for estimates. | {n} days with gaps use the daily balance for estimates.",
-    "meter": "Meter",
-    "missingDays": "Missing days",
-    "estimatedDays": "Estimated days",
+    "quality": "Report",
+    "missing": "Missing days",
     "estimates": "≈ marks estimates from 15-minute values; the PDF explains the calculation on its last page.",
-    "tableRows": "{n} rows · tap to expand"
+    "tableRows": "{n} rows · tap to expand",
+    "daysWithData": "Days with data",
+    "fallbackShort": "Days using the daily balance"
   },
   "date": {
     "prevMonth": "Previous month",
@@ -372,28 +363,20 @@
     "none": "None yet.",
     "lockedHint": "Set in config.yaml or the environment.",
     "general": {
-      "title": "General",
       "siteName": "Site name",
-      "interval": "Live calculation interval",
+      "interval": "Poll interval (default)",
       "offlineAfter": "Offline after",
       "publicRead": "Public read access",
       "publicReadHint": "Anyone in the network sees energy data without signing in.",
       "retention": "Keep data for",
       "backupInterval": "Backup interval",
       "maxBackups": "Backups to keep",
-      "intro": "Changes apply without restart. Durations like 5s, 15m, 24h or 10y."
+      "intervalHint": "Applies to every device without its own value."
     },
     "objects": {
-      "title": "Connections, devices and meters",
-      "intro": "Objects from config.yaml are locked; the wizard edits the others. The export shows the full configuration.",
-      "connections": "Connections",
-      "devices": "Devices",
-      "meters": "Meters",
       "file": "config.yaml",
-      "ui": "UI, {when}",
       "unreadable": "Secret could not be decrypted, enter it again: {paths}",
-      "export": "Export config.yaml",
-      "wizard": "Edit in the wizard"
+      "export": "Export config.yaml"
     },
     "users": {
       "title": "Users",
@@ -427,22 +410,41 @@
       "title": "Audit log (30 days)",
       "detail": "Details",
       "more": "Show more"
+    },
+    "areas": {
+      "label": "Areas",
+      "plant": "Plant",
+      "plantHelp": "Name and behaviour",
+      "devices": "Devices and meters",
+      "devicesHelp": "Set up and check",
+      "access": "Access",
+      "accessHelp": "Users and API tokens",
+      "data": "Data and backup",
+      "dataHelp": "Retention and backups",
+      "log": "Log",
+      "logHelp": "Changes of the last 30 days"
+    },
+    "custom": "Custom",
+    "customValue": "{name}: custom value",
+    "unit": "{name}: unit",
+    "units": {
+      "s": "s",
+      "m": "min",
+      "h": "h",
+      "d": "days",
+      "y": "years"
+    },
+    "devices": {
+      "count": "{n} device | {n} devices",
+      "remove": "Remove device"
     }
   },
   "wizard": {
-    "title": "Setup wizard",
     "cancel": "Cancel",
-    "edit": "Edit",
     "back": "Back",
     "next": "Next",
-    "unsaved": "Changes are not saved until the last step.",
     "steps": {
-      "label": "Wizard steps",
-      "devices": "Devices",
-      "meters": "Meters",
-      "hierarchy": "Hierarchy",
-      "check": "Check",
-      "save": "Save"
+      "label": "Wizard steps"
     },
     "probe": {
       "failed": "The device did not answer: {error}",
@@ -477,13 +479,17 @@
       "id": "Device ID",
       "idHint": "Stable name in the configuration",
       "interval": "Poll interval",
-      "intervalHint": "Empty: the site interval, e.g. 10s",
       "update": "Apply",
-      "add": "Add device",
-      "addHint": "The meters are proposed from the profile; check them in the next step."
+      "tcpHelp": "Device on the network",
+      "rtuHelp": "Cable on RS485 or USB",
+      "httpHelp": "Web interface on the network",
+      "existing": "Existing connection",
+      "newConnection": "New connection",
+      "intervalDefault": "Default",
+      "intervalSite": "Site default: {value}",
+      "intervalOwn": "Own value for this device"
     },
     "devices": {
-      "intro": "Add every device pvmon reads: the inverter, a grid meter, wallboxes. Test reads a device once before it is added.",
       "none": "No devices yet.",
       "add": "Add device"
     },
@@ -526,7 +532,42 @@
       "intro": "The server checks the whole configuration and applies it without restart.",
       "nothing": "Nothing changed.",
       "submit": "Save configuration",
-      "done": "Saved and applied."
+      "done": "Saved and applied.",
+      "pending": "Unsaved changes",
+      "discard": "Discard changes"
+    },
+    "add": {
+      "profile": "Device",
+      "connection": "Connection",
+      "meters": "Meters",
+      "check": "Check",
+      "search": "Search vendor or model",
+      "noProfile": "No profile found.",
+      "another": "Add another device"
     }
+  },
+  "health": {
+    "title": "Data quality",
+    "level": {
+      "excellent": "Excellent",
+      "good": "Good",
+      "patchy": "Patchy",
+      "poor": "Poor",
+      "none": "No data yet"
+    },
+    "split": "{measured} % measured · {estimated} % estimated · {missing} % missing",
+    "devices": "Devices",
+    "update": "Last update",
+    "online": "{online} of {total} online",
+    "refresh": "Refresh now",
+    "isMissing": "{time} missing",
+    "isEstimated": "{time} estimated",
+    "days": "{n} days",
+    "estimatedHelp": "Estimated means calculated instead of measured, for example after an outage.",
+    "scopeToday": "Today so far",
+    "scopeRange": "Shown period",
+    "data": "Data per meter",
+    "full": "Complete",
+    "latest": "Latest"
   }
 }

@@ -4,7 +4,7 @@ import type { GaugeSeries, SiteModel } from '@/api/types'
 import { usePolled } from '@/composables/usePolled'
 import { refreshMs, useEnergy } from '@/energy/useEnergy'
 import type { LocalDate } from '@/format/localdate'
-import { dayQuality, dayRequest, daySlots, type DayRequest } from './model'
+import { dayRequest, daySlots, type DayRequest } from './model'
 
 /** Consumed energy of the splittable loadpoint meters that count one. */
 const meterSums = (site: SiteModel, req: DayRequest) =>
@@ -63,7 +63,6 @@ export function useDay(site: Ref<SiteModel | null>, date: Ref<LocalDate>) {
   const slots = computed(() =>
     req.value ? daySlots(buckets.series.value, gauges.value, req.value) : [],
   )
-  const quality = computed(() => dayQuality(slots.value))
   const error = computed(() => buckets.error.value ?? sums.error.value ?? gauge.error.value)
-  return { req, slots, sums: sums.series, quality, error }
+  return { req, slots, sums: sums.series, error }
 }

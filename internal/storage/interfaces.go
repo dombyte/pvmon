@@ -162,6 +162,9 @@ type ReadStore interface {
 	// absent from the map.
 	SumEnergyMany(ctx context.Context, ids []int64, from, to, closedBefore int64,
 	) (map[int64]EnergySum, error)
+	// CountSlots counts the measured and estimated slots of several series in [from, to),
+	// one grouped query per chunk. Series without buckets are absent from the map.
+	CountSlots(ctx context.Context, ids []int64, from, to int64) (map[int64]SlotCount, error)
 	// Spans returns the spans of several series that overlap the slots [from, to).
 	Spans(ctx context.Context, ids []int64, from, to int64) ([]Span, error)
 	// Carry returns the carried energy (spec 7.4) per series ID; absent = 0.
@@ -179,6 +182,13 @@ type EnergySum struct {
 	Closed    int  // buckets before closedBefore without FlagGap
 	Estimated bool // any bucket flagged FlagEstimated or FlagGap
 	Imported  bool // any bucket flagged FlagImported: one bucket holds a whole day (7.8)
+}
+
+// SlotCount counts the slots of one series by quality. A slot with a gap, or whose
+// energy is partly in a span, is neither.
+type SlotCount struct {
+	Measured  int
+	Estimated int
 }
 
 // DeriveStore is the write interface of derive: the derived cache only (spec 7.3).

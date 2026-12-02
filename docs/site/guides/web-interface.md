@@ -11,7 +11,7 @@ and German, with a light theme and a dark theme.
 | Reports | Preview of a period, comparison, download as PDF or CSV |
 | Devices | State, profile, live values and status history of each device |
 | Status | Status of all devices |
-| Settings | Admin only: devices, meters, settings, users, API tokens, audit log |
+| Settings | Admin only. Areas: plant, devices and meters, access, data and backup, log |
 
 ## Reports
 

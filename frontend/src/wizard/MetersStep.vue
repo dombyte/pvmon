@@ -10,6 +10,8 @@ import { useWizard } from './state'
 
 // Step 3 (spec 11.14): one meter per profile block, proposed when the device was added;
 // here blocks are switched on and off and roles chosen where the profile allows it.
+/** `device`: only the meters of that device. */
+const props = defineProps<{ device?: string }>()
 const { t } = useI18n()
 const w = useWizard()
 const role = useRoleLabel()
@@ -22,7 +24,7 @@ interface Row {
 
 const devices = computed(() =>
   w.draft.value
-    .filter((o) => o.kind === 'device')
+    .filter((o) => o.kind === 'device' && (!props.device || o.id === props.device))
     .map((d) => ({
       id: d.id,
       rows: w

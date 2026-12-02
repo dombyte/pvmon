@@ -173,6 +173,46 @@ func scanEnergySums(rows *sql.Rows, out map[int64]EnergySum) error {
 	return wrapRows(rows.Err())
 }
 
+// CountSlots counts the slots of ids by quality in [from, to), one grouped query per
+// chunk. Flags: 1 estimated, 2 gap, 8 imported, 16 unplaced.
+func (r *readStore) CountSlots(ctx context.Context, ids []int64, from, to int64,
+) (map[int64]SlotCount, error) {
+	out := make(map[int64]SlotCount, len(ids))
+	for _, part := range chunks(ids) {
+		// shortcut: an imported bucket counts as 96 slots although it stands for one local
+		// day (92 or 100 slots on a DST change); count by day if that ever shows.
+		//nolint:gosec // only "?" placeholders are concatenated; all values are bound
+		q := `SELECT series_id,
+			sum(CASE WHEN (flags & 19) = 0 THEN iif((flags & 8) != 0, 96, 1) ELSE 0 END),
+			sum(CASE WHEN (flags & 19) = 1 THEN iif((flags & 8) != 0, 96, 1) ELSE 0 END)
+			FROM b15_energy WHERE series_id IN (` + placeholders(len(part)) + `)
+			AND slot>=? AND slot<? GROUP BY series_id`
+		rows, err := r.s.db.QueryContext(ctx, q, append(int64Args(part), from, to)...)
+		if err != nil {
+			return nil, fmt.Errorf("storage: count slots: %w", err)
+		}
+		if err := scanSlotCounts(rows, out); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func scanSlotCounts(rows *sql.Rows, out map[int64]SlotCount) error {
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			id int64
+			c  SlotCount
+		)
+		if err := rows.Scan(&id, &c.Measured, &c.Estimated); err != nil {
+			return fmt.Errorf("storage: scan slot count: %w", err)
+		}
+		out[id] = c
+	}
+	return wrapRows(rows.Err())
+}
+
 // Spans returns the spans of ids that overlap the slots [from, to), one query per chunk.
 func (r *readStore) Spans(ctx context.Context, ids []int64, from, to int64) ([]Span, error) {
 	var out []Span

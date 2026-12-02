@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { ChevronDown } from '@lucide/vue'
 import type { ReportBucket, ReportResponse } from '@/api/types'
 import Card from '@/components/Card.vue'
+import FoldCard from '@/components/FoldCard.vue'
 import { formatEnergy, formatLocalDate, formatNumber, formatPercent, type Lang } from '@/format'
 import DataTable from './DataTable.vue'
 import FigureTiles from './FigureTiles.vue'
@@ -191,13 +192,14 @@ const compareNote = computed(() => {
     <p v-if="compareNote" class="mt-3 text-sm text-ink-2">{{ compareNote }}</p>
   </Card>
   <Card :title="t('reports.flows')">
-    <div class="flex flex-col gap-5">
+    <div class="flex flex-col gap-6">
       <SplitBar :title="t('reports.sources')" :parts="sources" />
       <SplitBar v-if="pvSplit.length" :title="t('reports.pvSplit')" :parts="pvSplit" />
     </div>
+    <p class="mt-3 text-xs text-ink-2">{{ t('reports.estimates') }}</p>
   </Card>
-  <div class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-2">
-    <Card v-if="hasBattery" :title="t('roles.battery')">
+  <div class="grid grid-cols-1 gap-3 min-[1280px]:grid-cols-2">
+    <FoldCard v-if="hasBattery" :title="t('roles.battery')">
       <DataTable
         :label="t('roles.battery')"
         :header="[t('reports.figure'), t('reports.value')]"
@@ -215,8 +217,8 @@ const compareNote = computed(() => {
         ]"
         :rows="r.batteries.map((m) => [m.label, kwh(m.in_kwh), kwh(m.out_kwh), ratio(m.ratio)])"
       />
-    </Card>
-    <Card v-if="r.pv_sources.length" :title="t('reports.pvSources')">
+    </FoldCard>
+    <FoldCard v-if="r.pv_sources.length" :title="t('reports.pvSources')">
       <DataTable
         :label="t('reports.pvSources')"
         :header="[
@@ -236,8 +238,13 @@ const compareNote = computed(() => {
           ])
         "
       />
-    </Card>
-    <Card v-if="lpRows.length" :title="t('reports.loadpoints')">
+    </FoldCard>
+    <!-- Five columns and a long list of figures need the full width. -->
+    <FoldCard
+      v-if="lpRows.length"
+      :title="t('reports.loadpoints')"
+      class="min-[1280px]:col-span-2"
+    >
       <DataTable
         :label="t('reports.loadpoints')"
         :header="[
@@ -249,14 +256,14 @@ const compareNote = computed(() => {
         ]"
         :rows="lpRows"
       />
-    </Card>
-    <Card :title="t('reports.patterns')">
+    </FoldCard>
+    <FoldCard :title="t('reports.patterns')" class="min-[1280px]:col-span-2">
       <DataTable
         :label="t('reports.patterns')"
         :header="[t('reports.figure'), t('reports.value')]"
         :rows="patterns"
       />
-    </Card>
+    </FoldCard>
   </div>
   <Card>
     <button
@@ -280,25 +287,5 @@ const compareNote = computed(() => {
     <div v-if="showTable" id="report-table" class="mt-3">
       <DataTable :label="t('reports.table')" :header="tableHeader" :rows="tableRows" />
     </div>
-  </Card>
-  <Card :title="t('reports.quality')">
-    <p class="text-sm">
-      {{ t('reports.days', { n: s.complete_days, m: s.days }) }}
-    </p>
-    <p v-if="r.missing_days.length" class="mt-1 text-sm text-ink-2">
-      {{ t('reports.missing') }}
-      {{ r.missing_days.slice(0, 12).map(date).join(', ') }}
-    </p>
-    <p v-if="s.fallback_days" class="mt-1 text-sm text-ink-2">
-      {{ t('reports.fallback', { n: s.fallback_days }, s.fallback_days) }}
-    </p>
-    <DataTable
-      v-if="r.quality.length"
-      class="mt-3"
-      :label="t('reports.quality')"
-      :header="[t('reports.meter'), t('reports.missingDays'), t('reports.estimatedDays')]"
-      :rows="r.quality.map((q) => [q.label, String(q.missing_days), String(q.estimated_days)])"
-    />
-    <p class="mt-3 text-sm text-ink-2">{{ t('reports.estimates') }}</p>
   </Card>
 </template>

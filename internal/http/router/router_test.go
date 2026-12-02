@@ -23,7 +23,7 @@ func TestRoutes(t *testing.T) {
 	}
 	mux := New(Handlers{
 		Health: ok("health"), Version: ok("version"), Site: ok("site"), Energy: ok("energy"),
-		Gauge: ok("gauge"), Report: ok("report"), WS: ok("ws"),
+		Gauge: ok("gauge"), Report: ok("report"), Quality: ok("quality"), WS: ok("ws"),
 		Devices: DeviceHandlers{
 			List: ok("list"), Get: ok("get"), Status: ok("status"), Overview: ok("overview"),
 		},

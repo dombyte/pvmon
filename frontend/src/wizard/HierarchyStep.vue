@@ -10,13 +10,19 @@ import { useWizard } from './state'
 
 // Step 4 (spec 11.14): category and parent of every consumer, the PV total of a string,
 // peak power and battery capacity.
+/** `device`: only the meters of that device; any meter can still be a parent. */
+const props = defineProps<{ device?: string }>()
 const { t } = useI18n()
 const w = useWizard()
 const role = useRoleLabel()
 
 const meters = computed(() => w.draft.value.filter((o) => o.kind === 'meter'))
 const shown = computed(() =>
-  meters.value.filter((m) => ['consumer', 'pv', 'battery'].includes(w.roleOf(m))),
+  meters.value.filter(
+    (m) =>
+      (!props.device || m.body.device === props.device) &&
+      ['consumer', 'pv', 'battery'].includes(w.roleOf(m)),
+  ),
 )
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
 

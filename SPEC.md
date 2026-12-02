@@ -819,6 +819,7 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET /api/v1/site` | read | site model for the UI (below) |
 | `GET /api/v1/energy?series=a,b&level=bucket\|day\|month\|year\|total&from=&to=` | read | energy per period for any series and site quantity; one grouped query per period |
 | `GET /api/v1/gauge?series=a,b&from=&to=` | read | 15-minute avg/min/max/cover |
+| `GET /api/v1/quality?from=&to=` | read | data quality: `slots` expected per series, and per stored energy series `measured`, `estimated`, `missing`. Default range is today. Only closed slots since the first stored slot are expected. A slot with a gap, or with energy partly in a span, is missing |
 | `GET /api/v1/report?from=&to=&compare=last_year\|previous\|none&granularity=&format=json\|csv\|pdf&lang=de\|en` | read | report (section 12) |
 | `GET /api/v1/devices`, `GET /api/v1/devices/{id}` | read | devices, state, live channels, profile info, netting check |
 | `GET /api/v1/devices/{id}/status?start=&end=` | read | status changes (newest 1000; with a range, plus the change active at its start) |
@@ -1030,23 +1031,25 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
   - no page zoom by pinch or double tap, and no page scroll bar
   - a bottom navigation docked to the screen edge (full width, top edge only, items above the home indicator and inset from the rounded display corners)
   - 5 items: Overview, Day view, History, Reports, More
+  - More opens a small popover above the bar: Devices, Status, Settings and the status card. A close button, a click beside it or Escape closes it
 - Otherwise the desktop layout applies.
-- **Desktop:** the sidebar is 248 px wide and has the full viewport height. It never scrolls. Navigation is at the top. The status card (devices online, version, admin login/logout) is at the bottom. Only the content area scrolls. Content has no maximum width.
+- **Desktop:** the sidebar is 248 px wide and has the full viewport height. A button at its top collapses it to 84 px with icons only (per browser). Navigation is at the top. The status card (version, admin login/logout, language, theme) is at the bottom and shows only in the wide sidebar. Only the content area scrolls. Content has no maximum width.
 - The **phone variant of the flow** applies only when the pointer is coarse **and** the width is below 768 px. Tablets get the desktop components in the compact shell.
-- Every page renders inside one `Page` component (padding, title). Cards use one `Card` component.
-- Breakpoints: 768 px (compact), 1024 px (two-column cards), 1440 px (three columns on the overview).
+- The header has the data quality button at its right: five rising bars that fill with the percentage of expected 15-minute values (`GET /api/v1/quality`) of the days on screen, today by default. Levels: excellent from 95 %, good from 80 %, patchy from 60 %, else poor. Its popover says what the percentage covers and has lists of one row shape: each meter with "complete" or its missing and estimated time, the devices with their last poll (the only place with the online count) and the time of the newest poll. A footnote explains "estimated". Pages have no own time stamp or quality card.
+- Every page renders inside one `Page` component (padding and a header of fixed height). Page controls are in the content, never in the header. The header scrolls with the content. Cards use one `Card` component.
+- Breakpoints: 768 px (compact), 1024 px (two-column cards), 1280 px (two columns on the overview).
 
 ### 11.3 Pages
 
 | Page | Content | Driven by |
 | --- | --- | --- |
-| Overview | Desktop: energy flow, KPI tiles today, energy table (today / month / year / total; a House row when the site has loadpoints), 14-day PV vs consumption trend. Phone: "Power now" balance bars, 4 KPI tiles, energy card with period tabs, last 7 days list | capabilities |
-| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. Date from the calendar picker. Day summary (per meter when split) and data quality | series catalogue |
-| History | day / month / year bars per series with range picker (11.8). With loadpoints, House and one part per category are stacked in place of the consumption bar. A period without house value shows the consumption bar | series catalogue, `data_since` |
-| Reports | period presets, one date range picker and comparison select, preview (the period table is folded until opened), PDF/CSV download as blob (errors shown in the page) | capabilities |
+| Overview | Desktop: energy flow over the 14-day PV vs consumption trend, beside them, in a column of 520 px that grows with large figures up to 610 px, KPI tiles today over the energy table (today / month / year / total; a House row when the site has loadpoints). One column below 1280 px. Phone: "Power now" balance bars, 4 KPI tiles, energy card with period tabs, last 7 days list | capabilities |
+| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. Date from the calendar picker. Day summary (per meter when split). Series toggles above the charts on desktop, below them on phones. On desktop the report link is in the date row | series catalogue |
+| History | day / month / year bars per series with range picker (11.8) above the cards; series toggles as in the day view; the selected period under the chart. With loadpoints, House and one part per category are stacked in place of the consumption bar. A period without house value shows the consumption bar | series catalogue, `data_since` |
+| Reports | period presets, one date range picker, comparison select and PDF/CSV download (blob, errors shown in the page) in one card, beside the preview from 1024 px. Large energy flow bars. The period table is folded until opened; phones fold the tables too. The missing and estimated days of the report are in the data quality popover | capabilities |
 | Devices | List with state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile, grouped (AC, DC/strings, battery, temperature), and the netting check for grid meters. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
 | Status | One row per device with its generic level per day (worst of `fault` > `offline` > `notice` > `ok` > `none`), the current level with its start time, and the live connection state. Hover on a day (desktop) shows how long each level lasted that day (the device page does the same per register message). Desktop shows 30 or 90 days (per browser, shared with the device page); the compact layout shows 30. A day opens the device page on that day (`/devices/{id}?day=…#status`) | devices |
-| Settings (admin) | connections, devices (probe, profile choice), meters (role, category, parent, label, capacity, kWp), app settings, users, API tokens, language, audit log | config API |
+| Settings (admin) | five areas, beside each other on desktop and as a list in the compact layout: plant (name, default poll interval, offline time, public read), devices and meters (one list, edit per device, add device 11.14), access (users with the password typed twice, API tokens), data and backup (retention, backups), audit log. Common values are buttons, "custom" takes any other | config API |
 
 The phone "More" tab contains Devices, Status, Settings, and the device count, version, language and theme.
 
@@ -1201,11 +1204,13 @@ defineWidget({
 ### 11.14 Setup and settings flow
 
 1. **First start:** enter the setup code from the log, create the admin account and choose the language.
-2. **Connections and devices:** enter the host or serial port. Try unit IDs. Choose a built-in profile or enter the path of a local profile file. "Probe" shows normalised live values before saving.
-3. **Meters:** the wizard proposes meters from the profile (hybrid inverter → PV strings, battery, grid, backup). If a dedicated meter exists, the wizard proposes it as `grid`, and the inverter grid channel becomes diagnostic.
-4. **Hierarchy and categories:** assign a category and a parent to each consumer (drag and drop or select).
-5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per meter. The wizard also runs the netting check for grid meters.
-6. **Save:** the wizard saves to the DB layer. File-owned fields are locked and marked. `pvmon config export` produces the matching YAML at any time.
+2. **Device:** choose a built-in profile from a searchable list or enter the path of a local profile file.
+3. **Connection:** the profile limits the choice (Modbus TCP or RTU, or HTTP; a local file allows all). A stored connection can be shared. The poll interval is the site's unless the device sets its own. "Test" shows normalised live values before saving; try unit IDs.
+4. **Meters, hierarchy and categories:** pvmon proposes meters from the profile (hybrid inverter → PV strings, battery, grid, backup). If a dedicated meter exists, it proposes it as `grid`, and the inverter grid channel becomes diagnostic. Each consumer gets a category and a parent.
+5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per meter. This step also runs the netting check for grid meters.
+6. **Save:** to the DB layer, as one revision. More devices can join the draft first, because a save needs exactly one grid meter. File-owned objects are locked and marked. `pvmon config export` produces the matching YAML at any time.
+
+Steps 2 to 6 are the four steps of "Add device" under Settings. The first start links to it. A stored device is edited in its row of the device list.
 
 ## 12. Reports, status and notifications
 

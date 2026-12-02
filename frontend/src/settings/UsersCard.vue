@@ -21,13 +21,18 @@ const { data, error, reload } = usePolled(true, fetchUsers, 0)
 
 const name = ref('')
 const password = ref('')
+const repeat = ref('')
 const adding = ref(false)
 const addError = ref<FormError | null>(null)
 /** The user whose password is being changed. */
 const editing = ref<number | null>(null)
 const newPassword = ref('')
+const newRepeat = ref('')
 const pwError = ref<FormError | null>(null)
 const actionError = ref<string | null>(null)
+
+/** The message below a repeated password that differs; none while it is empty. */
+const mismatch = (a: string, b: string) => (b && a !== b ? t('password.mismatch') : undefined)
 
 async function add(): Promise<void> {
   adding.value = true
@@ -36,6 +41,7 @@ async function add(): Promise<void> {
     await addUser(name.value, password.value, prefs.language)
     name.value = ''
     password.value = ''
+    repeat.value = ''
     emit('changed')
     await reload()
   } catch (err) {
@@ -51,6 +57,7 @@ async function changePassword(id: number): Promise<void> {
     await setPassword(id, newPassword.value)
     editing.value = null
     newPassword.value = ''
+    newRepeat.value = ''
     emit('changed')
     // Changing one's own password ends one's own sessions too.
     if (id === session.user?.id) await session.load()
@@ -74,6 +81,7 @@ async function remove(id: number): Promise<void> {
 function edit(id: number): void {
   editing.value = editing.value === id ? null : id
   newPassword.value = ''
+  newRepeat.value = ''
   pwError.value = null
 }
 </script>
@@ -121,9 +129,20 @@ function edit(id: number): void {
                 required
               />
             </div>
+            <div class="min-w-48 flex-1">
+              <TextField
+                v-model="newRepeat"
+                type="password"
+                autocomplete="new-password"
+                :label="t('password.repeat')"
+                :error="mismatch(newPassword, newRepeat)"
+                required
+              />
+            </div>
             <button
               type="submit"
-              class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent"
+              class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
+              :disabled="newPassword !== newRepeat"
             >
               {{ t('settings.save') }}
             </button>
@@ -138,7 +157,7 @@ function edit(id: number): void {
       </p>
       <form class="flex flex-col gap-3 border-t border-line pt-4" @submit.prevent="add">
         <h3 class="text-sm font-semibold">{{ t('settings.users.add') }}</h3>
-        <div class="grid gap-3 md:grid-cols-2">
+        <div class="grid gap-3 md:grid-cols-3">
           <TextField
             v-model="name"
             :label="t('login.name')"
@@ -155,12 +174,20 @@ function edit(id: number): void {
             :error="addError?.fields.password"
             required
           />
+          <TextField
+            v-model="repeat"
+            type="password"
+            autocomplete="new-password"
+            :label="t('password.repeat')"
+            :error="mismatch(password, repeat)"
+            required
+          />
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <button
             type="submit"
             class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
-            :disabled="adding"
+            :disabled="adding || password !== repeat"
           >
             {{ t('settings.users.addSubmit') }}
           </button>

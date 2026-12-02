@@ -39,7 +39,7 @@ for (const [name, site] of Object.entries(setups)) {
       await page.goto('/')
       await expect(page.getByRole('heading', { name: 'Übersicht', level: 1 })).toBeVisible()
       // Live values, energy and (desktop) the lazy chart have arrived.
-      await expect(page.getByText(/Stand 13:42:05/)).toBeVisible()
+      await expect(page.getByRole('button', { name: /Datenqualität/ })).toContainText('96 %')
       await expect(page.getByText('Heute', { exact: true }).first()).toBeVisible()
       if (info.project.name === 'desktop') {
         await expect(page.locator('[role="img"] svg').last()).toBeVisible()
@@ -63,6 +63,35 @@ for (const [name, site] of Object.entries(setups)) {
   }
 }
 
+test('overview holds large energy figures', async ({ page }, info) => {
+  await mockServer(page, setups.r4!, { scale: 1000 })
+  if (info.project.name === 'desktop') await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(page.getByText('3.579.600,0').or(page.getByText('3.900,0 kWh')).first()).toBeVisible()
+  await expect(page.locator('main table').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  // Nothing may reach out of its card, and the page may not scroll sideways.
+  const spilled = await page.evaluate(() =>
+    [...document.querySelectorAll('main, main .glass')]
+      .filter((el) => el.scrollWidth > el.clientWidth + 1)
+      .map((el) => `${el.textContent?.slice(0, 40)}: ${el.scrollWidth} > ${el.clientWidth}`),
+  )
+  expect(spilled).toEqual([])
+  await expect(page).toHaveScreenshot('overview-large-figures.png')
+})
+
+test('the data quality popover', async ({ page }) => {
+  await mockServer(page, setups.r4!)
+  await page.goto('/')
+  await page.getByRole('button', { name: /Datenqualität/ }).click()
+  const popover = page.getByRole('dialog', { name: 'Datenqualität' })
+  await expect(popover.getByText('Zuletzt')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page).toHaveScreenshot('data-quality.png')
+  const axe = await new AxeBuilder({ page }).include('dialog[open]').analyze()
+  expect(axe.violations.map((v) => v.id)).toEqual([])
+})
+
 test('trend pins a day with its links', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the trend chart is a desktop widget')
   await mockServer(page, setups.r4!)
@@ -84,16 +113,18 @@ test('phone bar holds the daily pages, the rest is under More', async ({ page },
   await mockServer(page, setups.r4!)
   await page.goto('/')
   const bar = page.getByRole('navigation', { name: 'Navigation', exact: true })
-  await expect(bar.getByRole('link')).toHaveText(['Übersicht', 'Tagesverlauf', 'Verlauf', 'Berichte', 'Mehr'])
-  await expect(page.locator('header')).toHaveCount(0)
-  await bar.getByRole('link', { name: 'Mehr' }).click()
+  await expect(bar.getByRole('link')).toHaveText(['Übersicht', 'Tagesverlauf', 'Verlauf', 'Berichte'])
+  const more = bar.getByRole('button', { name: 'Mehr' })
+  await more.click()
   await page.getByRole('link', { name: 'Geräte' }).click()
   await expect(page.getByRole('heading', { name: 'Geräte', level: 1 })).toBeVisible()
-  await expect(bar.getByRole('link', { name: 'Mehr' })).toHaveAttribute('aria-current', 'page')
-  await bar.getByRole('link', { name: 'Mehr' }).click()
+  // The popover closes on navigation; its item stays marked on its pages.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(more).toHaveClass(/toggle-on/)
+  await more.click()
   await page.getByRole('button', { name: /^Sprache: Deutsch/ }).click()
   await page.getByRole('option', { name: 'English' }).click()
-  await expect(page.getByRole('heading', { name: 'More', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Devices', level: 1 })).toBeVisible()
 })
 
 test('power now folds to bars and opens a breakdown without a focus ring', async ({ page }, info) => {
@@ -166,15 +197,16 @@ test('manual update check answers in place', async ({ page }, info) => {
 
 // A notched phone (iPhone 15: 393 × 852, insets 59 / 34). Chromium has no real insets, so
 // the test sets the inset variables and draws the island and the home indicator.
-for (const path of ['/', '/day?date=2026-11-18', '/more']) {
+for (const path of ['/', '/day?date=2026-11-18', 'more']) {
   test(`notch ${path}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'compact layout only')
     await page.setViewportSize({ width: 393, height: 852 })
     await mockServer(page, setups.r4!)
-    await page.goto(path)
+    await page.goto(path === 'more' ? '/' : path)
     await expect(page.locator('h1')).toBeVisible()
+    if (path === 'more') await page.getByRole('button', { name: 'Mehr' }).click()
     if (path.startsWith('/day')) {
-      await expect(page.getByText('96 von 96 Viertelstunden vollständig')).toBeVisible()
+      await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
       await expect(page.locator('[role="img"] svg')).toHaveCount(3)
     }
     await page.addStyleTag({

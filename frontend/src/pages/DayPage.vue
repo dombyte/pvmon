@@ -3,9 +3,10 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLayout } from '@/layout/mode'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { ChevronLeft, ChevronRight, Group, Ungroup } from '@lucide/vue'
+import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
+import SeriesChips, { type SeriesChip } from '@/components/SeriesChips.vue'
 import DateField from '@/components/date/DateField.vue'
 import type { EChartsCoreOption } from 'echarts/core'
 import { categoryToken, type Tokens } from '@/charts/tokens'
@@ -30,7 +31,7 @@ const site = useSiteStore()
 const route = useRoute()
 const router = useRouter()
 
-const { mode } = useLayout()
+const { mode, phone } = useLayout()
 const today = computed(() => (site.model ? todayIn(site.model.tz) : ''))
 /** The date from ?date=, never after today; today without a valid one. */
 const date = computed(() => {
@@ -42,7 +43,7 @@ function go(d: string): void {
   void router.replace({ query: d === today.value ? {} : { date: d } })
 }
 
-const { req, slots, sums, quality, error } = useDay(
+const { req, slots, sums, error } = useDay(
   computed(() => site.model),
   date,
 )
@@ -129,6 +130,20 @@ const loadLines = computed<LoadLine[]>(() =>
   }),
 )
 
+const chipViews = computed<SeriesChip[]>(() =>
+  chips.value.map((c, i) => {
+    const cat = splitAfter(i)
+    return {
+      id: c.id,
+      name: c.name,
+      token: c.token,
+      off: hidden.value.has(c.id),
+      pale: c.id === 'band',
+      split: cat ? { id: cat, label: splitLabel(cat), on: split.value.has(cat) } : undefined,
+    }
+  }),
+)
+
 const text = computed<DayText>(() => ({
   lang: lang.value,
   pv: t('day.pvAvg'),
@@ -182,9 +197,6 @@ const sumRows = computed(() => {
   ]
   return rows.filter((r) => s.includes(r.series) || r.series in sums.value)
 })
-const estimated = computed(() =>
-  Object.values(sums.value).some((s) => s.values[0]?.estimated),
-)
 const title = computed(() =>
   date.value
     ? formatLocalDate(date.value, lang.value, {
@@ -208,8 +220,7 @@ const summary = computed(() =>
 </script>
 
 <template>
-  <Page :title="t('nav.day')">
-    <p class="-mt-3 text-sm text-ink-2">{{ t('day.subtitle') }}</p>
+  <Page :title="t('nav.day')" :range="date ? { from: date, to: date } : undefined">
     <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <div v-if="site.model && date" class="flex flex-wrap items-center gap-2">
@@ -248,45 +259,35 @@ const summary = computed(() =>
       >
         {{ t('day.today') }}
       </button>
+      <RouterLink
+        v-if="date < today && !phone"
+        :to="{ name: 'reports', query: { from: date, to: date } }"
+        class="ml-auto flex min-h-11 items-center rounded-control bg-accent px-4 text-sm font-semibold text-on-accent"
+      >
+        {{ t('trend.openReport') }}
+      </RouterLink>
     </div>
-    <div v-if="site.model && date" class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-3">
-      <Card class="min-[1024px]:col-span-2 min-[1024px]:row-span-2">
-        <div class="mb-3 flex flex-wrap items-center gap-2">
-          <template v-for="(c, i) in chips" :key="c.id">
-            <button
-              type="button"
-              class="flex min-h-8 items-center gap-1.5 rounded-full border border-line px-2.5 text-sm"
-              :class="hidden.has(c.id) ? 'toggle-off' : 'bg-tile'"
-              :aria-pressed="!hidden.has(c.id)"
-              @click="toggle(c.id)"
-            >
-              <span
-                class="size-2.5 rounded-full"
-                :class="c.id === 'band' ? 'opacity-40' : ''"
-                :style="{ background: hidden.has(c.id) ? 'var(--line)' : `var(--${c.token})` }"
-              />
-              {{ c.name }}
-            </button>
-            <button
-              v-if="splitAfter(i)"
-              type="button"
-              class="grid size-8 place-items-center rounded-full border border-line text-ink-2 hover:bg-well"
-              :aria-pressed="split.has(splitAfter(i)!)"
-              :title="splitLabel(splitAfter(i)!)"
-              :aria-label="splitLabel(splitAfter(i)!)"
-              @click="toggleSplit(splitAfter(i)!)"
-            >
-              <Group v-if="split.has(splitAfter(i)!)" :size="16" aria-hidden="true" />
-              <Ungroup v-else :size="16" aria-hidden="true" />
-            </button>
-          </template>
-        </div>
+    <div
+      v-if="site.model && date"
+      class="grid flex-1 grid-cols-1 gap-3 min-[1024px]:grid-cols-[minmax(0,1fr)_320px]"
+    >
+      <Card class="flex min-w-0 flex-col">
+        <SeriesChips
+          v-if="!phone"
+          class="mb-3"
+          :chips="chipViews"
+          @toggle="toggle($event as Chip)"
+          @split="toggleSplit"
+        />
         <p v-if="p.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
         <div class="flex items-baseline justify-between">
           <h2 class="font-semibold">{{ t('day.powerTitle') }}</h2>
-          <span class="text-xs text-ink-2">kW</span>
+          <span class="text-xs text-ink-2">{{ t('day.powerUnit') }}</span>
         </div>
-        <div ref="powerEl" class="mt-2 h-64 w-full" role="img" :aria-label="summary" />
+        <!-- The power chart takes the height the summary card leaves. -->
+        <div class="relative mt-2 min-h-64 flex-1">
+          <div ref="powerEl" class="absolute inset-0" role="img" :aria-label="summary" />
+        </div>
         <div v-if="hasGrid" v-show="vis.grid">
           <div class="mt-4 flex items-baseline justify-between gap-2">
             <h2 class="font-semibold">{{ t('day.gridTitle') }}</h2>
@@ -303,6 +304,13 @@ const summary = computed(() =>
           </div>
           <div ref="batteryEl" class="mt-2 h-40 w-full" role="img" :aria-label="t('day.batteryTitle')" />
         </div>
+        <SeriesChips
+          v-if="phone"
+          class="mt-3"
+          :chips="chipViews"
+          @toggle="toggle($event as Chip)"
+          @split="toggleSplit"
+        />
         <p class="mt-3 text-xs text-ink-2">{{ mode === 'desktop' ? t('day.hint') : t('day.hintTouch') }}</p>
       </Card>
       <Card :title="t('day.sum', { date: short })">
@@ -329,18 +337,12 @@ const summary = computed(() =>
           </div>
         </dl>
         <RouterLink
-          v-if="date < today"
+          v-if="date < today && phone"
           :to="{ name: 'reports', query: { from: date, to: date } }"
           class="mt-3 flex min-h-11 items-center justify-center rounded-control border border-line bg-tile text-sm font-semibold"
         >
           {{ t('trend.openReport') }}
         </RouterLink>
-      </Card>
-      <Card :title="t('day.quality')">
-        <p>{{ t('day.buckets', { n: quality.complete, m: quality.total }) }}</p>
-        <p class="mt-1 text-sm text-ink-2">
-          {{ estimated ? t('day.estimated') : t('day.measured') }}
-        </p>
       </Card>
       <div class="sr-only">
         <table>

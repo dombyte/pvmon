@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory, type Router } from 'vue-router'
-import MorePage from '@/pages/MorePage.vue'
 import OverviewPage from '@/pages/OverviewPage.vue'
 import PlaceholderPage from '@/pages/PlaceholderPage.vue'
 import { useSessionStore } from '@/stores/session'
@@ -51,11 +50,11 @@ export function createAppRouter(): Router {
         component: () => import('@/pages/SettingsPage.vue'),
         meta: { titleKey: 'nav.settings', admin: true },
       },
+      // The first start links here: adding the first device (spec 11.14).
       {
         path: '/wizard',
         name: 'wizard',
-        component: () => import('@/pages/WizardPage.vue'),
-        meta: { titleKey: 'wizard.title', admin: true },
+        redirect: { name: 'settings', query: { section: 'devices', add: '1' } },
       },
       {
         path: '/login',
@@ -69,7 +68,6 @@ export function createAppRouter(): Router {
         component: () => import('@/pages/SetupPage.vue'),
         meta: { titleKey: 'setup.title', bare: true },
       },
-      { path: '/more', name: 'more', component: MorePage, meta: { titleKey: 'nav.more' } },
       {
         path: '/:rest(.*)*',
         name: 'not-found',

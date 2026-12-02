@@ -160,6 +160,31 @@ paths:
             application/pdf: { schema: { type: string, format: binary } }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/v1/quality:
+    get:
+      tags: [Site]
+      operationId: getQuality
+      summary: Data quality of a range of local days (read)
+      description: >-
+        Counts the 15-minute slots of every stored energy series. Only closed slots since the
+        first stored slot are expected. The maximum range is 3660 days.
+      security: [{}, { session: [] }, { token: [] }]
+      parameters:
+        - name: from
+          in: query
+          description: Default is today.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Default is today.
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: The slot counts.
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Quality" } }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/v1/devices:
     get:
       tags: [Devices]
@@ -975,6 +1000,22 @@ components:
       properties:
         date: { type: string, format: date }
         kwh: { type: number }
+    Quality:
+      type: object
+      required: [slots, series]
+      properties:
+        slots: { type: integer, description: Slots that every series is expected to hold. }
+        series:
+          type: array
+          items:
+            type: object
+            required: [meter, channel, measured, estimated, missing]
+            properties:
+              meter: { type: string }
+              channel: { type: string }
+              measured: { type: integer }
+              estimated: { type: integer }
+              missing: { type: integer }
     Device:
       type: object
       required: [id, profile, state, meters, last_poll]

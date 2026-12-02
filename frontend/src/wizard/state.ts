@@ -17,6 +17,8 @@ export interface Wizard {
   orig: Ref<ConfigObject[]>
   draft: Ref<DraftObject[]>
   profiles: Ref<ProfileInfo[]>
+  /** The poll interval of devices without their own, for the "default" choice. */
+  siteInterval: Ref<string>
   /** The newest probe per device; an error key when the request itself failed. */
   probes: Ref<Record<string, ProbeResult | { failed: string }>>
   blocksOf: (device: string) => BlockInfo[]
@@ -44,6 +46,7 @@ export function createWizard(): Wizard {
   const orig = ref<ConfigObject[]>([])
   const draft = ref<DraftObject[]>([])
   const profiles = ref<ProfileInfo[]>([])
+  const siteInterval = ref('')
   const probes = ref<Record<string, ProbeResult | { failed: string }>>({})
 
   function blocksOf(device: string): BlockInfo[] {
@@ -79,6 +82,7 @@ export function createWizard(): Wizard {
     orig,
     draft,
     profiles,
+    siteInterval,
     probes,
     blocksOf,
     roleOf: (m) => roleOf(m, blocksOf),

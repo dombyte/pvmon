@@ -12,14 +12,15 @@
     "settings": "Einstellungen",
     "more": "Mehr",
     "main": "Hauptnavigation",
-    "mobile": "Navigation"
+    "mobile": "Navigation",
+    "collapse": "Menü einklappen",
+    "expand": "Menü ausklappen"
   },
   "pages": {
     "placeholder": "Diese Seite ist noch nicht gebaut.",
     "notFound": "Seite nicht gefunden"
   },
   "sidebar": {
-    "devicesOnline": "{online} von {total} Geräten online",
     "noDevices": "Keine Geräte",
     "version": "Version {version}"
   },
@@ -69,7 +70,6 @@
     "loading": "Wird geladen"
   },
   "overview": {
-    "asOf": "{date} · Stand {time}",
     "empty": {
       "title": "Noch keine Geräte",
       "text": "pvmon liest noch kein Gerät. Der Einrichtungsassistent fügt Wechselrichter, Zähler und Wallboxen hinzu.",
@@ -149,7 +149,6 @@
     "close": "Auswahl aufheben"
   },
   "history": {
-    "subtitle": "Energie je Tag, Monat oder Jahr",
     "granularity": "Zeiteinheit",
     "days": "Tage",
     "months": "Monate",
@@ -166,14 +165,12 @@
     "hint": "Balken anklicken für Details",
     "hintTouch": "Seitlich wischen für den ganzen Zeitraum · Balken antippen für Details",
     "sum": "Summe {range}",
-    "withoutData": "ohne Daten: {n} von {m}",
     "colPeriod": "Zeitraum",
     "summary": "{range}: {values}",
     "chart": "Diagramm, seitlich scrollbar",
     "custom": "Benutzerdefiniert"
   },
   "day": {
-    "subtitle": "Leistung in 15-Minuten-Schritten (Mittelwerte)",
     "previous": "Vorheriger Tag",
     "next": "Nächster Tag",
     "pick": "Tag wählen",
@@ -186,10 +183,6 @@
     "gridUnit": "kW · oben Bezug, unten Einspeisung",
     "hint": "Maus bewegen: das Fadenkreuz folgt in allen Diagrammen.",
     "sum": "Summe {date}",
-    "quality": "Datenqualität",
-    "buckets": "{n} von {m} Viertelstunden vollständig",
-    "estimated": "Enthält geschätzte Anteile (≈).",
-    "measured": "Keine geschätzten Anteile.",
     "summary": "{date}: PV {pv}, Verbrauch {consumption}",
     "colTime": "Uhrzeit",
     "band": "PV min/max",
@@ -198,7 +191,8 @@
     "batteryUnitSoc": "kW · oben Laden, unten Entladen · Linie Ladestand %",
     "split": "{name} einzeln zeigen",
     "join": "{name} zusammenfassen",
-    "hintTouch": "Tippen: das Fadenkreuz folgt in allen Diagrammen."
+    "hintTouch": "Tippen: das Fadenkreuz folgt in allen Diagrammen.",
+    "powerUnit": "kW · 15-Minuten-Mittel"
   },
   "devices": {
     "meters": "Zähler: {list}",
@@ -266,7 +260,6 @@
       "previous": "Vorheriger Zeitraum",
       "none": "Kein Vergleich"
     },
-    "days": "{n} von {m} Tagen mit Daten",
     "todayExcluded": "Heute läuft noch und ist nicht enthalten",
     "noFinishedDay": "Ein Bericht umfasst nur abgeschlossene Tage. Ein Zeitraum, der heute beginnt, ist ab morgen verfügbar.",
     "figures": "Kennzahlen",
@@ -315,14 +308,12 @@
     "weekday": "Mittlerer Verbrauch Mo–Fr",
     "weekend": "Mittlerer Verbrauch Sa–So",
     "table": "Tabelle",
-    "quality": "Datenqualität",
-    "missing": "Fehlend:",
-    "fallback": "{n} Tag mit Lücken nutzt für Schätzungen die Tagesbilanz. | {n} Tage mit Lücken nutzen für Schätzungen die Tagesbilanz.",
-    "meter": "Zähler",
-    "missingDays": "Fehlende Tage",
-    "estimatedDays": "Geschätzte Tage",
+    "quality": "Bericht",
+    "missing": "Fehlende Tage",
     "estimates": "≈ kennzeichnet Schätzungen aus 15-Minuten-Werten; die PDF erklärt die Berechnung auf der letzten Seite.",
-    "tableRows": "{n} Zeilen · zum Aufklappen tippen"
+    "tableRows": "{n} Zeilen · zum Aufklappen tippen",
+    "daysWithData": "Tage mit Daten",
+    "fallbackShort": "Tage mit Tagesbilanz"
   },
   "date": {
     "prevMonth": "Vorheriger Monat",
@@ -372,28 +363,20 @@
     "none": "Noch keine.",
     "lockedHint": "In config.yaml oder der Umgebung festgelegt.",
     "general": {
-      "title": "Allgemein",
       "siteName": "Name der Anlage",
-      "interval": "Intervall der Live-Berechnung",
+      "interval": "Abfrageintervall (Standard)",
       "offlineAfter": "Offline nach",
       "publicRead": "Öffentlicher Lesezugriff",
       "publicReadHint": "Jeder im Netzwerk sieht Energiedaten ohne Anmeldung.",
       "retention": "Daten aufbewahren",
       "backupInterval": "Backup-Intervall",
       "maxBackups": "Aufbewahrte Backups",
-      "intro": "Änderungen wirken ohne Neustart. Dauern wie 5s, 15m, 24h oder 10y."
+      "intervalHint": "Gilt für jedes Gerät ohne eigenen Wert."
     },
     "objects": {
-      "title": "Verbindungen, Geräte und Zähler",
-      "intro": "Objekte aus config.yaml sind gesperrt; der Assistent bearbeitet die übrigen. Der Export zeigt die ganze Konfiguration.",
-      "connections": "Verbindungen",
-      "devices": "Geräte",
-      "meters": "Zähler",
       "file": "config.yaml",
-      "ui": "UI, {when}",
       "unreadable": "Geheimnis nicht entschlüsselbar, bitte neu eingeben: {paths}",
-      "export": "config.yaml exportieren",
-      "wizard": "Im Assistenten bearbeiten"
+      "export": "config.yaml exportieren"
     },
     "users": {
       "title": "Benutzer",
@@ -427,22 +410,41 @@
       "title": "Audit-Log (30 Tage)",
       "detail": "Details",
       "more": "Mehr anzeigen"
+    },
+    "areas": {
+      "label": "Bereiche",
+      "plant": "Anlage",
+      "plantHelp": "Name und Verhalten",
+      "devices": "Geräte und Zähler",
+      "devicesHelp": "Einrichten und prüfen",
+      "access": "Zugang",
+      "accessHelp": "Benutzer und API-Tokens",
+      "data": "Daten und Backup",
+      "dataHelp": "Aufbewahrung und Sicherung",
+      "log": "Protokoll",
+      "logHelp": "Änderungen der letzten 30 Tage"
+    },
+    "custom": "Eigener",
+    "customValue": "{name}: eigener Wert",
+    "unit": "{name}: Einheit",
+    "units": {
+      "s": "s",
+      "m": "min",
+      "h": "h",
+      "d": "Tage",
+      "y": "Jahre"
+    },
+    "devices": {
+      "count": "{n} Gerät | {n} Geräte",
+      "remove": "Gerät entfernen"
     }
   },
   "wizard": {
-    "title": "Einrichtungsassistent",
     "cancel": "Abbrechen",
-    "edit": "Bearbeiten",
     "back": "Zurück",
     "next": "Weiter",
-    "unsaved": "Änderungen werden erst im letzten Schritt gespeichert.",
     "steps": {
-      "label": "Schritte des Assistenten",
-      "devices": "Geräte",
-      "meters": "Zähler",
-      "hierarchy": "Hierarchie",
-      "check": "Prüfen",
-      "save": "Speichern"
+      "label": "Schritte des Assistenten"
     },
     "probe": {
       "failed": "Das Gerät hat nicht geantwortet: {error}",
@@ -477,13 +479,17 @@
       "id": "Geräte-ID",
       "idHint": "Fester Name in der Konfiguration",
       "interval": "Abfrageintervall",
-      "intervalHint": "Leer: das Intervall der Anlage, z. B. 10s",
       "update": "Übernehmen",
-      "add": "Gerät hinzufügen",
-      "addHint": "Die Zähler werden aus dem Profil vorgeschlagen; prüfe sie im nächsten Schritt."
+      "tcpHelp": "Gerät hängt im Netzwerk",
+      "rtuHelp": "Kabel an RS485 oder USB",
+      "httpHelp": "Web-Schnittstelle im Netzwerk",
+      "existing": "Vorhandene Verbindung",
+      "newConnection": "Neue Verbindung",
+      "intervalDefault": "Standard",
+      "intervalSite": "Standard der Anlage: {value}",
+      "intervalOwn": "Eigener Wert für dieses Gerät"
     },
     "devices": {
-      "intro": "Füge jedes Gerät hinzu, das pvmon lesen soll: Wechselrichter, Netzzähler, Wallboxen. „Testen“ liest ein Gerät einmal, bevor es hinzugefügt wird.",
       "none": "Noch keine Geräte.",
       "add": "Gerät hinzufügen"
     },
@@ -526,7 +532,42 @@
       "intro": "Der Server prüft die ganze Konfiguration und übernimmt sie ohne Neustart.",
       "nothing": "Nichts geändert.",
       "submit": "Konfiguration speichern",
-      "done": "Gespeichert und übernommen."
+      "done": "Gespeichert und übernommen.",
+      "pending": "Ungespeicherte Änderungen",
+      "discard": "Änderungen verwerfen"
+    },
+    "add": {
+      "profile": "Gerät",
+      "connection": "Verbindung",
+      "meters": "Zähler",
+      "check": "Prüfen",
+      "search": "Hersteller oder Modell suchen",
+      "noProfile": "Kein Profil gefunden.",
+      "another": "Weiteres Gerät hinzufügen"
     }
+  },
+  "health": {
+    "title": "Datenqualität",
+    "level": {
+      "excellent": "Sehr gut",
+      "good": "Gut",
+      "patchy": "Lückenhaft",
+      "poor": "Schlecht",
+      "none": "Noch keine Daten"
+    },
+    "split": "{measured} % gemessen · {estimated} % geschätzt · {missing} % fehlen",
+    "devices": "Geräte",
+    "update": "Aktualisierung",
+    "online": "{online} von {total} online",
+    "refresh": "Jetzt aktualisieren",
+    "isMissing": "{time} fehlen",
+    "isEstimated": "{time} geschätzt",
+    "days": "{n} Tage",
+    "estimatedHelp": "Geschätzt heißt: berechnet statt direkt gemessen, zum Beispiel nach einem Ausfall.",
+    "scopeToday": "Heute bis jetzt",
+    "scopeRange": "Angezeigter Zeitraum",
+    "data": "Daten je Zähler",
+    "full": "Vollständig",
+    "latest": "Zuletzt"
   }
 }

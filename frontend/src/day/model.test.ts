@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { EnergySeries, GaugeSeries, SiteModel } from '@/api/types'
-import { dayQuality, dayRequest, daySlots } from './model'
+import { dayRequest, daySlots } from './model'
 
 const site = (series: string[], meters: object[] = []) =>
   ({ site_series: series, meters }) as unknown as SiteModel
@@ -60,7 +60,6 @@ describe('day model', () => {
     expect(b).toMatchObject({ pv: null, grid: null, battery: null, soc: 64 })
     // Without the gauge the PV line falls back to the counters.
     expect(daySlots(e, {}, req)[0]?.pv).toBe(2000)
-    expect(dayQuality([a!, b!])).toEqual({ complete: 1, total: 2 })
     expect(daySlots({}, {}, { energy: [], gauge: [], categories: [], meters: [] })).toEqual([])
   })
 

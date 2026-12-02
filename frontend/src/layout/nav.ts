@@ -3,7 +3,6 @@ import {
   CalendarDays,
   ChartColumn,
   Cpu,
-  Ellipsis,
   FileText,
   LayoutDashboard,
   Settings,
@@ -44,19 +43,8 @@ export const desktopNav: readonly NavItem[] = [
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, match: ['/settings'] },
 ]
 
-// The daily pages sit in the bar; devices, status and settings are one tap further.
-export const compactNav: readonly NavItem[] = [
-  overview,
-  day,
-  history,
-  reports,
-  {
-    to: '/more',
-    labelKey: 'nav.more',
-    icon: Ellipsis,
-    match: ['/more', '/devices', '/status', '/settings'],
-  },
-]
+// The daily pages sit in the bar; the fifth item opens the "More" menu.
+export const compactNav: readonly NavItem[] = [overview, day, history, reports]
 
 /** Entries of the compact "More" menu (spec 11.3). */
 export const moreNav: readonly NavItem[] = desktopNav.filter((i) =>

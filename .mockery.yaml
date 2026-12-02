@@ -54,6 +54,7 @@ packages:
       SnapshotSource:
       FirstSlotSource:
       EnergyDeriver:
+      QualityDeriver:
       GaugeDeriver:
       StatusReader:
       ProfileSource:
@@ -65,6 +66,7 @@ packages:
       GaugeService:
       DevicesService:
       ReportService:
+      QualityService:
       AuthService:
       ConfigService:
       ProfileLister:

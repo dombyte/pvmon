@@ -508,7 +508,7 @@ Of Phase 4, these parts exist:
 - the auth backend (users, sessions, tokens, CSRF, audit)
 - the config store (UI configuration applies without restart, `/api/v1/config/*`)
 - the login, setup and settings pages
-- the setup wizard with the device probe
+- adding devices with the device probe
 
 Gate 2 is checked by these tests:
 
@@ -532,11 +532,11 @@ Gaps between this document and the repository:
 - **Frontend.**
   - Built: shell, overview (flow, "Power now", KPI tiles, energy table, 14-day trend, last-7-days list), day view, history (wide ranges scroll), devices with detail and status.
   - Built: reports (preview, PDF and CSV download), login, first-start setup, settings (app settings, users, API tokens, audit log, configuration overview with export).
-  - Built: the setup wizard (SPEC.md section 11.14, steps 2–6: devices with probe and unit ID search, meter proposal, hierarchy, live balance check, saving as one revision).
+  - Built: adding a device under Settings (SPEC.md section 11.14: profile, connection with probe and unit ID search, meters and hierarchy, live balance check, saving as one revision) and the device list that edits stored devices.
   - Playwright screenshots and axe cover every built page.
   - Missing: the device detail groups channels per meter, not by AC/DC/battery/temperature, and has no netting check yet.
-  - Missing: the wizard has no "reverse direction" per meter. pvmon has no config key to flip the sign of a meter.
-  - Missing: the wizard has no netting check (step 5). That check needs the daily drift check below.
+  - Missing: no "reverse direction" per meter. pvmon has no config key to flip the sign of a meter.
+  - Missing: no netting check (step 5). That check needs the daily drift check below.
 - **derive.** It answers `/api/v1/energy` with the derived cache, but it is not a supervised component yet. The midnight warm-up and the retention with carry (sections 7.3 and 7.4) are missing.
 - **CLI.** These commands exist: `serve`, `version`, `profile validate`, `dump`, `simulate`, `import-solis`, `user`, `token` and `config validate|export`. These commands from SPEC.md section 13 are not built: `profile plan|probe`, `backfill`, `restore`, `data exclude|swap|reassign` and `vacuum`. `vacuum` comes with the retention. The retention itself never runs `VACUUM` (SPEC.md section 7.4).
 - **Audit.** `import-solis` writes no audit entry yet (SPEC.md section 10). The audit log is not purged yet (retention, SPEC.md section 7.4).

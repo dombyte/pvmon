@@ -214,13 +214,13 @@ export async function mockAdmin(target: Page | BrowserContext): Promise<void> {
   await target.route('**/api/v1/profiles', (r) => r.fulfill(json({ profiles })))
   await target.route('**/api/v1/config/settings', (r) => {
     const set = r.request().postDataJSON() as Record<string, unknown>
-    if (set['site.interval'] === 'soon') {
+    if (set['site.interval'] === '7s') {
       return r.fulfill(
         json(
           {
             code: 'validation_failed',
             message: 'x',
-            details: [{ path: 'site.interval', message: 'invalid duration "soon"' }],
+            details: [{ path: 'site.interval', message: 'invalid duration "7s"' }],
           },
           422,
         ),

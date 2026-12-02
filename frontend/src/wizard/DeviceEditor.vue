@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { Cable, Globe, Network } from '@lucide/vue'
+import { computed, ref, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { probeDevice } from '@/api/client'
 import type { ProbeResult } from '@/api/types'
+import ChoiceField from '@/components/ChoiceField.vue'
 import FieldSelect from './FieldSelect.vue'
 import TextField from '@/components/TextField.vue'
 import { formError, type FormError } from '@/settings/errors'
@@ -20,10 +22,11 @@ import ProbeView from './ProbeView.vue'
 import ProblemList from './ProblemList.vue'
 import { useWizard } from './state'
 
-// One device (spec 11.14 step 2): address, unit ID, profile; "Test" reads it once before
-// it is added. `device` is the ID of a device of the draft to edit, empty for a new one.
-const props = defineProps<{ device?: string }>()
-const emit = defineEmits<{ done: [] }>()
+// One device (spec 11.14 step 2): its connection, which the profile limits; "Test" reads
+// it once before it goes into the draft. `device` is the ID of a device of the draft to
+// edit, empty for a new one with `profile`.
+const props = defineProps<{ device?: string; profile?: string }>()
+const emit = defineEmits<{ done: [id: string]; cancel: [] }>()
 const { t } = useI18n()
 const w = useWizard()
 
@@ -33,34 +36,61 @@ const editing = computed(() =>
 const form = ref<DeviceForm>(
   editing.value ? formOf(editing.value, w.draft.value) : emptyDeviceForm(),
 )
-const localFile = '__file__'
-const builtin = computed(() => w.profiles.value.some((p) => p.id === form.value.profile))
-const profileChoice = ref(builtin.value || !form.value.profile ? form.value.profile : localFile)
+if (props.profile && !editing.value) {
+  const name = props.profile.split('/').pop()?.replace(/\.ya?ml$/, '') ?? ''
+  form.value.profile = props.profile
+  form.value.id = freeID(name, 'device', w.draft.value)
+}
+/** Built-in profiles speak one protocol; a local file leaves every connection open. */
+const protocol = computed(
+  () => w.profiles.value.find((p) => p.id === form.value.profile)?.transport,
+)
+if (protocol.value === 'http') form.value.transport = 'http'
 const result = ref<ProbeResult | null>(null)
 const error = ref<FormError | null>(null)
 const busy = ref(false)
 /** The unit ID being tried by the search, for the status line. */
 const trying = ref<number | null>(null)
 
-const transports = computed<{ value: Transport; label: string }[]>(() => [
-  { value: 'tcp', label: t('wizard.device.tcp') },
-  { value: 'rtu', label: t('wizard.device.rtu') },
-  { value: 'http', label: t('wizard.device.http') },
-])
-const profileOptions = computed(() => {
-  const kind = form.value.transport === 'http' ? 'http' : 'modbus'
-  const list = w.profiles.value
-    .filter((p) => p.transport === kind)
-    .map((p) => ({
-      value: p.id,
-      label: `${p.vendor} ${p.models.join(', ')} (${p.id})`,
-    }))
+const cards = computed(() => {
+  const all: { value: Transport; label: string; help: string; icon: Component }[] = [
+    { value: 'tcp', label: t('wizard.device.tcp'), help: t('wizard.device.tcpHelp'), icon: Network },
+    { value: 'rtu', label: t('wizard.device.rtu'), help: t('wizard.device.rtuHelp'), icon: Cable },
+    { value: 'http', label: t('wizard.device.http'), help: t('wizard.device.httpHelp'), icon: Globe },
+  ]
+  const http = protocol.value === 'http'
+  return all.filter((c) => !protocol.value || (c.value === 'http') === http)
+})
+/** Stored connections this device can share, such as one serial bus. */
+const connections = computed(() => {
+  const list = w.draft.value.filter(
+    (o) => o.kind === 'connection' && String(o.body.address).startsWith(`${form.value.transport}://`),
+  )
+  if (!list.length) return []
   return [
-    { value: '', label: t('wizard.device.chooseProfile') },
-    ...list,
-    { value: localFile, label: t('wizard.device.localFile') },
+    { value: '', label: t('wizard.device.newConnection') },
+    ...list.map((o) => ({ value: o.id, label: `${o.id} · ${String(o.body.address)}` })),
   ]
 })
+/** The stored connection the form's address matches; picking one fills the address in. */
+const connection = computed({
+  get: () => {
+    const device = objectsOf(form.value, w.draft.value).find((o) => o.kind === 'device')
+    const used = String(device?.body.connection ?? '')
+    return connections.value.some((c) => c.value === used) ? used : ''
+  },
+  set: (id: string) => {
+    if (!id) return
+    const body = { connection: id }
+    const stored = formOf({ kind: 'device', id: form.value.id, body, locked: false }, w.draft.value)
+    const { transport, host, port, serial, speed, parity, stopBits } = stored
+    Object.assign(form.value, { transport, host, port, serial, speed, parity, stopBits })
+  },
+})
+const intervals = computed(() => [
+  { value: '', label: t('wizard.device.intervalDefault') },
+  ...['1s', '10s', '30s'].map((v) => ({ value: v, label: v.replace('s', ' s') })),
+])
 const parities = [
   { value: 'N', label: 'N' },
   { value: 'E', label: 'E' },
@@ -70,19 +100,6 @@ const stopBits = [
   { value: '1', label: '1' },
   { value: '2', label: '2' },
 ]
-
-watch(profileChoice, (v) => {
-  form.value.profile = v === localFile ? '' : v
-  if (!editing.value && v && v !== localFile) {
-    form.value.id = freeID(v.split('/').pop() ?? '', 'device', w.draft.value)
-  }
-})
-watch(
-  () => form.value.transport,
-  () => {
-    if (!profileOptions.value.some((o) => o.value === profileChoice.value)) profileChoice.value = ''
-  },
-)
 
 const idError = computed(() => {
   const id = form.value.id
@@ -138,28 +155,44 @@ function apply(): void {
     objectsOf(form.value, w.draft.value),
     result.value?.error ? undefined : (result.value ?? undefined),
   )
-  emit('done')
+  emit('done', form.value.id)
 }
 </script>
 
 <template>
   <form class="flex flex-col gap-3" @submit.prevent="apply">
+    <div
+      class="grid gap-2 min-[640px]:grid-cols-3"
+      role="group"
+      :aria-label="t('wizard.device.transport')"
+    >
+      <button
+        v-for="c in cards"
+        :key="c.value"
+        type="button"
+        class="flex items-center gap-3 rounded-card p-3 text-left min-[640px]:flex-col min-[640px]:items-start"
+        :class="form.transport === c.value ? 'toggle-on' : 'bg-well'"
+        :aria-pressed="form.transport === c.value"
+        @click="form.transport = c.value"
+      >
+        <span
+          class="grid size-11 shrink-0 place-items-center rounded-full bg-tile"
+          :class="form.transport === c.value ? 'text-accent' : 'text-ink-2'"
+        >
+          <component :is="c.icon" :size="22" aria-hidden="true" />
+        </span>
+        <span class="flex flex-col">
+          <span class="font-semibold">{{ c.label }}</span>
+          <span class="text-xs font-normal text-ink-2">{{ c.help }}</span>
+        </span>
+      </button>
+    </div>
     <div class="grid gap-3 min-[640px]:grid-cols-2">
       <FieldSelect
-        v-model="form.transport"
-        :options="transports"
-        :label="t('wizard.device.transport')"
-      />
-      <FieldSelect
-        v-model="profileChoice"
-        :options="profileOptions"
-        :label="t('wizard.device.profile')"
-      />
-      <TextField
-        v-if="profileChoice === localFile"
-        v-model="form.profile"
-        :label="t('wizard.device.profilePath')"
-        :hint="t('wizard.device.profilePathHint')"
+        v-if="connections.length"
+        v-model="connection"
+        :options="connections"
+        :label="t('wizard.device.existing')"
         class="min-[640px]:col-span-2"
       />
       <template v-if="form.transport === 'tcp'">
@@ -206,11 +239,23 @@ function apply(): void {
         required
       />
       <TextField
-        v-model="form.interval"
-        :label="t('wizard.device.interval')"
-        :hint="t('wizard.device.intervalHint')"
+        v-if="editing"
+        v-model="form.profile"
+        :label="t('wizard.device.profile')"
+        required
       />
     </div>
+    <ChoiceField
+      v-model="form.interval"
+      :label="t('wizard.device.interval')"
+      :hint="
+        form.interval
+          ? t('wizard.device.intervalOwn')
+          : t('wizard.device.intervalSite', { value: w.siteInterval.value })
+      "
+      :presets="intervals"
+      :units="['s', 'm']"
+    />
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
@@ -234,10 +279,10 @@ function apply(): void {
         class="min-h-11 rounded-control bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
         :disabled="!ready || busy"
       >
-        {{ editing ? t('wizard.device.update') : t('wizard.device.add') }}
+        {{ editing ? t('wizard.device.update') : t('wizard.next') }}
       </button>
-      <button type="button" class="min-h-11 px-3 text-sm text-ink-2" @click="emit('done')">
-        {{ t('wizard.cancel') }}
+      <button type="button" class="min-h-11 px-3 text-sm text-ink-2" @click="emit('cancel')">
+        {{ editing ? t('wizard.cancel') : t('wizard.back') }}
       </button>
       <p v-if="busy" class="text-sm text-ink-2" role="status">
         {{
@@ -247,8 +292,5 @@ function apply(): void {
     </div>
     <ProblemList v-if="error" :error="error" />
     <ProbeView v-if="result" :result="result" />
-    <p v-if="result && !result.error && !editing" class="text-sm text-ink-2">
-      {{ t('wizard.device.addHint') }}
-    </p>
   </form>
 </template>
