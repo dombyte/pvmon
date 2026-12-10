@@ -1301,7 +1301,7 @@ Data correction commands print a before/after summary. They need `--yes` to writ
 | Licence | MIT for code and profiles. The release archives and the container image contain the notices of the third-party code. Releases have SBOMs |
 | Documentation | README: quick start and common options. Documentation site on GitHub Pages: installation, setups, netting, FAQ, security, profile guide and API pages from `openapi.yaml`. Each stable release publishes the site. The site is not part of the binary. The binary has Swagger UI for the API. AGENTS.md: contributors and agents |
 
-**Dependencies (MUST stay minimal; stdlib first):** The toolchain is Go 1.27.4. AGENTS.md section 10 lists every Go module and npm package with version, reason and stdlib alternative. Routing (`net/http`), JSON paths, `flock` and tokens use the standard library. Tests use testify with mockery-generated mocks. These are test-only dependencies. A new dependency needs a row there in the same change.
+**Dependencies (MUST stay minimal; stdlib first):** The toolchain is Go 1.27.5. AGENTS.md section 10 lists every Go module and npm package with version, reason and stdlib alternative. Routing (`net/http`), JSON paths, `flock` and tokens use the standard library. Tests use testify with mockery-generated mocks. These are test-only dependencies. A new dependency needs a row there in the same change.
 
 ## 15. Testing and quality gates
 
@@ -1407,7 +1407,7 @@ Cross-cutting from Phase 2 on: i18n, the Graphite design system, accessibility c
 | 4.1 | Modbus client `grid-x/modbus` instead of `simonvetter/modbus` | actively maintained, RTU-over-TCP for later |
 | 3 / 14 | configuration loaded with koanf (DB map → file → env) | proven library instead of an own loader |
 | 3 / AGENTS 7 | optional log file with timberjack rotation (`log.*` keys) | proven library instead of own rotation |
-| 14 | Go toolchain pinned to 1.27.4 | decided |
+| 14 | Go toolchain pinned to 1.27.5 | decided |
 | 4.5 / 8 / 14 | everything embedded in the binary; local profiles only by explicit path in `profile`, no override directory | only the binary is needed; explicit choice per device |
 
 **Taken over from solis on purpose:**

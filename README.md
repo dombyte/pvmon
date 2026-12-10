@@ -264,7 +264,7 @@ go run ./cmd simulate --setup R3 # run with simulated devices
 make check                       # all checks of the CI and the collector simulation
 ```
 
-To build, you need Go 1.27.4 and Node.js for the frontend. Read AGENTS.md before you
+To build, you need Go 1.27.5 and Node.js for the frontend. Read AGENTS.md before you
 send a pull request.
 
 ## License
