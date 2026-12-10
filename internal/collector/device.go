@@ -18,6 +18,10 @@ type Source interface {
 // between two polls or over a restart, is unmeasured (spec 5.3).
 const GapAfter = 5 * time.Minute
 
+// smallStepWh is the largest counter step that is not worth a span: pvmon books it in the
+// slot of its poll, so no slot is off by more (spec 5.3).
+const smallStepWh = 10
+
 // gapIntervals is the limit of a slow device in intervals: one failed poll is below it.
 const gapIntervals = 2
 

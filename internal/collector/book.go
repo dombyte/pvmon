@@ -117,7 +117,7 @@ func (r *deviceRun) place(x ref, e Energy) (map[int64]float64, Energy) {
 		w, lost = s.Weights(e.From, e.Wh)
 	}
 	if lost.From.IsZero() && !measured(w, e) {
-		lost = e // no power over the time: nothing places any of it
+		w, lost = r.noFlow(e)
 	}
 	// Up to the limit the time is bridged, as over failed polls.
 	if e.Wh <= 0 || lost.To.Sub(lost.From) <= r.limit() {
@@ -129,6 +129,16 @@ func (r *deviceRun) place(x ref, e Energy) (map[int64]float64, Energy) {
 		lost.From = next
 	}
 	return w, lost
+}
+
+// noFlow places a delta that the power does not show at all: nothing places any of it,
+// so it is lost. A small step goes into the slot of this poll instead: a span over all the
+// time since the base would blank hours for a few Wh.
+func (r *deviceRun) noFlow(e Energy) (map[int64]float64, Energy) {
+	if e.Wh <= smallStepWh && e.To.Sub(r.lastOK) <= r.limit() {
+		return map[int64]float64{Slot(e.To): 1}, Energy{}
+	}
+	return nil, e
 }
 
 // measured reports whether the weights show any flow in the slots of e.
