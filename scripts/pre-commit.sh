@@ -7,7 +7,7 @@
 # `golangci-lint fmt` and lint findings by hand.
 
 # Must match golangci/golangci-lint-action in .github/workflows/checks.yml.
-GOLANGCI_LINT_VERSION="v2.15.0"
+GOLANGCI_LINT_VERSION="v2.16.0"
 MIN_COVERAGE=90
 
 set -u

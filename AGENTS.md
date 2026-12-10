@@ -61,7 +61,7 @@ cd frontend && npm run typecheck && npm run lint && npm run knip && npm test
 
 - `make check` runs the checks of CI and the collector simulation, which CI does not run. CI (`checks.yml`) also runs the tidy check, the mock drift check, the profile golden tests, the frontend checks, the docs build, the i18n key check, the bundle budget and the Playwright e2e tests. Run `make check` before every merge.
 - `.golangci.yml` is the source of the lint and size rules (taken over from solis). Do not relax it without a deviation in section 12.3.
-- The toolchain is Go 1.27.4 (`go` directive in `go.mod`). Pin tool versions. Bump them deliberately. Use the same versions locally and in CI.
+- The toolchain is Go 1.27.5 (`go` directive in `go.mod`). Pin tool versions. Bump them deliberately. Use the same versions locally and in CI.
 - Go tools (mockery, deadcode, govulncheck, go-licenses) are `tool` directives in `go.mod`. Run them with `go tool <name>`. Bump them with `go get -tool <module>@vX.Y.Z`. A pinned `go run` checks sum.golang.org on every CI run.
 - golangci-lint and goreleaser run as pinned prebuilt binaries. Never use them as Go modules.
 - Use only the dependencies in section 10. A new dependency (Go or npm) needs a row there with version, reason and the stdlib alternative that you considered. Add the row in the same change. Use the stdlib first.
@@ -349,7 +349,7 @@ Use the standard library first. Add a third-party module only when the stdlib ha
 
 ### Go (runtime)
 
-The Go toolchain is **1.27.4** (`go 1.27.4` in go.mod, same as solis).
+The Go toolchain is **1.27.5** (`go 1.27.5` in go.mod, same as solis).
 
 | Module | Version | Released | Why it is needed | Stdlib / alternative considered |
 | --- | --- | --- | --- | --- |
@@ -459,7 +459,7 @@ golangci-lint and goreleaser run as pinned prebuilt binaries (as in solis). They
 | `vitest` | 5.1.1 | unit tests |
 | `@vue/test-utils` | 2.6.0 | component tests |
 | `happy-dom` | 21.0.4 | DOM for vitest |
-| `@playwright/test` | 1.65.1 | screenshots and e2e; run in the image `mcr.microsoft.com/playwright:v1.65.1-noble` (same version, grouped by Renovate) so baselines match CI |
+| `@playwright/test` | 1.65.2 | screenshots and e2e; run in the image `mcr.microsoft.com/playwright:v1.65.2-noble` (same version, grouped by Renovate) so baselines match CI |
 | `@axe-core/playwright` | 4.14.0 | accessibility checks |
 | `knip` | 6.46.1 | unused files, exports and dependencies |
 

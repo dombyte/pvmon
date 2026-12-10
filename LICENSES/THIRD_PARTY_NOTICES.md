@@ -5,15 +5,15 @@ pvmon contains the third-party software below. The license of pvmon is in
 
 | Component | Version | License |
 | --- | --- | --- |
-| github.com/DeRuina/timberjack | v1.4.10 | MIT |
-| github.com/coder/websocket | v1.8.15 | ISC |
+| github.com/DeRuina/timberjack | v1.4.11 | MIT |
+| github.com/coder/websocket | v1.8.16 | ISC |
 | github.com/dustin/go-humanize | v1.1.0 | MIT |
 | github.com/fsnotify/fsnotify | v1.9.0 | BSD-3-Clause |
 | github.com/go-viper/mapstructure/v2 | v2.5.0 | MIT |
 | github.com/google/uuid | v1.6.0 | BSD-3-Clause |
 | github.com/grid-x/modbus | v1.5.1 | BSD-3-Clause |
 | github.com/grid-x/serial | v0.0.0-20211107191517-583c7356b3aa | MIT |
-| github.com/klauspost/compress | v1.20.2 | Apache-2.0, BSD-3-Clause, MIT |
+| github.com/klauspost/compress | v1.20.5 | Apache-2.0, BSD-3-Clause, MIT |
 | github.com/knadh/koanf/maps | v0.1.2 | MIT |
 | github.com/knadh/koanf/parsers/yaml | v1.1.1 | MIT |
 | github.com/knadh/koanf/providers/confmap | v1.0.1 | MIT |
@@ -29,28 +29,28 @@ pvmon contains the third-party software below. The license of pvmon is in
 | github.com/pkg/errors | v0.9.1 | BSD-2-Clause |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause |
 | github.com/rs/zerolog | v1.35.1 | MIT |
-| github.com/signintech/gopdf | v0.38.6 | MIT |
+| github.com/signintech/gopdf | v0.39.0 | MIT |
 | go.yaml.in/yaml/v3 | v3.0.6 | MIT |
-| golang.org/x/crypto | v0.59.0 | BSD-3-Clause |
-| golang.org/x/sys | v0.50.0 | BSD-3-Clause |
+| golang.org/x/crypto | v0.61.0 | BSD-3-Clause |
+| golang.org/x/sys | v0.51.0 | BSD-3-Clause |
 | modernc.org/libc | v1.80.1 | BSD-3-Clause |
 | modernc.org/mathutil | v1.7.1 | BSD-3-Clause |
 | modernc.org/memory | v1.12.1 | BSD-3-Clause |
-| modernc.org/sqlite | v1.63.0 | BSD-3-Clause |
-| @fontsource-variable/inter | 5.3.0 | OFL-1.1 |
-| @intlify/core-base | 11.4.24 | MIT |
-| @intlify/message-compiler | 11.4.24 | MIT |
-| @intlify/shared | 11.4.24 | MIT |
-| @lucide/vue | 1.82.0 | ISC |
-| @vue/reactivity | 3.5.46 | MIT |
-| @vue/runtime-core | 3.5.46 | MIT |
-| @vue/runtime-dom | 3.5.46 | MIT |
-| @vue/shared | 3.5.46 | MIT |
+| modernc.org/sqlite | v1.64.0 | BSD-3-Clause |
+| @fontsource-variable/inter | 5.3.1 | OFL-1.1 |
+| @intlify/core-base | 11.4.27 | MIT |
+| @intlify/message-compiler | 11.4.27 | MIT |
+| @intlify/shared | 11.4.27 | MIT |
+| @lucide/vue | 1.89.0 | ISC |
+| @vue/reactivity | 3.5.47 | MIT |
+| @vue/runtime-core | 3.5.47 | MIT |
+| @vue/runtime-dom | 3.5.47 | MIT |
+| @vue/shared | 3.5.47 | MIT |
 | echarts | 6.1.0 | Apache-2.0 |
 | pinia | 4.1.0 | MIT |
 | tslib | 2.3.0 | 0BSD |
-| vue-i18n | 11.4.24 | MIT |
-| vue-router | 5.5.3 | MIT |
+| vue-i18n | 11.4.27 | MIT |
+| vue-router | 5.6.1 | MIT |
 | zrender | 6.1.0 | BSD-3-Clause |
 | tailwindcss | 4.3.5 | MIT |
 | swagger-ui-dist | 5.36.0 | Apache-2.0 |
@@ -62,7 +62,7 @@ pvmon contains the third-party software below. The license of pvmon is in
 
 ## License texts
 
-### github.com/DeRuina/timberjack v1.4.10
+### github.com/DeRuina/timberjack v1.4.11
 
 <details>
 <summary>License text</summary>
@@ -93,7 +93,7 @@ SOFTWARE.
 
 </details>
 
-### github.com/coder/websocket v1.8.15
+### github.com/coder/websocket v1.8.16
 
 <details>
 <summary>License text</summary>
@@ -315,7 +315,7 @@ THE SOFTWARE.
 
 </details>
 
-### github.com/klauspost/compress v1.20.2
+### github.com/klauspost/compress v1.20.5
 
 <details>
 <summary>License text</summary>
@@ -1142,7 +1142,7 @@ SOFTWARE.
 
 </details>
 
-### github.com/signintech/gopdf v0.38.6
+### github.com/signintech/gopdf v0.39.0
 
 <details>
 <summary>License text</summary>
@@ -1246,7 +1246,7 @@ limitations under the License.
 
 </details>
 
-### golang.org/x/crypto v0.59.0
+### golang.org/x/crypto v0.61.0
 
 <details>
 <summary>License text</summary>
@@ -1306,7 +1306,7 @@ shall terminate as of the date such litigation is filed.
 
 </details>
 
-### golang.org/x/sys v0.50.0
+### golang.org/x/sys v0.51.0
 
 <details>
 <summary>License text</summary>
@@ -1838,7 +1838,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 </details>
 
-### modernc.org/sqlite v1.63.0
+### modernc.org/sqlite v1.64.0
 
 <details>
 <summary>License text</summary>
@@ -3537,7 +3537,7 @@ SOFTWARE.
 
 </details>
 
-### @fontsource-variable/inter 5.3.0
+### @fontsource-variable/inter 5.3.1
 
 <details>
 <summary>License text</summary>
@@ -3640,7 +3640,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 </details>
 
-### @intlify/core-base 11.4.24
+### @intlify/core-base 11.4.27
 
 <details>
 <summary>License text</summary>
@@ -3670,7 +3670,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### @intlify/message-compiler 11.4.24
+### @intlify/message-compiler 11.4.27
 
 <details>
 <summary>License text</summary>
@@ -3700,7 +3700,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### @intlify/shared 11.4.24
+### @intlify/shared 11.4.27
 
 <details>
 <summary>License text</summary>
@@ -3730,7 +3730,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### @lucide/vue 1.82.0
+### @lucide/vue 1.89.0
 
 <details>
 <summary>License text</summary>
@@ -3783,7 +3783,7 @@ SOFTWARE.
 
 </details>
 
-### @vue/reactivity 3.5.46
+### @vue/reactivity 3.5.47
 
 <details>
 <summary>License text</summary>
@@ -3814,7 +3814,7 @@ THE SOFTWARE.
 
 </details>
 
-### @vue/runtime-core 3.5.46
+### @vue/runtime-core 3.5.47
 
 <details>
 <summary>License text</summary>
@@ -3845,7 +3845,7 @@ THE SOFTWARE.
 
 </details>
 
-### @vue/runtime-dom 3.5.46
+### @vue/runtime-dom 3.5.47
 
 <details>
 <summary>License text</summary>
@@ -3876,7 +3876,7 @@ THE SOFTWARE.
 
 </details>
 
-### @vue/shared 3.5.46
+### @vue/shared 3.5.47
 
 <details>
 <summary>License text</summary>
@@ -4197,7 +4197,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 </details>
 
-### vue-i18n 11.4.24
+### vue-i18n 11.4.27
 
 <details>
 <summary>License text</summary>
@@ -4227,7 +4227,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### vue-router 5.5.3
+### vue-router 5.6.1
 
 <details>
 <summary>License text</summary>

@@ -90,7 +90,7 @@ jobs:
       # length, complexity, magic numbers, global state and the panic policy.
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.15.0
+          version: v2.16.0
           args: --config .golangci.yml
 
   frontend:
@@ -153,7 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     # Same image as `make e2e`, so the committed baselines match pixel for pixel.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
       options: --ipc=host
     defaults:
       run:
