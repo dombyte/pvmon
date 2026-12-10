@@ -38,9 +38,9 @@ pvmon contains the third-party software below. The license of pvmon is in
 | modernc.org/memory | v1.12.1 | BSD-3-Clause |
 | modernc.org/sqlite | v1.64.0 | BSD-3-Clause |
 | @fontsource-variable/inter | 5.3.1 | OFL-1.1 |
-| @intlify/core-base | 11.4.27 | MIT |
-| @intlify/message-compiler | 11.4.27 | MIT |
-| @intlify/shared | 11.4.27 | MIT |
+| @intlify/core-base | 11.4.28 | MIT |
+| @intlify/message-compiler | 11.4.28 | MIT |
+| @intlify/shared | 11.4.28 | MIT |
 | @lucide/vue | 1.89.0 | ISC |
 | @vue/reactivity | 3.5.47 | MIT |
 | @vue/runtime-core | 3.5.47 | MIT |
@@ -49,7 +49,7 @@ pvmon contains the third-party software below. The license of pvmon is in
 | echarts | 6.1.0 | Apache-2.0 |
 | pinia | 4.1.0 | MIT |
 | tslib | 2.3.0 | 0BSD |
-| vue-i18n | 11.4.27 | MIT |
+| vue-i18n | 11.4.28 | MIT |
 | vue-router | 5.6.1 | MIT |
 | zrender | 6.1.0 | BSD-3-Clause |
 | tailwindcss | 4.3.5 | MIT |
@@ -3640,7 +3640,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 </details>
 
-### @intlify/core-base 11.4.27
+### @intlify/core-base 11.4.28
 
 <details>
 <summary>License text</summary>
@@ -3670,7 +3670,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### @intlify/message-compiler 11.4.27
+### @intlify/message-compiler 11.4.28
 
 <details>
 <summary>License text</summary>
@@ -3700,7 +3700,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 </details>
 
-### @intlify/shared 11.4.27
+### @intlify/shared 11.4.28
 
 <details>
 <summary>License text</summary>
@@ -4197,7 +4197,7 @@ PERFORMANCE OF THIS SOFTWARE.
 
 </details>
 
-### vue-i18n 11.4.27
+### vue-i18n 11.4.28
 
 <details>
 <summary>License text</summary>
