@@ -153,7 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     # Same image as `make e2e`, so the committed baselines match pixel for pixel.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
     defaults:
       run:
