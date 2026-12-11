@@ -103,7 +103,7 @@ run: build
 
 # UI screenshots + axe (spec 15) in the same Playwright image as CI, so local baselines
 # match CI pixel for pixel. The version follows @playwright/test (Renovate groups both).
-PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.65.2-noble
+PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.66.0-noble
 E2E_RUN = docker run --rm --ipc=host --user $$(id -u):$$(id -g) -e HOME=/tmp \
 	-v $(CURDIR):/work:z -w /work/frontend $(PLAYWRIGHT_IMAGE)
 
