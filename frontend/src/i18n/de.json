@@ -192,7 +192,26 @@
     "split": "{name} einzeln zeigen",
     "join": "{name} zusammenfassen",
     "hintTouch": "Tippen: das Fadenkreuz folgt in allen Diagrammen.",
-    "powerUnit": "kW · 15-Minuten-Mittel"
+    "powerUnit": "kW · 15-Minuten-Mittel",
+    "view": "Ansicht",
+    "views": {
+      "power": "Leistung",
+      "energy": "Energie"
+    },
+    "solar": "Solar",
+    "usedDirectly": "Direkt verbraucht",
+    "charged": "Geladen",
+    "cumulativeGap": "Ab {time} fehlen Daten, die Summen enden dort.",
+    "cumulativeTitle": "Aufsummiert über den Tag",
+    "hourlyTitle": "Woher der Verbrauch kam, je Stunde ≈",
+    "from": "Woher ≈",
+    "to": "Wohin ging PV ≈",
+    "facts": "Tageswerte",
+    "pvPeak": "PV-Spitze (15 min)",
+    "usePeak": "Verbrauchsspitze (15 min)",
+    "socRange": "Ladestand min – max",
+    "cycles": "Batterie-Vollzyklen",
+    "baseLoad": "Grundlast nachts"
   },
   "devices": {
     "meters": "Zähler: {list}",

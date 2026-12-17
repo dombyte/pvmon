@@ -19,6 +19,7 @@ import {
   type DayVisible,
   type LoadLine,
 } from '@/day/dayOption'
+import DayEnergy from '@/day/DayEnergy.vue'
 import { useDay } from '@/day/useDay'
 import { numberOf } from '@/energy/rows'
 import { formatEnergy, formatLocalDate, formatPercent, type Lang } from '@/format'
@@ -43,10 +44,16 @@ function go(d: string): void {
   void router.replace({ query: d === today.value ? {} : { date: d } })
 }
 
-const { req, slots, sums, error } = useDay(
+const { req, slots, buckets, soc, sums, error } = useDay(
   computed(() => site.model),
   date,
 )
+/** Power curves or the day's energies. */
+const view = ref<'power' | 'energy'>('power')
+const views = computed(() => [
+  { id: 'power' as const, label: t('day.views.power') },
+  { id: 'energy' as const, label: t('day.views.energy') },
+])
 const cats = computed(() => req.value?.categories ?? [])
 const meters = computed(() => req.value?.meters ?? [])
 const catName = (c: string) => t(`roles.${c}`)
@@ -197,6 +204,12 @@ const sumRows = computed(() => {
   ]
   return rows.filter((r) => s.includes(r.series) || r.series in sums.value)
 })
+const ratioRows = computed(() => [
+  { name: t('energy.selfSufficiency'), series: 'site/self_sufficiency' },
+  ...(hasPV.value
+    ? [{ name: t('energy.selfConsumption'), series: 'site/self_consumption' }]
+    : []),
+])
 const title = computed(() =>
   date.value
     ? formatLocalDate(date.value, lang.value, {
@@ -259,6 +272,19 @@ const summary = computed(() =>
       >
         {{ t('day.today') }}
       </button>
+      <div class="flex gap-1" role="group" :aria-label="t('day.view')">
+        <button
+          v-for="v in views"
+          :key="v.id"
+          type="button"
+          class="min-h-11 rounded-control border px-4 text-sm"
+          :class="view === v.id ? 'border-accent bg-accent/15 font-semibold' : 'border-line bg-tile'"
+          :aria-pressed="view === v.id"
+          @click="view = v.id"
+        >
+          {{ v.label }}
+        </button>
+      </div>
       <RouterLink
         v-if="date < today && !phone"
         :to="{ name: 'reports', query: { from: date, to: date } }"
@@ -267,7 +293,17 @@ const summary = computed(() =>
         {{ t('trend.openReport') }}
       </RouterLink>
     </div>
+    <DayEnergy
+      v-if="site.model && date && view === 'energy'"
+      :site="site.model"
+      :buckets="buckets"
+      :sums="sums"
+      :soc="soc"
+      :summary="summary"
+    />
+    <!-- Kept mounted: its charts share one crosshair group. -->
     <div
+      v-show="view === 'power'"
       v-if="site.model && date"
       class="grid flex-1 grid-cols-1 gap-3 min-[1024px]:grid-cols-[minmax(0,1fr)_320px]"
     >
@@ -326,14 +362,16 @@ const summary = computed(() =>
             </dt>
             <dd class="font-semibold tabular-nums">{{ formatEnergy(sum(r.series), lang) }}</dd>
           </div>
-          <div class="flex min-h-11 items-center justify-between border-t border-line">
+          <div
+            v-for="r in ratioRows"
+            :key="r.series"
+            class="flex min-h-11 items-center justify-between border-t border-line"
+          >
             <dt class="flex items-center gap-2">
               <span class="size-2.5 rounded-full bg-ink-2" />
-              {{ t('energy.selfSufficiency') }}
+              {{ r.name }}
             </dt>
-            <dd class="font-semibold tabular-nums">
-              {{ formatPercent(sum('site/self_sufficiency'), lang) }}
-            </dd>
+            <dd class="font-semibold tabular-nums">{{ formatPercent(sum(r.series), lang) }}</dd>
           </div>
         </dl>
         <RouterLink

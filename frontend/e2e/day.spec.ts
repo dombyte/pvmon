@@ -36,6 +36,29 @@ for (const scheme of ['light', 'dark'] as const) {
   })
 }
 
+for (const scheme of ['light', 'dark'] as const) {
+  test(`day energy ${scheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme })
+    await mockServer(page, site)
+    await page.goto('/day?date=2026-11-18')
+    await page.getByRole('button', { name: 'Energie', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Tageswerte' })).toBeVisible()
+    await expect(page.locator('[role="img"] svg').filter({ visible: true })).toHaveCount(2)
+
+    await page.evaluate(() => document.fonts.ready)
+    const size = page.viewportSize() ?? { width: 0, height: 0 }
+    const overflow = await page.locator('main').evaluate((m) => m.scrollHeight - m.clientHeight)
+    await page.setViewportSize({ width: size.width, height: size.height + overflow })
+    await expect(page).toHaveScreenshot(`day-energy-${scheme}.png`)
+
+    const axe = await new AxeBuilder({ page }).analyze()
+    const found = axe.violations.flatMap((v) =>
+      v.nodes.map((n) => `${v.id}: ${n.html} ${n.failureSummary ?? ''}`),
+    )
+    expect(found).toEqual([])
+  })
+}
+
 test('day navigates between days', async ({ page }) => {
   await mockServer(page, site)
   await page.goto('/day')

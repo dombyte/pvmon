@@ -13,8 +13,8 @@ const meterSums = (site: SiteModel, req: DayRequest) =>
     .filter((n) => site.meters.some((m) => m.series.includes(n)))
 
 /**
- * Sums of the day card: energies, house, loadpoints (also per meter) and self-sufficiency (every
- * site has it).
+ * Sums of the day card: energies, house, loadpoints (also per meter) and the ratios
+ * (self-consumption only with PV).
  */
 const daySums = (site: SiteModel, req: DayRequest) => [
   ...meterSums(site, req),
@@ -29,6 +29,7 @@ const daySums = (site: SiteModel, req: DayRequest) => [
     'site/battery_out',
   ].filter((n) => site.site_series.includes(n)),
   'site/self_sufficiency',
+  ...(site.site_series.includes('site/pv') ? ['site/self_consumption'] : []),
 ]
 
 /** Everything the day view shows for one local date (refreshed while it is today). */
@@ -64,5 +65,6 @@ export function useDay(site: Ref<SiteModel | null>, date: Ref<LocalDate>) {
     req.value ? daySlots(buckets.series.value, gauges.value, req.value) : [],
   )
   const error = computed(() => buckets.error.value ?? sums.error.value ?? gauge.error.value)
-  return { req, slots, sums: sums.series, error }
+  const soc = computed(() => gauges.value['site/soc'])
+  return { req, slots, buckets: buckets.series, soc, sums: sums.series, error }
 }

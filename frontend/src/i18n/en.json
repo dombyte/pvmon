@@ -192,7 +192,26 @@
     "split": "Show {name} one by one",
     "join": "Combine {name}",
     "hintTouch": "Tap: the crosshair follows in every chart.",
-    "powerUnit": "kW · 15-minute mean"
+    "powerUnit": "kW · 15-minute mean",
+    "view": "View",
+    "views": {
+      "power": "Power",
+      "energy": "Energy"
+    },
+    "solar": "Solar",
+    "usedDirectly": "Used directly",
+    "charged": "Charged",
+    "cumulativeGap": "Data is missing from {time}, so the totals end there.",
+    "cumulativeTitle": "Running total over the day",
+    "hourlyTitle": "Where consumption came from, per hour ≈",
+    "from": "From ≈",
+    "to": "Where PV went ≈",
+    "facts": "Figures of the day",
+    "pvPeak": "PV peak (15 min)",
+    "usePeak": "Consumption peak (15 min)",
+    "socRange": "State of charge min – max",
+    "cycles": "Full battery cycles",
+    "baseLoad": "Base load at night"
   },
   "devices": {
     "meters": "Meters: {list}",

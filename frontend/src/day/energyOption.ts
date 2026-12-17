@@ -1,0 +1,94 @@
+// ECharts options of the day's energy view (spec 11.3, 11.7). Pure.
+import type { EChartsCoreOption } from 'echarts/core'
+import type { Tokens } from '@/charts/tokens'
+import { tooltipBody, tooltipRow } from '@/charts/tooltip'
+import { formatEnergy, formatNumber, type Lang } from '@/format'
+import type { Parts } from './energy'
+
+const whPerKwh = 1000
+const gridPad = 8
+const sideLeft = 44
+const bottomPad = 24
+const barMaxWidth = 18
+
+export interface EnergyLine {
+  name: string
+  token: keyof Tokens
+  /** Wh per slot, null without data. */
+  data: (number | null)[]
+}
+
+interface Text {
+  lang: Lang
+  noData: string
+}
+
+const kwh = (v: number | null) => (v === null ? null : v / whPerKwh)
+
+function base(times: string[], x: Text, animate: boolean, rows: (i: number) => string[]) {
+  return {
+    animation: animate,
+    grid: { left: sideLeft, right: gridPad, top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
+    xAxis: { type: 'category', data: times, axisLabel: { hideOverlap: true } },
+    yAxis: { type: 'value', axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 1, 0) } },
+    tooltip: {
+      trigger: 'axis',
+      triggerOn: 'mousemove|click',
+      confine: true,
+      formatter: (p: { dataIndex: number }[]) => {
+        const i = p[0]?.dataIndex ?? -1
+        return times[i] === undefined ? '' : tooltipBody(times[i]!, rows(i))
+      },
+    },
+  }
+}
+
+const energy = (v: number | null, x: Text) => (v === null ? x.noData : formatEnergy(v, x.lang))
+
+/** Running totals over the day, one line per quantity. */
+export function cumulativeOption(
+  times: string[],
+  lines: EnergyLine[],
+  t: Tokens,
+  x: Text,
+  animate: boolean,
+): EChartsCoreOption {
+  const rows = (i: number) => lines.map((l) => tooltipRow(l.name, energy(l.data[i] ?? null, x), t[l.token]))
+  return {
+    ...base(times, x, animate, rows),
+    series: lines.map((l) => ({
+      type: 'line',
+      name: l.name,
+      data: l.data.map(kwh),
+      showSymbol: false,
+      connectNulls: false,
+      lineStyle: { width: 2, color: t[l.token] },
+      itemStyle: { color: t[l.token] },
+    })),
+  }
+}
+
+/** Stacked bars per hour: solar, battery, grid. */
+export function sourcesOption(
+  hours: { time: string; parts: Parts | null }[],
+  names: Record<keyof Parts, string>,
+  t: Tokens,
+  x: Text,
+  animate: boolean,
+): EChartsCoreOption {
+  const keys = ['solar', 'battery', 'grid'] as const
+  const tokens = { solar: 'pv', battery: 'battery', grid: 'grid' } as const
+  const at = (i: number, k: keyof Parts) => hours[i]?.parts?.[k] ?? null
+  const rows = (i: number) => keys.map((k) => tooltipRow(names[k], energy(at(i, k), x), t[tokens[k]]))
+  return {
+    ...base(hours.map((h) => h.time), x, animate, rows),
+    series: keys.map((k) => ({
+      type: 'bar',
+      name: names[k],
+      stack: 'from',
+      barMaxWidth,
+      data: hours.map((_, i) => kwh(at(i, k))),
+      itemStyle: { color: t[tokens[k]] },
+    })),
+  }
+}
