@@ -424,7 +424,6 @@ golangci-lint and goreleaser run as pinned prebuilt binaries (as in solis). They
 | `vue-i18n` | 11.4.23 | 2026-11-19 | German and English from day one |
 | `echarts` | 6.1.0 | 2026-05-19 | interactive charts (tooltips, crosshair, zoom, large series); imported tree-shaken from `echarts/core` |
 | `@lucide/vue` | 1.76.0 | 2026-11-19 | icons; `lucide-vue-next` is deprecated in favour of this package |
-| `@fontsource-variable/inter` | 5.3.0 | 2026-07-19 | self-hosted Inter (no external font requests) |
 
 #### Not used (deliberately)
 
@@ -466,7 +465,7 @@ golangci-lint and goreleaser run as pinned prebuilt binaries (as in solis). They
 ### Totals
 
 - Go: 13 direct runtime modules (6 core + zerolog + timberjack + 5 koanf parts) and about 15 indirect modules (solis: about 60). Tests add testify and mockery.
-- Browser: 7 packages (solis: 20).
+- Browser: 6 packages (solis: 20).
 - Build and test: 15 packages.
 - Documentation: 3 packages.
 
