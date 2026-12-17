@@ -5,6 +5,7 @@
   "nav": {
     "overview": "Übersicht",
     "day": "Tagesverlauf",
+    "dayShort": "Tag",
     "history": "Verlauf",
     "reports": "Berichte",
     "devices": "Geräte",
@@ -17,7 +18,7 @@
     "expand": "Menü ausklappen"
   },
   "pages": {
-    "placeholder": "Diese Seite ist noch nicht gebaut.",
+    "placeholder": "Diese Seite gibt es nicht.",
     "notFound": "Seite nicht gefunden"
   },
   "sidebar": {
@@ -65,6 +66,7 @@
     "unknown": "Unerwarteter Fehler."
   },
   "common": {
+    "done": "Fertig",
     "close": "Schließen",
     "confirm": "{action} – sicher?",
     "loading": "Wird geladen"
@@ -107,7 +109,8 @@
     "to": "Wohin",
     "socChip": "{value} Ladestand der Batterie, Aufschlüsselung zeigen",
     "expand": "Leistung jetzt: Werte zeigen",
-    "collapse": "Leistung jetzt: nur Balken"
+    "collapse": "Leistung jetzt: nur Balken",
+    "sum": "gesamt {value}"
   },
   "energy": {
     "title": "Energie",
@@ -214,6 +217,7 @@
     "baseLoad": "Grundlast nachts"
   },
   "devices": {
+    "metersHead": "Zähler",
     "meters": "Zähler: {list}",
     "unverified": "Profil ungetestet",
     "unverifiedLong": "Profil ungetestet – bitte mit „pvmon dump“ eine Aufnahme erstellen und die Werte prüfen.",
@@ -235,7 +239,23 @@
     "lastPoll": "Letzte Abfrage",
     "took": "{ms} ms",
     "failedAfter": "fehlgeschlagen nach {ms} ms",
-    "every": "alle {n} s"
+    "every": "alle {n} s",
+    "channel": {
+      "power": "Leistung",
+      "energy_in": "Energie Bezug",
+      "energy_out": "Energie Abgabe",
+      "session_energy": "Ladevorgang",
+      "soc": "Ladestand",
+      "voltage": "Spannung",
+      "current": "Strom",
+      "allowed_current": "Erlaubter Strom",
+      "frequency": "Frequenz",
+      "pf": "Leistungsfaktor",
+      "state": "Zustand"
+    },
+    "channels": "Messwerte",
+    "meter": "Zähler",
+    "emptyChannels": "Ohne Wert"
   },
   "status": {
     "subtitle": "Schlechtester Zustand je Gerät und Tag, letzte {n} Tage. Ein Tag öffnet die Meldungen des Geräts.",
@@ -296,7 +316,6 @@
     },
     "comparedWith": "Verglichen mit {range}.",
     "matched": "Verglichen mit {range}, nur die {n} Tage mit Daten in beiden Zeiträumen.",
-    "flows": "Energieflüsse",
     "sources": "Woher der Verbrauch kam",
     "pvSplit": "Wohin der PV-Strom ging",
     "solar": "Solar",
@@ -332,7 +351,12 @@
     "estimates": "≈ kennzeichnet Schätzungen aus 15-Minuten-Werten; die PDF erklärt die Berechnung auf der letzten Seite.",
     "tableRows": "{n} Zeilen · zum Aufklappen tippen",
     "daysWithData": "Tage mit Daten",
-    "fallbackShort": "Tage mit Tagesbilanz"
+    "fallbackShort": "Tage mit Tagesbilanz",
+    "presetLabel": "Vorlage",
+    "export": "Exportieren",
+    "comparedTo": "verglichen mit",
+    "before": "vorher {value}",
+    "noCompareData": "Keine Daten für den Vergleichszeitraum {range}."
   },
   "date": {
     "prevMonth": "Vorheriger Monat",
@@ -395,7 +419,8 @@
     "objects": {
       "file": "config.yaml",
       "unreadable": "Geheimnis nicht entschlüsselbar, bitte neu eingeben: {paths}",
-      "export": "config.yaml exportieren"
+      "export": "config.yaml exportieren",
+      "card": "Gerät {id}"
     },
     "users": {
       "title": "Benutzer",
@@ -441,7 +466,9 @@
       "data": "Daten und Backup",
       "dataHelp": "Aufbewahrung und Sicherung",
       "log": "Protokoll",
-      "logHelp": "Änderungen der letzten 30 Tage"
+      "logHelp": "Änderungen der letzten 30 Tage",
+      "app": "App",
+      "appHelp": "Sprache, Darstellung, Version und Anmeldung"
     },
     "custom": "Eigener",
     "customValue": "{name}: eigener Wert",
@@ -450,12 +477,17 @@
       "s": "s",
       "m": "min",
       "h": "h",
-      "d": "Tage",
-      "y": "Jahre"
+      "d": "Tag | Tage",
+      "y": "Jahr | Jahre"
     },
     "devices": {
       "count": "{n} Gerät | {n} Geräte",
       "remove": "Gerät entfernen"
+    },
+    "app": {
+      "language": "Sprache",
+      "theme": "Darstellung",
+      "account": "Konto"
     }
   },
   "wizard": {

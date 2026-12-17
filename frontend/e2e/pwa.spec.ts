@@ -148,6 +148,7 @@ async function updateFlow(
 
   // The server runs the new version: the banner asks, and only "reload" switches.
   serverRuns('1.1.0-e2e')
+  await again.getByRole('link', { name: 'Einstellungen' }).click()
   await again.getByRole('button', { name: 'Nach Updates suchen' }).click()
   await expect(again.getByText('Neue Version 1.1.0-e2e verfügbar.')).toBeVisible()
   await again.getByRole('button', { name: 'Neue Version 1.1.0-e2e – neu laden' }).click()

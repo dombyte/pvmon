@@ -19,14 +19,13 @@ async function menu() {
   const w = mount(MoreMenu, {
     global: {
       plugins: [router, createPinia(), createAppI18n('de')],
-      stubs: { StatusCard: true },
     },
   })
   return { w, router }
 }
 
 describe('MoreMenu', () => {
-  it('opens with the pages and closes with its button', async () => {
+  it('opens with the pages and closes beside it', async () => {
     const { w } = await menu()
     expect(w.find('dialog a').exists()).toBe(false)
     await w.get('[aria-haspopup="dialog"]').trigger('click')
@@ -35,7 +34,7 @@ describe('MoreMenu', () => {
       'Status',
       'Einstellungen',
     ])
-    await w.get('[aria-label="Schließen"]').trigger('click')
+    await w.get('dialog').trigger('click')
     expect(w.find('dialog a').exists()).toBe(false)
   })
 
@@ -49,6 +48,6 @@ describe('MoreMenu', () => {
     await router.push('/status')
     await flushPromises()
     expect(trigger.attributes('aria-expanded')).toBe('false')
-    expect(trigger.classes()).toContain('toggle-on')
+    expect(trigger.classes()).toContain('tab-on')
   })
 })

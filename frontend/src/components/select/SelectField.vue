@@ -120,7 +120,7 @@ function onListKey(e: KeyboardEvent): void {
     <button
       ref="button"
       type="button"
-      class="flex min-h-11 w-full items-center justify-between gap-2 rounded-control border border-line bg-tile pr-3 pl-3 text-sm hover:bg-well"
+      class="flex min-h-11 w-full items-center justify-between gap-2 rounded-full bg-fill pr-3 pl-3 text-sm hover:bg-well"
       aria-haspopup="listbox"
       :aria-expanded="open"
       :aria-controls="`${id}-list`"

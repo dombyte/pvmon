@@ -8,7 +8,7 @@ defineProps<{ label: string; text: string }>()
 <template>
   <button
     type="button"
-    class="flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-tile px-3 text-sm font-semibold tabular-nums hover:bg-well"
+    class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill px-3 text-sm font-semibold tabular-nums"
     aria-haspopup="dialog"
     :aria-label="`${label}: ${text}`"
   >

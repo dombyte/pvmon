@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { gridOnly, pvGrid, r1, r4 } from '@/overview/fixtures'
-import { energyRows, kpiRows, missingDays, numberOf } from './rows'
+import { energyRows, missingDays, numberOf } from './rows'
 
 describe('energyRows', () => {
   it('shows battery and loadpoints only when the site has them', () => {
@@ -28,26 +28,6 @@ describe('energyRows', () => {
     expect(names).not.toContain('site/pv')
     expect(names).not.toContain('site/self_consumption')
     expect(names).toContain('site/self_sufficiency')
-  })
-})
-
-describe('kpiRows', () => {
-  it('desktop: six tiles in fixed order; phone: four without self-consumption', () => {
-    const rows = energyRows(r4)
-    expect(kpiRows(rows, false).map((r) => r.name)).toEqual([
-      'site/pv',
-      'site/consumption',
-      'site/self_sufficiency',
-      'site/self_consumption',
-      'site/grid_in',
-      'site/grid_out',
-    ])
-    expect(kpiRows(rows, true).map((r) => r.name)).toEqual([
-      'site/pv',
-      'site/consumption',
-      'site/self_sufficiency',
-      'site/grid_in',
-    ])
   })
 })
 

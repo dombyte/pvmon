@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import SheetDone from '@/components/SheetDone.vue'
+import { useLayout } from '@/layout/mode'
 // The data quality of the page, top right (spec 11.6): five rising bars that fill with the
 // share of the expected 15-minute values, and a popover with the details.
 import { RefreshCw, X } from '@lucide/vue'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fetchDevices, fetchQuality } from '@/api/client'
 import type { DeviceInfo } from '@/api/types'
@@ -34,6 +36,7 @@ const range = computed(() => {
 const quality = usePolled(range, fetchQuality, refreshMs)
 const q = computed(() => (quality.data.value ? summarize(quality.data.value) : null))
 
+const { phone } = useLayout()
 const dialog = ref<HTMLDialogElement | null>(null)
 const open = ref(false)
 // Devices are loaded only while the popover is open.
@@ -42,14 +45,31 @@ const devices = usePolled(
   fetchDevices,
   refreshMs,
 )
+/** Wide windows open the popover under its button, wherever the centred page puts it. */
+const trigger = ref<HTMLButtonElement | null>(null)
+const anchor = ref<Record<string, string>>({})
+function place(): void {
+  const r = trigger.value?.getBoundingClientRect()
+  if (!r) return
+  const right = document.documentElement.clientWidth - r.right
+  anchor.value = { '--top': `${r.bottom + 6}px`, '--right': `${right}px` }
+}
 function show(): void {
+  place()
+  window.addEventListener('resize', place)
   open.value = true
   dialog.value?.showModal()
 }
 function close(): void {
   dialog.value?.close()
+  closed()
+}
+/** Also after Escape, which closes the dialog itself. */
+function closed(): void {
+  window.removeEventListener('resize', place)
   open.value = false
 }
+onBeforeUnmount(closed)
 function refresh(): void {
   void quality.reload()
   void devices.reload()
@@ -166,8 +186,9 @@ const sections = computed(() =>
 <template>
   <div v-if="site.model">
     <button
+      ref="trigger"
       type="button"
-      class="flex min-h-11 items-center gap-2 rounded-control border border-line bg-tile px-3 hover:bg-well"
+      class="flex min-h-11 items-center gap-2 rounded-full px-2 hover:bg-fill"
       aria-haspopup="dialog"
       :aria-expanded="open"
       :aria-label="label"
@@ -188,19 +209,22 @@ const sections = computed(() =>
           />
         </span>
       </span>
-      <span class="text-sm font-semibold tabular-nums">{{ percent }}</span>
+      <span class="text-sm font-semibold whitespace-nowrap tabular-nums">{{ percent }}</span>
     </button>
     <dialog
       ref="dialog"
-      class="health glass-solid rounded-card p-0 text-ink"
+      class="glass-solid p-0 text-ink"
+      :class="phone ? 'bottom-sheet' : 'health rounded-card'"
+      :style="phone ? undefined : anchor"
       :aria-label="t('health.title')"
       @click.self="close"
-      @close="open = false"
+      @close="closed"
     >
       <div v-if="open" class="flex flex-col gap-3 p-4">
-        <div class="flex items-center justify-between">
+        <div class="sticky top-0 z-10 -m-4 mb-0 flex items-center justify-between bg-card-solid p-4 pb-1">
           <h2 class="text-lg font-semibold">{{ t('health.title') }}</h2>
           <button
+            v-if="!phone"
             type="button"
             class="-my-2 -mr-2 grid size-11 place-items-center rounded-control text-ink-2 hover:bg-well"
             :aria-label="t('common.close')"
@@ -237,33 +261,37 @@ const sections = computed(() =>
             <li
               v-for="r in s.rows"
               :key="r.id"
-              class="flex min-h-9 items-center gap-2.5 border-t border-line text-sm"
+              class="flex min-h-9 items-center gap-2.5 border-t border-line py-1 text-sm"
             >
               <span class="size-2 shrink-0 rounded-full" :style="{ background: r.color }" />
-              <span class="min-w-0 flex-1 py-1">{{ r.name }}</span>
-              <span class="text-right tabular-nums">{{ r.value }}</span>
+              <!-- A value too long to stand beside its name takes a line of its own. -->
+              <span class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 wrap-anywhere">
+                <span>{{ r.name }}</span>
+                <span class="ml-auto text-right tabular-nums">{{ r.value }}</span>
+              </span>
             </li>
           </ul>
         </section>
         <p v-if="q?.estimated" class="text-xs text-ink-2">{{ t('health.estimatedHelp') }}</p>
         <button
           type="button"
-          class="flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-tile text-sm hover:bg-well"
+          class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm hover:bg-well"
           @click="refresh"
         >
           <RefreshCw :size="16" aria-hidden="true" />{{ t('health.refresh') }}
         </button>
+        <SheetDone v-if="phone" @click="close" />
       </div>
     </dialog>
   </div>
 </template>
 
 <style scoped>
-/* Below the header, at the right edge, where its button is. */
+/* Under its button: --top and --right come from the button's box. */
 .health {
   width: min(22.5rem, calc(100vw - 1.5rem));
-  max-height: calc(100dvh - 6rem - var(--safe-top) - var(--safe-bottom));
-  margin: calc(4rem + var(--safe-top)) max(0.75rem, var(--safe-right)) auto auto;
+  max-height: calc(100dvh - var(--top) - 1rem - var(--safe-bottom));
+  margin: var(--top) var(--right) auto auto;
 }
 .health::backdrop {
   background: rgb(0 0 0 / 0.28);

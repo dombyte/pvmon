@@ -129,7 +129,7 @@ const day = (d: string) => formatLocalDate(d, lang.value, { weekday: 'short', da
         <div class="mt-3 grid grid-cols-2 gap-2">
           <RouterLink
             :to="{ name: 'day', query: picked.running ? {} : { date: picked.date } }"
-            class="flex min-h-11 items-center justify-center gap-2 rounded-control border border-line bg-tile text-sm font-semibold hover:bg-well"
+            class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm font-semibold hover:bg-well"
           >
             <CalendarDays :size="16" aria-hidden="true" />
             {{ t('trend.openDay') }}

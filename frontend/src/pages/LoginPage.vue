@@ -60,7 +60,7 @@ async function submit(): Promise<void> {
       <RouterLink
         v-if="session.me?.public_read"
         to="/"
-        class="text-center text-sm text-ink-2 underline"
+        class="flex min-h-11 items-center justify-center text-sm text-ink-2 underline"
       >
         {{ t('login.back') }}
       </RouterLink>

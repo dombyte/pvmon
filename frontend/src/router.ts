@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory, type Router } from 'vue-router'
+import { needsAdmin } from '@/layout/access'
 import OverviewPage from '@/pages/OverviewPage.vue'
 import PlaceholderPage from '@/pages/PlaceholderPage.vue'
 import { useSessionStore } from '@/stores/session'
@@ -48,7 +49,8 @@ export function createAppRouter(): Router {
         path: '/settings',
         name: 'settings',
         component: () => import('@/pages/SettingsPage.vue'),
-        meta: { titleKey: 'nav.settings', admin: true },
+        // Admin only, except the area "App" (spec 11.3).
+        meta: { titleKey: 'nav.settings', admin: true, open: 'app' },
       },
       // The first start links here: adding the first device (spec 11.14).
       {
@@ -83,6 +85,7 @@ export function createAppRouter(): Router {
 interface Target {
   name?: unknown
   fullPath: string
+  query?: Record<string, unknown>
   meta: Record<PropertyKey, unknown>
 }
 
@@ -100,7 +103,7 @@ export function redirectFor(to: Target, a: Access) {
   if (a.setupRequired) return to.name === 'setup' ? true : { name: 'setup' }
   if (to.name === 'setup') return { name: 'overview' }
   if (to.name === 'login') return a.loggedIn ? { name: 'overview' } : true
-  if (!a.loggedIn && (to.meta.admin === true || !a.canRead)) {
+  if (!a.loggedIn && (needsAdmin(to) || !a.canRead)) {
     return { name: 'login', query: { next: to.fullPath } }
   }
   return true

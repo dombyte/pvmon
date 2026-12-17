@@ -31,5 +31,7 @@ export function useLayout() {
   return {
     mode: computed(() => layoutMode(input.value)),
     phone: computed(() => isPhone(input.value)),
+    /** Below the compact width, with any pointer: no room for a wide table. */
+    narrow,
   }
 }

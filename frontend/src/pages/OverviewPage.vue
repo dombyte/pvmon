@@ -9,19 +9,20 @@ import { useSubscription } from '@/live/useSubscription'
 import { useOverviewEnergy } from '@/energy/useOverviewEnergy'
 import Breakdown from '@/overview/Breakdown.vue'
 import EnergyTable from '@/overview/EnergyTable.vue'
-import KpiTiles from '@/overview/KpiTiles.vue'
 import LastDays from '@/overview/LastDays.vue'
 import EnergyFlow from '@/overview/EnergyFlow.vue'
 import PowerNow from '@/overview/PowerNow.vue'
 import TrendChart from '@/overview/TrendChart.vue'
+import { balance } from '@/overview/balance'
 import { listDays } from '@/overview/trend'
 import { useTrend } from '@/overview/useTrend'
 import { overviewKeys, powerState, type Lookup, type RolePower } from '@/overview/power'
 import { useNodeLabel } from '@/overview/useNodeLabel'
+import { formatPower, type Lang } from '@/format'
 import { useSessionStore } from '@/stores/session'
 import { useSiteStore } from '@/stores/site'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const site = useSiteStore()
 const { phone } = useLayout()
 const label = useNodeLabel()
@@ -38,9 +39,11 @@ const get: Lookup = (key) => {
   return typeof v === 'number' ? v : undefined
 }
 const state = computed(() => (model.value ? powerState(model.value, get) : null))
+const total = computed(() =>
+  state.value ? formatPower(balance(state.value).from.total, locale.value as Lang) : '',
+)
 
 const energy = useOverviewEnergy(model)
-const today = (name: string) => energy.value(name, 'today')
 const trend = useTrend(model)
 const lastDays = computed(() => trend.points.value.slice(-listDays).reverse())
 const errorKey = computed(() => energy.error.value ?? trend.error.value)
@@ -74,36 +77,42 @@ const selectedLabel = computed(() =>
         {{ t('overview.empty.login') }}
       </RouterLink>
     </Card>
-    <!-- Phones and narrow windows stack everything; wide ones put the flow over the
-         trend, beside the figures over the table. -->
+    <!-- One column, or in wide windows two rows with the same columns: the flow beside
+         today, the trend beside the table. -->
     <div
       v-if="state && model"
-      class="grid flex-1 grid-cols-1 gap-3"
-      :class="phone ? '' : 'min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(32.5rem,max-content)]'"
+      class="grid grid-cols-1 gap-4"
+      :class="phone ? '' : 'min-[1280px]:grid-cols-[minmax(0,1.6fr)_minmax(min-content,1fr)]'"
     >
-      <div class="flex min-w-0 flex-col gap-3">
-        <PowerNow v-if="phone" :state="state" @select="selected = $event" />
-        <Card v-else :title="t('flow.title')">
-          <EnergyFlow class="mx-auto max-w-3xl" :state="state" @select="selected = $event" />
+      <template v-if="phone">
+        <PowerNow :state="state" @select="selected = $event" />
+        <EnergyTable :rows="energy.rows.value" phone :value="energy.value" />
+        <LastDays :points="lastDays" :keys="trend.keys.value" />
+      </template>
+      <template v-else>
+        <Card class="flex min-w-0 flex-col">
+          <h2 class="text-lg font-semibold">{{ t('flow.title') }}</h2>
+          <p class="text-sm text-ink-2 tabular-nums">{{ t('power.sum', { value: total }) }}</p>
+          <EnergyFlow
+            class="mx-auto my-auto max-w-3xl pt-3"
+            :state="state"
+            @select="selected = $event"
+          />
         </Card>
-        <TrendChart
-          v-if="!phone"
-          class="flex-1"
-          :points="trend.points.value"
-          :keys="trend.keys.value"
-        />
-      </div>
-      <!-- 520 px, wider for large figures, but at most 610 px (30 % above the first width). -->
-      <div class="flex max-w-[38rem] min-w-0 flex-col gap-3">
-        <KpiTiles :rows="energy.rows.value" :phone="phone" :value="today" />
         <EnergyTable
-          class="flex-1"
           :rows="energy.rows.value"
-          :phone="phone"
+          :phone="false"
           :value="energy.value"
+          :only="['today']"
         />
-        <LastDays v-if="phone" :points="lastDays" :keys="trend.keys.value" />
-      </div>
+        <TrendChart :points="trend.points.value" :keys="trend.keys.value" />
+        <EnergyTable
+          :rows="energy.rows.value"
+          :phone="false"
+          :value="energy.value"
+          :only="['month', 'year', 'total']"
+        />
+      </template>
       <Breakdown
         :node="selected"
         :label="selectedLabel"

@@ -529,11 +529,11 @@ Gaps between this document and the repository:
 - **Gate 3 has no automated check against a real solis DB.** A manual run of `import-solis` on a real database with 164 days matched every month, the year and the lifetime of the six mapped series exactly. The fixture test covers DST, carry and mismatches.
 - **Built-in fixtures are documentation-based.** Real dumps of Shelly Pro 3EM, go-e and WARP3 (one sample each) decode plausibly. They do not replace the fixtures yet. The go-e and the WARP were not charging during the dump. The power units of `nrg[11]` and of value ID 74 are not verified.
 - **Frontend.**
-  - Built: shell, overview (flow, "Power now", KPI tiles, energy table, 14-day trend, last-7-days list), day view, history (wide ranges scroll), devices with detail and status.
+  - Built: shell, overview (flow, "Power now", today list, energy table, 14-day trend, last-7-days list), day view, history (wide ranges scroll), devices with detail and status.
   - Built: reports (preview, PDF and CSV download), login, first-start setup, settings (app settings, users, API tokens, audit log, configuration overview with export).
   - Built: adding a device under Settings (SPEC.md section 11.14: profile, connection with probe and unit ID search, meters and hierarchy, live balance check, saving as one revision) and the device list that edits stored devices.
   - Playwright screenshots and axe cover every built page.
-  - Missing: the device detail groups channels per meter, not by AC/DC/battery/temperature, and has no netting check yet.
+  - Missing: the device detail has no netting check yet.
   - Missing: no "reverse direction" per meter. pvmon has no config key to flip the sign of a meter.
   - Missing: no netting check (step 5). That check needs the daily drift check below.
 - **derive.** It answers `/api/v1/energy` with the derived cache, but it is not a supervised component yet. The midnight warm-up and the retention with carry (sections 7.3 and 7.4) are missing.

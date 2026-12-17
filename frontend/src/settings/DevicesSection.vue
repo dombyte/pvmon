@@ -106,7 +106,7 @@ async function exportConfig(): Promise<void> {
           </p>
           <button
             type="button"
-            class="flex min-h-11 items-center gap-1.5 rounded-control border border-line bg-tile px-3 text-sm"
+            class="flex min-h-11 items-center gap-1.5 rounded-full bg-fill px-3 text-sm"
             @click="exportConfig"
           >
             <Download :size="16" aria-hidden="true" />{{ t('settings.objects.export') }}
@@ -125,34 +125,37 @@ async function exportConfig(): Promise<void> {
         <section
           v-for="d in devices"
           :key="d.id"
+          :aria-label="t('settings.objects.card', { id: d.id })"
           class="glass rounded-card px-4 md:px-5"
-          :aria-label="d.id"
         >
-          <button
-            type="button"
-            class="flex min-h-16 w-full items-center gap-3 text-left"
-            :aria-expanded="open === d.id"
-            @click="open = open === d.id ? null : d.id"
-          >
-            <span
-              class="size-2.5 shrink-0 rounded-full"
-              :style="{ background: colors[stateOf(d.id)] }"
-            />
-            <span class="flex min-w-0 flex-1 flex-col">
-              <span class="font-semibold">{{ d.id }}</span>
-              <span class="truncate text-xs text-ink-2">{{ info(d) }}</span>
-            </span>
-            <span class="text-xs text-ink-2">{{ stateText(d.id) }}</span>
-            <span v-if="d.locked" class="flex items-center gap-1 text-xs text-ink-2">
-              <Lock :size="12" aria-hidden="true" />{{ t('settings.objects.file') }}
-            </span>
-            <ChevronDown
-              :size="18"
-              class="shrink-0 text-ink-2 transition-transform"
-              :class="open === d.id ? 'rotate-180' : ''"
-              aria-hidden="true"
-            />
-          </button>
+          <h2>
+            <button
+              type="button"
+              class="flex min-h-16 w-full items-center gap-3 py-2 text-left"
+              :aria-expanded="open === d.id"
+              @click="open = open === d.id ? null : d.id"
+            >
+              <span
+                class="size-2.5 shrink-0 rounded-full"
+                :style="{ background: colors[stateOf(d.id)] }"
+              />
+              <span class="flex min-w-0 flex-1 flex-col">
+                <span class="font-semibold">{{ d.id }}</span>
+                <span class="text-xs break-all text-ink-2">{{ info(d) }}</span>
+              </span>
+              <span class="text-xs text-ink-2">{{ stateText(d.id) }}</span>
+              <span v-if="d.locked" class="flex items-center gap-1 text-xs text-ink-2">
+                <Lock :size="12" aria-hidden="true" />
+                <span class="max-[479px]:sr-only">{{ t('settings.objects.file') }}</span>
+              </span>
+              <ChevronDown
+                :size="18"
+                class="shrink-0 text-ink-2 transition-transform"
+                :class="open === d.id ? 'rotate-180' : ''"
+                aria-hidden="true"
+              />
+            </button>
+          </h2>
           <div v-if="open === d.id" class="flex flex-col gap-4 border-t border-line py-4">
             <p v-if="unreadable(d).length" class="text-sm text-fault">
               {{ t('settings.objects.unreadable', { paths: unreadable(d).join(', ') }) }}

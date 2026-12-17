@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChevronDown } from '@lucide/vue'
+import { BatteryMedium, ChevronDown, House, Plug, Sun, Zap } from '@lucide/vue'
 import type { ReportBucket, ReportResponse } from '@/api/types'
 import Card from '@/components/Card.vue'
 import FoldCard from '@/components/FoldCard.vue'
@@ -33,6 +33,7 @@ const sources = computed<SplitPart[]>(() => {
     {
       label: t('reports.solar'),
       color: 'var(--pv)',
+      icon: Sun,
       kwh: x.solar_est_kwh,
       pct: x.solar_pct,
     },
@@ -41,12 +42,14 @@ const sources = computed<SplitPart[]>(() => {
     out.push({
       label: t('roles.battery'),
       color: 'var(--battery)',
+      icon: BatteryMedium,
       kwh: x.battery_est_kwh,
       pct: x.battery_pct,
     })
   out.push({
     label: t('roles.grid'),
     color: 'var(--grid)',
+    icon: Zap,
     kwh: x.grid_est_kwh,
     pct: x.grid_pct,
   })
@@ -59,6 +62,7 @@ const pvSplit = computed<SplitPart[]>(() => {
     {
       label: t('reports.direct'),
       color: 'var(--home)',
+      icon: House,
       kwh: x.solar_est_kwh,
       pct: x.solar_pct,
     },
@@ -67,12 +71,14 @@ const pvSplit = computed<SplitPart[]>(() => {
     out.push({
       label: t('reports.charged'),
       color: 'var(--battery)',
+      icon: BatteryMedium,
       kwh: x.battery_est_kwh,
       pct: x.battery_pct,
     })
   out.push({
     label: t('reports.exported'),
     color: 'var(--grid)',
+    icon: Plug,
     kwh: x.grid_est_kwh,
     pct: x.grid_pct,
   })
@@ -176,10 +182,17 @@ const tableRows = computed(() =>
     ]
   }),
 )
+/** No day with data in both periods: one note instead of empty tiles. */
+const nothing = computed(() => {
+  const c = r.value.comparison
+  return !!c && c.matched && c.matched_days === 0
+})
+const compared = computed(() => r.value.comparison !== null && !nothing.value)
 const compareNote = computed(() => {
   const c = r.value.comparison
   if (!c) return ''
   const range = `${date(c.from)} – ${date(c.to)}`
+  if (nothing.value) return t('reports.noCompareData', { range })
   return c.matched
     ? t('reports.matched', { range, n: c.matched_days })
     : t('reports.comparedWith', { range })
@@ -187,18 +200,41 @@ const compareNote = computed(() => {
 </script>
 
 <template>
-  <Card :title="t('reports.figures')">
-    <FigureTiles :figures="r.figures" :compared="r.comparison !== null" />
-    <p v-if="compareNote" class="mt-3 text-sm text-ink-2">{{ compareNote }}</p>
-  </Card>
-  <Card :title="t('reports.flows')">
-    <div class="flex flex-col gap-6">
+  <section class="flex flex-col gap-3" :aria-label="t('reports.figures')">
+    <!-- What solid and hatched mean in the tiles below. -->
+    <p
+      v-if="compared && r.comparison"
+      class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2 tabular-nums"
+      aria-hidden="true"
+    >
+      <span class="flex items-center gap-1.5">
+        <span class="h-2 w-4.5 rounded-sm bg-ink-2" />{{ date(r.from) }} – {{ date(r.to) }}
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="key-was h-2 w-4.5 rounded-sm" />
+        {{ date(r.comparison.from) }} – {{ date(r.comparison.to) }}
+      </span>
+    </p>
+    <FigureTiles :figures="r.figures" :compared="compared" />
+    <p v-if="compareNote" class="text-sm text-ink-2">{{ compareNote }}</p>
+  </section>
+  <div
+    class="grid grid-cols-1 gap-4"
+    :class="pvSplit.length ? 'min-[1024px]:grid-cols-2' : ''"
+  >
+    <Card>
       <SplitBar :title="t('reports.sources')" :parts="sources" />
-      <SplitBar v-if="pvSplit.length" :title="t('reports.pvSplit')" :parts="pvSplit" />
-    </div>
-    <p class="mt-3 text-xs text-ink-2">{{ t('reports.estimates') }}</p>
-  </Card>
-  <div class="grid grid-cols-1 gap-3 min-[1280px]:grid-cols-2">
+      <p class="mt-3 text-xs text-ink-2">{{ t('reports.estimates') }}</p>
+    </Card>
+    <Card v-if="pvSplit.length">
+      <SplitBar :title="t('reports.pvSplit')" :parts="pvSplit" />
+    </Card>
+  </div>
+  <!-- An odd last card takes the row: no card stands beside a gap. -->
+  <div
+    class="grid grid-cols-1 gap-3 min-[1280px]:grid-cols-2
+      min-[1280px]:[&>:last-child:nth-child(odd)]:col-span-2"
+  >
     <FoldCard v-if="hasBattery" :title="t('roles.battery')">
       <DataTable
         :label="t('roles.battery')"
@@ -239,25 +275,7 @@ const compareNote = computed(() => {
         "
       />
     </FoldCard>
-    <!-- Five columns and a long list of figures need the full width. -->
-    <FoldCard
-      v-if="lpRows.length"
-      :title="t('reports.loadpoints')"
-      class="min-[1280px]:col-span-2"
-    >
-      <DataTable
-        :label="t('reports.loadpoints')"
-        :header="[
-          t('reports.loadpoint'),
-          t('reports.category'),
-          t('reports.energy'),
-          `${t('reports.solar')} ≈`,
-          `${t('reports.solarShare')} ≈`,
-        ]"
-        :rows="lpRows"
-      />
-    </FoldCard>
-    <FoldCard :title="t('reports.patterns')" class="min-[1280px]:col-span-2">
+    <FoldCard :title="t('reports.patterns')">
       <DataTable
         :label="t('reports.patterns')"
         :header="[t('reports.figure'), t('reports.value')]"
@@ -265,6 +283,23 @@ const compareNote = computed(() => {
       />
     </FoldCard>
   </div>
+  <!-- Five columns need the full width. -->
+  <FoldCard
+    v-if="lpRows.length"
+    :title="t('reports.loadpoints')"
+  >
+    <DataTable
+      :label="t('reports.loadpoints')"
+      :header="[
+        t('reports.loadpoint'),
+        t('reports.category'),
+        t('reports.energy'),
+        `${t('reports.solar')} ≈`,
+        `${t('reports.solarShare')} ≈`,
+      ]"
+      :rows="lpRows"
+    />
+  </FoldCard>
   <Card>
     <button
       type="button"
@@ -289,3 +324,13 @@ const compareNote = computed(() => {
     </div>
   </Card>
 </template>
+
+<style scoped>
+.key-was {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ink-2) 55%, transparent) 0 3px,
+    color-mix(in srgb, var(--ink-2) 18%, transparent) 3px 6px
+  );
+}
+</style>

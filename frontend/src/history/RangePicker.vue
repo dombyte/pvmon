@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import DateRangeField from '@/components/date/DateRangeField.vue'
+import SheetDone from '@/components/SheetDone.vue'
 import type { Lang } from '@/format'
 import { rangeLabel } from './labels'
 import {
@@ -57,14 +58,14 @@ function pickCustom(from: string, to: string): void {
 
 <template>
   <div class="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:gap-4">
-    <div role="tablist" :aria-label="t('history.granularity')" class="grid grid-cols-3 gap-1 rounded-control bg-well p-1 md:w-80">
+    <div role="tablist" :aria-label="t('history.granularity')" class="seg grid grid-cols-3 md:w-80">
       <button
         v-for="g in granularities"
         :key="g"
         type="button"
         role="tab"
         :aria-selected="range.gran === g"
-        class="min-h-10 rounded-chip text-sm"
+        class="min-h-10 text-sm"
         :class="range.gran === g ? 'toggle-on' : 'text-ink-2'"
         @click="emit('granularity', g)"
       >
@@ -74,7 +75,7 @@ function pickCustom(from: string, to: string): void {
     <div class="flex items-center gap-2">
       <button
         type="button"
-        class="grid size-11 shrink-0 place-items-center rounded-control border border-line bg-tile"
+        class="grid size-11 shrink-0 place-items-center rounded-full bg-fill"
         :aria-label="t('history.previous')"
         @click="emit('move', -1)"
       >
@@ -82,7 +83,7 @@ function pickCustom(from: string, to: string): void {
       </button>
       <button
         type="button"
-        class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control border border-line bg-tile px-3 text-sm font-semibold tabular-nums md:min-w-64 md:px-8"
+        class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-fill px-3 text-sm font-semibold tabular-nums md:min-w-64 md:px-8"
         aria-haspopup="dialog"
         @click="dialog?.showModal()"
       >
@@ -91,7 +92,7 @@ function pickCustom(from: string, to: string): void {
       </button>
       <button
         type="button"
-        class="grid size-11 shrink-0 place-items-center rounded-control border border-line bg-tile disabled:opacity-40"
+        class="grid size-11 shrink-0 place-items-center rounded-full bg-fill disabled:opacity-40"
         :aria-label="t('history.next')"
         :disabled="atToday(range, today)"
         @click="emit('move', 1)"
@@ -102,7 +103,7 @@ function pickCustom(from: string, to: string): void {
     <dialog
       ref="dialog"
       class="picker glass rounded-card p-0 text-ink"
-      :class="phone ? 'sheet mx-0 mt-auto mb-0 w-full max-w-none rounded-b-none' : 'm-auto w-80'"
+      :class="phone ? 'bottom-sheet' : 'm-auto w-80'"
       :aria-label="t('history.chooseRange')"
       @click.self="dialog?.close()"
     >
@@ -110,6 +111,7 @@ function pickCustom(from: string, to: string): void {
         <div class="flex items-center justify-between">
           <h2 class="text-base font-semibold">{{ t('history.chooseRange') }}</h2>
           <button
+            v-if="!phone"
             type="button"
             class="grid size-11 place-items-center rounded-control hover:bg-well"
             :aria-label="t('common.close')"
@@ -144,6 +146,7 @@ function pickCustom(from: string, to: string): void {
             @pick="pickCustom"
           />
         </div>
+        <SheetDone v-if="phone" class="mt-1" @click="dialog?.close()" />
       </div>
     </dialog>
   </div>

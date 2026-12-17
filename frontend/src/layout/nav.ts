@@ -12,6 +12,8 @@ import type { Component } from 'vue'
 export interface NavItem {
   to: string
   labelKey: string
+  /** Shorter label for the bottom bar, where the long one does not fit. */
+  shortKey?: string
   icon: Component
   /** Route paths that highlight this item. */
   match: readonly string[]
@@ -31,7 +33,13 @@ const reports: NavItem = {
   match: ['/reports'],
 }
 const devices: NavItem = { to: '/devices', labelKey: 'nav.devices', icon: Cpu, match: ['/devices'] }
-const day: NavItem = { to: '/day', labelKey: 'nav.day', icon: CalendarDays, match: ['/day'] }
+const day: NavItem = {
+  to: '/day',
+  labelKey: 'nav.day',
+  shortKey: 'nav.dayShort',
+  icon: CalendarDays,
+  match: ['/day'],
+}
 
 export const desktopNav: readonly NavItem[] = [
   overview,

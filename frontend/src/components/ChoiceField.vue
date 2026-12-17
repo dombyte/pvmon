@@ -38,8 +38,8 @@ const unitName = (u: Unit) =>
     s: t('settings.units.s'),
     m: t('settings.units.m'),
     h: t('settings.units.h'),
-    d: t('settings.units.d'),
-    y: t('settings.units.y'),
+    d: t('settings.units.d', 2),
+    y: t('settings.units.y', 2),
   })[u]
 const unitOptions = computed(() =>
   (props.units ?? []).map((u) => ({ value: u, label: unitName(u) })),
@@ -66,7 +66,7 @@ function changeUnit(u: Unit): void {
     <span :id="`${id}-label`" class="font-semibold">{{ label }}</span>
     <span v-if="hint" class="text-xs text-ink-2">{{ hint }}</span>
     <div
-      class="flex flex-wrap gap-1 self-start rounded-control bg-well p-1 max-md:self-stretch"
+      class="seg flex flex-wrap self-start max-md:self-stretch"
       role="group"
       :aria-labelledby="`${id}-label`"
     >
@@ -74,7 +74,7 @@ function changeUnit(u: Unit): void {
         v-for="p in presets"
         :key="p.value"
         type="button"
-        class="min-h-10 flex-1 rounded-chip px-3 whitespace-nowrap disabled:opacity-60"
+        class="min-h-10 flex-1 px-3 whitespace-nowrap disabled:opacity-60"
         :class="!showCustom && preset === p ? 'toggle-on' : 'text-ink-2'"
         :aria-pressed="!showCustom && preset === p"
         :disabled="disabled"
@@ -84,7 +84,7 @@ function changeUnit(u: Unit): void {
       </button>
       <button
         type="button"
-        class="min-h-10 flex-1 rounded-chip px-3 disabled:opacity-60"
+        class="min-h-10 flex-1 px-3 disabled:opacity-60"
         :class="showCustom ? 'toggle-on' : 'text-ink-2'"
         :aria-pressed="showCustom"
         :disabled="disabled"
@@ -102,7 +102,7 @@ function changeUnit(u: Unit): void {
         :aria-label="t('settings.customValue', { name: label })"
         :aria-invalid="error ? 'true' : undefined"
         :disabled="disabled"
-        class="min-h-11 w-32 rounded-control border border-line bg-tile px-3 text-base disabled:opacity-60"
+        class="min-h-11 w-32 rounded-full bg-fill px-3 text-base disabled:opacity-60"
         @input="typed(($event.target as HTMLInputElement).value)"
       />
       <SelectField
