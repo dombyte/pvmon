@@ -179,6 +179,7 @@ pvmon config export      # shows the full configuration as YAML, without secrets
   `auth.public_read: false` to prevent this.
 - Keep `data/secret.key`. pvmon uses this key to encrypt the device passwords that you
   enter in the user interface. Without the key, you must enter these passwords again.
+  The backups do not contain the key. Keep a copy in a different, safe location.
 - pvmon makes no outgoing connections, except to your devices.
 
 ## Command line

@@ -190,8 +190,7 @@ func migrated(ctx context.Context, o ServeOptions, db *sql.DB) (*storage.Storage
 func backupSettings(l *Loaded) database.BackupSettings {
 	dir := filepath.Dir(l.Result.Config.Storage.Path)
 	return database.BackupSettings{
-		Dir:     filepath.Join(dir, "backups"),
-		KeyFile: filepath.Join(dir, "secret.key"), MaxBackups: l.Result.Config.Storage.MaxBackups,
+		Dir: filepath.Join(dir, "backups"), MaxBackups: l.Result.Config.Storage.MaxBackups,
 	}
 }
 

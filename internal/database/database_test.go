@@ -157,12 +157,14 @@ func TestBackup(t *testing.T) {
 	require.NoError(t, Migrate(ctx, db, noBackup, t0))
 	dir := filepath.Join(filepath.Dir(path), "backups")
 	key := filepath.Join(filepath.Dir(path), "secret.key")
-	s := BackupSettings{Dir: dir, KeyFile: key, MaxBackups: 2}
+	require.NoError(t, os.WriteFile(key, []byte("k"), 0o600))
+	s := BackupSettings{Dir: dir, MaxBackups: 2}
 
 	first, err := Backup(ctx, db, s, t0)
-	require.NoError(t, err, "missing key file is skipped")
-	assert.NoFileExists(t, first[:len(first)-3]+".secret.key")
-	require.NoError(t, os.WriteFile(key, []byte("k"), 0o600))
+	require.NoError(t, err)
+	oldCopy := first[:len(first)-3] + ".secret.key" // written by an older version
+	assert.NoFileExists(t, oldCopy, "the key is not backed up")
+	require.NoError(t, os.WriteFile(oldCopy, []byte("k"), 0o600))
 	for i := 1; i <= 3; i++ {
 		_, err = Backup(ctx, db, s, t0.Add(time.Duration(i)*time.Hour))
 		require.NoError(t, err)
@@ -171,7 +173,7 @@ func TestBackup(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list, 2, "pruned to max_backups")
 	assert.Contains(t, list[0], "20261119-150000")
-	assert.FileExists(t, list[0][:len(list[0])-3]+".secret.key")
+	assert.NoFileExists(t, oldCopy, "pruned with its backup")
 	newest, err := Newest(dir)
 	require.NoError(t, err)
 	assert.Equal(t, t0.Add(3*time.Hour), newest)
@@ -186,8 +188,6 @@ func TestBackup(t *testing.T) {
 	require.Error(t, err, "VACUUM INTO an existing file fails")
 	_, err = Backup(ctx, db, BackupSettings{Dir: "/proc/nope"}, t0)
 	require.Error(t, err)
-	_, err = Backup(ctx, db, BackupSettings{Dir: dir, KeyFile: dir}, t0.Add(5*time.Hour))
-	require.ErrorContains(t, err, "key")
 }
 
 func TestNewestLegacyName(t *testing.T) {

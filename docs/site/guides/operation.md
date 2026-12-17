@@ -8,7 +8,7 @@ The data directory contains the database file of `storage.path`. The default is 
 | --- | --- |
 | `pvmon.db` | Database |
 | `secret.key` | Key for the stored device passwords |
-| `backups/` | Backups of the database and the key |
+| `backups/` | Backups of the database |
 
 ## Backups
 
@@ -17,6 +17,9 @@ check of each backup. It keeps the newest backups, as set in `storage.max_backup
 (default 3).
 
 Copy the backups to a second storage device.
+
+The backups do not contain `secret.key`. Keep a copy of this file in a different, safe
+location. Without it, you must enter the device passwords again.
 
 ## Restore a backup
 
@@ -30,9 +33,8 @@ Do not delete the current database before the restored database operates correct
 2. Move `pvmon.db`, `pvmon.db-wal` and `pvmon.db-shm` to a different directory. The last
    two files are not always there.
 3. Copy `pvmon-<time>.db` from `backups/` to `pvmon.db`.
-4. Move `secret.key` to the directory of step 2.
-5. Copy `pvmon-<time>.secret.key` from `backups/` to `secret.key`.
-6. Start pvmon.
+4. Make sure that your `secret.key` is in the data directory.
+5. Start pvmon.
 
 ## Retention
 

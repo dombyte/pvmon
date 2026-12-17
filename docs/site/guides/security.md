@@ -6,6 +6,7 @@
   set `auth.public_read` to `false`.
 - Keep the file `data/secret.key`. pvmon uses it to encrypt the device passwords that you
   enter in the web interface. Without this key, you must enter the passwords again.
+  The backups do not contain the key. Keep a copy in a different, safe location.
 - pvmon connects only to your devices.
 - pvmon does not write to your devices.
 

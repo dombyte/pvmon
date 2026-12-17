@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -13,11 +12,12 @@ import (
 	"time"
 )
 
-// Backup file naming: pvmon-<UTC timestamp>.db plus .secret.key next to it.
+// Backup file naming: pvmon-<UTC timestamp>.db.
 const (
 	backupPrefix = "pvmon-"
 	backupExt    = ".db"
-	keyExt       = ".secret.key"
+	// Older versions copied secret.key next to each backup; Prune removes those copies.
+	keyExt = ".secret.key"
 	// stampLayout has milliseconds so two CLI jobs in the same second get distinct files;
 	// legacyLayout is the name of backups written before.
 	stampLayout  = "20060102-150405.000"
@@ -29,15 +29,15 @@ const (
 // ErrBackupInvalid means integrity_check of a new backup failed; the file was deleted.
 var ErrBackupInvalid = errors.New("database: backup failed integrity check")
 
-// BackupSettings locates backups and the secret key that belongs to them.
+// BackupSettings locates the backups.
 type BackupSettings struct {
 	Dir        string // backup directory
-	KeyFile    string // data/secret.key; skipped while it does not exist
 	MaxBackups int
 }
 
-// Backup writes a verified online backup (VACUUM INTO + integrity_check), copies the
-// secret key next to it and prunes old backups. It returns the backup path.
+// Backup writes a verified online backup (VACUUM INTO + integrity_check) and prunes old
+// backups. It returns the backup path. secret.key is never part of a backup: a leaked
+// backup must not decrypt the stored secrets.
 func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (string, error) {
 	if err := os.MkdirAll(s.Dir, dirMode); err != nil {
 		return "", fmt.Errorf("database: backup dir: %w", err)
@@ -47,9 +47,6 @@ func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (s
 		return "", fmt.Errorf("database: vacuum into %s: %w", path, err)
 	}
 	if err := Verify(ctx, path); err != nil {
-		return "", errors.Join(err, removeBackup(path))
-	}
-	if err := copyKey(s.KeyFile, strings.TrimSuffix(path, backupExt)+keyExt); err != nil {
 		return "", errors.Join(err, removeBackup(path))
 	}
 	return path, Prune(s.Dir, s.MaxBackups)
@@ -70,25 +67,6 @@ func Verify(ctx context.Context, path string) error {
 		return fmt.Errorf("%w: %s", ErrBackupInvalid, res)
 	}
 	return nil
-}
-
-func copyKey(src, dst string) error {
-	in, err := os.Open(src)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("database: open key: %w", err)
-	}
-	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, fileMode)
-	if err != nil {
-		return fmt.Errorf("database: write key copy: %w", err)
-	}
-	if _, err := io.Copy(out, in); err != nil {
-		return errors.Join(fmt.Errorf("database: copy key: %w", err), out.Close())
-	}
-	return wrap("close key copy", out.Close())
 }
 
 func removeBackup(path string) error {
@@ -124,7 +102,7 @@ func Newest(dir string) (time.Time, error) {
 	return t, wrap("parse backup time", err)
 }
 
-// Prune deletes all but the newest keep backups and their key copies.
+// Prune deletes all but the newest keep backups and their old key copies.
 func Prune(dir string, keep int) error {
 	list, err := List(dir)
 	if err != nil {

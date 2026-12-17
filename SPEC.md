@@ -668,7 +668,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 ### 7.6 Backups and migrations
 
 - Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. Each backup is verified with `PRAGMA integrity_check`. Pvmon deletes unverified backups.
-- A backup consists of the DB and `secret.key`. They are named `pvmon-<UTC YYYYMMDD-hhmmss.mmm>.db` and `.secret.key`.
+- A backup is the DB only. It is named `pvmon-<UTC YYYYMMDD-hhmmss.mmm>.db`. It never contains `secret.key`, so a person who gets a backup cannot decrypt the stored secrets. The user saves the key separately.
 - Migrations are versioned. They always run after a verified backup. Pvmon refuses a database that is newer than the binary.
 
 ### 7.7 Size budget
@@ -994,7 +994,7 @@ There is exactly one role: `admin`. Reading needs no login by default. Everythin
 | CSRF | `SameSite=Strict` plus an Origin (or Referer) check on every non-GET request. A mismatch returns 403 `csrf`. A request with neither header is accepted only with `Authorization: Bearer` (scripts with a token). A browser always sends Origin on POST |
 | Brute force | Per IP and per account: 5 failures cause an exponential delay (1 s, doubling, max 15 min). Responses are uniform for an unknown user and a wrong password. The server logs and audits failures |
 | API tokens | Format `pvm_<id>_<secret>` (id 8, secret 32 base62 characters). Shown once. Stored as SHA-256 of the secret. Scope `admin` (v1; `control` is reserved). Optional expiry. `last_used` is tracked. Revocable. Sent as `Authorization: Bearer` |
-| Secrets in DB | Device credentials that the user enters in the UI are encrypted with XChaCha20-Poly1305. The 256-bit key is in `data/secret.key` (created at first start, mode 0600) as one line of base64. A key file of 32 raw bytes (pvmon up to v0.2.0) stays valid. The stored form is `enc:v1:<nonce+ciphertext>`. If the key is lost, the stored secrets are unreadable and the UI asks the user to enter them again |
+| Secrets in DB | Device credentials that the user enters in the UI are encrypted with XChaCha20-Poly1305. The 256-bit key is in `data/secret.key` (created at first start, mode 0600) as one line of base64. Backups do not contain the key. A key file of 32 raw bytes (pvmon up to v0.2.0) stays valid. The stored form is `enc:v1:<nonce+ciphertext>`. If the key is lost, the stored secrets are unreadable and the UI asks the user to enter them again |
 | Audit | logins (success and failure), logout, config changes (diff without secrets), user and token changes, setup, imports. `storage.retention` controls retention |
 | Transport | The app serves HTTP. External access is allowed only behind a reverse proxy with TLS. The app sends HSTS when it is served via HTTPS. Trusted proxies are configured explicitly (`app.trusted_proxies`) |
 | Headers | `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` |
@@ -1277,7 +1277,7 @@ All commands use the same configuration and the same database. Some commands are
 | `pvmon data exclude --series s --from t --to t` | mark buckets as invalid (gap) | stopped |
 | `pvmon data swap --meter m --from t --to t` | swap `energy_in`/`energy_out` (reversed CT) | stopped |
 | `pvmon data reassign --from-series a --to-series b --from t --to t` | move buckets to the correct series | stopped |
-| `pvmon restore <backup>` | restore DB and `secret.key` | stopped |
+| `pvmon restore <backup>` | restore DB | stopped |
 
 In this document, "solis" means an earlier monitoring application for Solis inverters. Section 17 explains what pvmon takes over from it.
 
