@@ -21,7 +21,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('heading', { name: 'Verlauf', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: /21\. Okt\. – 19\. Nov\. 2026/ })).toBeVisible()
     await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
-    await expect(page.locator('[role="img"] svg')).toBeVisible()
+    await expect(page.locator('[role="img"] svg')).toHaveCount(2)
 
     await page.evaluate(() => document.fonts.ready)
     const size = page.viewportSize() ?? { width: 0, height: 0 }

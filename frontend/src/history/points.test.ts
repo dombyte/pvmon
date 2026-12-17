@@ -66,4 +66,18 @@ describe('history points', () => {
     const pts = periodPoints({}, latest('day', 2, '2026-11-19'))
     expect(rangeSum(pts, ['consumption']).selfSufficiency).toBeNull()
   })
+
+  it('has self-consumption only with PV, from the summed energies', () => {
+    expect(historySeries(site(['site/pv', 'site/consumption']))).toContain('site/self_consumption')
+    expect(historySeries(site(['site/consumption']))).not.toContain('site/self_consumption')
+    const pts = periodPoints(
+      {
+        'site/pv': energy('site/pv', [['2026-11-18', 8000], ['2026-11-19', 2000]]),
+        'site/grid_out': energy('site/grid_out', [['2026-11-18', 4000], ['2026-11-19', 0]]),
+      },
+      latest('day', 2, '2026-11-19'),
+    )
+    expect(rangeSum(pts, ['pv', 'gridOut']).selfConsumption).toBeCloseTo(60)
+    expect(rangeSum(pts, ['pv']).selfConsumption).toBeNull()
+  })
 })

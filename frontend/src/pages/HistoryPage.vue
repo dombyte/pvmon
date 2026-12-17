@@ -9,16 +9,18 @@ import { useChart } from '@/charts/useChart'
 import { useEnergy } from '@/energy/useEnergy'
 import { formatDayList, formatEnergy, formatPercent, missing, type Lang } from '@/format'
 import { todayIn } from '@/format/localdate'
-import { historyOption, type HistoryText } from '@/history/historyOption'
+import { historyOption, ratioOption, type HistoryText } from '@/history/historyOption'
 import { axisLabel, periodTitle, rangeLabel } from '@/history/labels'
 import {
   chipKeys,
   historyKeys,
+  historyRatios,
   historySeries,
   periodPoints,
   rangeSum,
   tokenOf,
   type HistoryKey,
+  type Ratio,
 } from '@/history/points'
 import { bounds, periodLastDay, type Granularity } from '@/history/range'
 import RangePicker from '@/history/RangePicker.vue'
@@ -88,6 +90,21 @@ const text = computed<HistoryText>(() => ({
   title: (p) => periodTitle(gran.value, p.start, lang.value),
 }))
 
+const ratios = computed(() => (site.model ? historyRatios(site.model) : []))
+const ratioNames = computed<Record<Ratio, string>>(() => ({
+  selfSufficiency: t('energy.selfSufficiency'),
+  selfConsumption: t('energy.selfConsumption'),
+}))
+const ratioEl = ref<HTMLElement | null>(null)
+useChart(
+  ratioEl,
+  (tokens, animate) =>
+    points.value.length
+      ? ratioOption(points.value, ratios.value, ratioNames.value, tokens, text.value, animate)
+      : null,
+  { onSelect: (i) => (selected.value = i), group: 'history' },
+)
+
 const el = ref<HTMLElement | null>(null)
 const { failed } = useChart(
   el,
@@ -95,7 +112,7 @@ const { failed } = useChart(
     points.value.length
       ? historyOption(points.value, visible.value, selected.value, tokens, text.value, animate)
       : null,
-  { onSelect: (i) => (selected.value = i) },
+  { onSelect: (i) => (selected.value = i), group: 'history' },
 )
 
 /** Minimum width per bar slot (spec 11.7); wider ranges scroll, starting at the newest. */
@@ -126,6 +143,9 @@ const summary = computed(() =>
         values: keys.value.map((k) => `${names.value[k]} ${energy(sum.value.values[k])}`).join(', '),
       })
     : '',
+)
+const ratioSummary = computed(() =>
+  ratios.value.map((r) => `${ratioNames.value[r]} ${percent(sum.value[r])}`).join(', '),
 )
 </script>
 
@@ -166,6 +186,19 @@ const summary = computed(() =>
           <div class="relative min-h-64 flex-1" :style="{ minWidth }">
             <div ref="el" class="absolute inset-0" role="img" :aria-label="summary" />
           </div>
+          <div :style="{ minWidth }">
+            <div class="sticky left-0 flex w-fit flex-wrap items-center gap-x-4 pt-3 text-xs text-ink-2">
+              <span v-for="r in ratios" :key="r" class="flex items-center gap-1.5">
+                <span
+                  class="w-5 border-t-2 border-ink-2"
+                  :class="{ 'border-dashed': r === 'selfConsumption' }"
+                />
+                {{ ratioNames[r] }}
+              </span>
+              <span>%</span>
+            </div>
+            <div ref="ratioEl" class="h-32 w-full" role="img" :aria-label="ratioSummary" />
+          </div>
         </div>
         <section
           v-if="current"
@@ -177,8 +210,10 @@ const summary = computed(() =>
               {{ periodTitle(gran, current.start, lang) }}
               <span v-if="running" class="font-normal text-ink-2">· {{ t('trend.running') }}</span>
             </h2>
-            <span v-if="current.selfSufficiency !== null" class="text-sm text-ink-2">
-              {{ t('energy.selfSufficiency') }} {{ percent(current.selfSufficiency) }}
+            <span class="flex flex-wrap justify-end gap-x-3 text-sm text-ink-2">
+              <template v-for="r in ratios" :key="r">
+                <span v-if="current[r] !== null">{{ ratioNames[r] }} {{ percent(current[r]) }}</span>
+              </template>
             </span>
           </div>
           <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
@@ -219,12 +254,16 @@ const summary = computed(() =>
             </dt>
             <dd class="font-semibold tabular-nums">{{ energy(sum.values[k]) }}</dd>
           </div>
-          <div class="flex min-h-11 items-center justify-between border-t border-line">
+          <div
+            v-for="r in ratios"
+            :key="r"
+            class="flex min-h-11 items-center justify-between border-t border-line"
+          >
             <dt class="flex items-center gap-2">
               <span class="size-2.5 rounded-full bg-ink-2" />
-              {{ t('energy.selfSufficiency') }}
+              {{ ratioNames[r] }}
             </dt>
-            <dd class="font-semibold tabular-nums">{{ percent(sum.selfSufficiency) }}</dd>
+            <dd class="font-semibold tabular-nums">{{ percent(sum[r]) }}</dd>
           </div>
         </dl>
       </Card>
@@ -235,12 +274,14 @@ const summary = computed(() =>
             <tr>
               <th scope="col">{{ t('history.colPeriod') }}</th>
               <th v-for="k in keys" :key="k" scope="col">{{ names[k] }}</th>
+              <th v-for="r in ratios" :key="r" scope="col">{{ ratioNames[r] }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="p in points" :key="p.start">
               <th scope="row">{{ periodTitle(gran, p.start, lang) }}</th>
               <td v-for="k in keys" :key="k">{{ energy(p.values[k]) }}</td>
+              <td v-for="r in ratios" :key="r">{{ percent(p[r]) }}</td>
             </tr>
           </tbody>
         </table>

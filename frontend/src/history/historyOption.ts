@@ -3,8 +3,8 @@
 import type { EChartsCoreOption } from 'echarts/core'
 import type { Tokens } from '@/charts/tokens'
 import { escapeHTML, tooltipBody, tooltipRow } from '@/charts/tooltip'
-import { formatEnergy, formatNumber, type Lang } from '@/format'
-import { isLoadPart, tokenOf, type HistoryKey, type PeriodPoint } from './points'
+import { formatEnergy, formatNumber, formatPercent, type Lang } from '@/format'
+import { isLoadPart, tokenOf, type HistoryKey, type PeriodPoint, type Ratio } from './points'
 
 export interface HistoryText {
   lang: Lang
@@ -23,6 +23,10 @@ const whPerKwh = 1000
 const barMaxWidth = 14
 const barRadius = 4
 const gridPad = 8
+// Fixed margins, so the periods of the bar and the ratio chart line up.
+const sideLeft = 44
+const bottomPad = 24
+const fullPercent = 100
 const dimmed = 0.45
 
 /** Tooltip body of one period: every visible series. */
@@ -68,7 +72,7 @@ export function historyOption(
 ): EChartsCoreOption {
   return {
     animation: animate,
-    grid: { left: gridPad, right: gridPad, top: gridPad, bottom: gridPad, outerBoundsMode: 'same' },
+    grid: { left: sideLeft, right: gridPad, top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
     // An incomplete period carries the same "*" as the energy table.
     xAxis: { type: 'category', data: points.map((p) => x.axis(p) + (p.missing.length ? '*' : '')) },
     yAxis: {
@@ -103,4 +107,56 @@ export function historyOption(
       }),
     })),
   }
+}
+
+/**
+ * Self-sufficiency (solid) and self-consumption (dashed) per period in percent, in neutral
+ * ink. A period without the ratio leaves a gap.
+ */
+export function ratioOption(
+  points: PeriodPoint[],
+  ratios: Ratio[],
+  names: Record<Ratio, string>,
+  t: Tokens,
+  x: HistoryText,
+  animate: boolean,
+): EChartsCoreOption {
+  const value = (v: number | null) => (v === null ? x.noData : formatPercent(v, x.lang))
+  return {
+    animation: animate,
+    grid: { left: sideLeft, right: gridPad, top: gridPad, bottom: gridPad, outerBoundsMode: 'none' },
+    xAxis: { type: 'category', data: points.map((p) => x.axis(p)), axisLabel: { show: false } },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      max: fullPercent,
+      interval: fullPercent / 2,
+      axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 0, 0) },
+    },
+    tooltip: {
+      trigger: 'axis',
+      triggerOn: 'mousemove|click',
+      confine: true,
+      formatter: (params: { dataIndex: number }[]) => {
+        const p = points[params[0]?.dataIndex ?? -1]
+        if (!p) return ''
+        return tooltipBody(x.title(p), ratios.map((r) => tooltipRow(names[r], value(p[r]), t['ink-2'])))
+      },
+    },
+    series: ratios.map((r) => ({
+      type: 'line',
+      name: names[r],
+      data: points.map((p) => p[r]),
+      connectNulls: false,
+      // A single period between gaps would be invisible without its symbol.
+      showSymbol: points.length === 1 || points.some((_, i) => isolated(points, r, i)),
+      lineStyle: { width: 2, color: t['ink-2'], type: r === 'selfSufficiency' ? 'solid' : 'dashed' },
+      itemStyle: { color: t['ink-2'] },
+    })),
+  }
+}
+
+function isolated(points: PeriodPoint[], r: Ratio, i: number): boolean {
+  const has = (n: number) => (points[n]?.[r] ?? null) !== null
+  return has(i) && !has(i - 1) && !has(i + 1)
 }

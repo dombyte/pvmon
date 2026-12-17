@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Tokens } from '@/charts/tokens'
-import { historyOption, tooltipHTML, type HistoryText } from './historyOption'
+import { historyOption, ratioOption, tooltipHTML, type HistoryText } from './historyOption'
 import type { PeriodPoint } from './points'
 
 const tokens = { 'ink-2': 'ink2', well: 'well', pv: 'pv', home: 'home', grid: 'grid', ev: 'ev' } as Tokens
@@ -16,7 +16,7 @@ const text: HistoryText = {
 const point = (start: string, pv: number | null): PeriodPoint => ({
   start,
   values: { pv, consumption: 2000, house: null, gridIn: null, gridOut: null } as PeriodPoint['values'],
-  selfSufficiency: null,
+  selfSufficiency: null, selfConsumption: null,
   missing: [],
   estimated: false,
 })
@@ -81,5 +81,21 @@ describe('history option', () => {
     const html = tooltipHTML(p, ['pv'], tokens, text)
     expect(html).toContain('* fehlt: 2026-11-18')
     expect(html).toContain('≈ geschätzt')
+  })
+})
+
+describe('ratio option', () => {
+  const at = (start: string, v: number | null) => ({ ...point(start, 1), selfSufficiency: v })
+  const pts = [at('2026-11-17', 40), at('2026-11-18', null), at('2026-11-19', 60)]
+  const names = { selfSufficiency: 'Autarkie', selfConsumption: 'Eigenverbrauch' }
+
+  it('draws one line per ratio with gaps, and shows lone points', () => {
+    const o = ratioOption(pts, ['selfSufficiency', 'selfConsumption'], names, tokens, text, false) as {
+      series: { data: (number | null)[]; showSymbol: boolean; lineStyle: { type: string } }[]
+    }
+    expect(o.series.map((s) => s.lineStyle.type)).toEqual(['solid', 'dashed'])
+    expect(o.series[0]?.data).toEqual([40, null, 60])
+    expect(o.series[0]?.showSymbol).toBe(true)
+    expect(o.series[1]?.showSymbol).toBe(false)
   })
 })

@@ -7,7 +7,7 @@ and German, with a light theme and a dark theme.
 | --- | --- |
 | Overview | Live energy flow, key values, energy of today, month, year and total, trend of 14 days |
 | Day view | Power of one day in intervals of 15 minutes |
-| History | Bars for days, months or years in a range that you select |
+| History | Bars for days, months or years in a range that you select, with self-sufficiency and self-consumption |
 | Reports | Preview of a period, comparison, download as PDF or CSV |
 | Devices | State, profile, live values and status history of each device |
 | Status | Status of all devices |

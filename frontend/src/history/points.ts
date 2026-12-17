@@ -6,12 +6,15 @@ import { missingDays, numberOf } from '@/energy/rows'
 import type { LocalDate } from '@/format/localdate'
 import { periodKey, periods, type Range } from './range'
 
+/** Shares in percent, drawn as lines under the bars. */
+export type Ratio = 'selfSufficiency' | 'selfConsumption'
+
 /** Bar series of the history; each only when the site has it. */
 export type HistoryKey = 'pv' | 'consumption' | LoadKey | 'gridIn' | 'gridOut'
 /** The parts of the consumption on a site with loadpoints. */
 type LoadKey = 'house' | 'wallbox' | 'heatpump' | 'heater' | 'other'
 
-const seriesOf: Record<HistoryKey | 'selfSufficiency', string> = {
+const seriesOf: Record<HistoryKey | Ratio, string> = {
   pv: 'site/pv',
   consumption: 'site/consumption',
   house: 'site/house_rest',
@@ -22,6 +25,7 @@ const seriesOf: Record<HistoryKey | 'selfSufficiency', string> = {
   gridIn: 'site/grid_in',
   gridOut: 'site/grid_out',
   selfSufficiency: 'site/self_sufficiency',
+  selfConsumption: 'site/self_consumption',
 }
 
 /** Colour token per key. */
@@ -61,11 +65,17 @@ export function chipKeys(keys: HistoryKey[]): HistoryKey[] {
 }
 
 /**
- * Series to request: the bars plus self-sufficiency, which every site has (derived from
- * consumption and grid; the live list site_series does not carry ratios).
+ * The ratios of a site: self-sufficiency (every site has it), self-consumption only with
+ * PV. The live list site_series does not carry ratios.
  */
+export function historyRatios(site: SiteModel): Ratio[] {
+  const pv = site.site_series.includes(seriesOf.pv)
+  return pv ? ['selfSufficiency', 'selfConsumption'] : ['selfSufficiency']
+}
+
+/** Series to request: the bars plus the ratios. */
 export function historySeries(site: SiteModel): string[] {
-  return [...historyKeys(site).map((k) => seriesOf[k]), seriesOf.selfSufficiency]
+  return [...historyKeys(site), ...historyRatios(site)].map((k) => seriesOf[k])
 }
 
 export interface PeriodPoint {
@@ -74,6 +84,7 @@ export interface PeriodPoint {
   /** Wh per key, null without data. */
   values: Record<HistoryKey, number | null>
   selfSufficiency: number | null
+  selfConsumption: number | null
   /** Days of the period with missing data, sorted. */
   missing: string[]
   estimated: boolean
@@ -96,6 +107,7 @@ export function periodPoints(series: Record<string, EnergySeries>, r: Range): Pe
       start,
       values,
       selfSufficiency: numberOf(at('selfSufficiency')),
+      selfConsumption: numberOf(at('selfConsumption')),
       missing: missingDays(all),
       estimated: all.some((v) => v.estimated),
     }
@@ -106,12 +118,20 @@ export interface RangeSum {
   values: Record<HistoryKey, number | null>
   /** Self-sufficiency of the summed energies, null without consumption. */
   selfSufficiency: number | null
+  /** Self-consumption of the summed energies, null without PV. */
+  selfConsumption: number | null
   /** Periods without any data, of all periods. */
   empty: number
   total: number
 }
 
 const fullPercent = 100
+
+/** (total − lost) / total in percent, clamped; null without a total. */
+function keptShare(total: number | null, lost: number | null): number | null {
+  if (!total || total <= 0 || lost === null) return null
+  return Math.min(fullPercent, Math.max(0, (fullPercent * (total - lost)) / total))
+}
 
 /** Sums of the range over the periods with data. */
 export function rangeSum(points: PeriodPoint[], keys: HistoryKey[]): RangeSum {
@@ -122,12 +142,13 @@ export function rangeSum(points: PeriodPoint[], keys: HistoryKey[]): RangeSum {
       if (v !== null) values[k] = (values[k] ?? 0) + v
     }
   }
-  const cons = values.consumption
-  const selfSufficiency =
-    cons && cons > 0 && values.gridIn !== null
-      ? Math.min(fullPercent, Math.max(0, (fullPercent * (cons - values.gridIn)) / cons))
-      : null
   const empty = points.filter((p) => keys.every((k) => p.values[k] === null)).length
-  return { values, selfSufficiency, empty, total: points.length }
+  return {
+    values,
+    selfSufficiency: keptShare(values.consumption, values.gridIn),
+    selfConsumption: keptShare(values.pv, values.gridOut),
+    empty,
+    total: points.length,
+  }
 }
 
