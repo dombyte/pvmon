@@ -1,3 +1,4 @@
+import { axisStep } from '@/charts/tokens'
 // ECharts options of the day's energy view (spec 11.3, 11.7). Pure.
 import type { EChartsCoreOption } from 'echarts/core'
 import type { Tokens } from '@/charts/tokens'
@@ -30,7 +31,7 @@ function base(times: string[], x: Text, animate: boolean, rows: (i: number) => s
     animation: animate,
     grid: { left: sideLeft, right: gridPad, top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
     xAxis: { type: 'category', data: times, axisLabel: { hideOverlap: true } },
-    yAxis: { type: 'value', axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 1, 0) } },
+    yAxis: { type: 'value', minInterval: axisStep, axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 1, 0) } },
     tooltip: {
       trigger: 'axis',
       triggerOn: 'mousemove|click',

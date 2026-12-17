@@ -28,6 +28,9 @@ const seriesOf: Record<HistoryKey | Ratio, string> = {
   selfConsumption: 'site/self_consumption',
 }
 
+/** The site series behind a key. */
+export const historySeriesName = (k: HistoryKey): string => seriesOf[k]
+
 /** Colour token per key. */
 export const tokenOf: Record<HistoryKey, keyof Tokens> = {
   pv: 'pv',

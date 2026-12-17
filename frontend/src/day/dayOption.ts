@@ -1,3 +1,4 @@
+import { axisStep } from '@/charts/tokens'
 // ECharts options of the day view (spec 11.3, 11.7): generation and consumption (PV with
 // an optional min/max band, the house and loadpoints per category or per meter, stacked up
 // to the consumption), grid
@@ -92,6 +93,7 @@ function base(slots: DaySlot[], t: Tokens, x: DayText, animate: boolean, rows: F
     },
     yAxis: {
       type: 'value',
+      minInterval: axisStep,
       axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 1, 0) },
     },
   }

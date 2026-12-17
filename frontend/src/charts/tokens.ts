@@ -33,7 +33,7 @@ export function chartTheme(t: Tokens): object {
   const label = { color: t['ink-2'], fontSize: 12 }
   return {
     backgroundColor: 'transparent',
-    textStyle: { color: t['ink-2'], fontFamily: "'Inter Variable', system-ui, sans-serif" },
+    textStyle: { color: t['ink-2'], fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
     categoryAxis: {
       axisLine: { lineStyle: { color: t.line } },
       axisTick: { show: false },
@@ -65,3 +65,6 @@ export function categoryToken(cat: string): 'ev' | 'heatpump' | 'heater' | 'othe
       return 'other'
   }
 }
+
+/** Axes print one decimal: a smaller step would repeat labels ("0 0 0" on a new site). */
+export const axisStep = 0.1

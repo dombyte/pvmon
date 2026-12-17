@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Tokens } from '@/charts/tokens'
-import { historyOption, ratioOption, tooltipHTML, type HistoryText } from './historyOption'
+import { historyOption, ratioOption, splitKeys, tooltipHTML, type HistoryText } from './historyOption'
 import type { PeriodPoint } from './points'
 
 const tokens = { 'ink-2': 'ink2', well: 'well', pv: 'pv', home: 'home', grid: 'grid', ev: 'ev' } as Tokens
@@ -65,6 +65,31 @@ describe('history option', () => {
       [0, undefined],
       [[4, 4, 0, 0], undefined],
     ])
+  })
+
+  it('gives the grid its own chart, feed-in hanging below the import', () => {
+    expect(splitKeys(['pv', 'consumption', 'gridIn', 'gridOut'])).toEqual({
+      main: ['pv', 'consumption'],
+      grid: ['gridIn', 'gridOut'],
+    })
+    const p = point('2026-11-18', null)
+    p.values = { ...p.values, gridIn: 1000, gridOut: 3000 }
+    const o = historyOption([p], ['gridIn', 'gridOut'], null, tokens, text, false)
+    const series = (o as { series: (Bar & { barGap?: string })[] }).series
+    expect(series.map((s) => s.data[0]?.value)).toEqual([1, -3])
+    expect(series[1]?.barGap).toBe('-100%')
+    expect(series[1]?.data[0]?.itemStyle.borderRadius).toEqual([0, 0, 4, 4])
+  })
+
+  it('never steps the value axis below its one printed decimal', () => {
+    const o = historyOption(pts, ['pv'], null, tokens, text, false)
+    expect((o as { yAxis: { minInterval: number } }).yAxis.minInterval).toBe(0.1)
+  })
+
+  it('puts the value axis on the side phones start at', () => {
+    const o = historyOption(pts, ['pv'], null, tokens, { ...text, axisRight: true }, false)
+    expect((o as { yAxis: { position: string } }).yAxis.position).toBe('right')
+    expect((o as { grid: { right: number } }).grid.right).toBeGreaterThan(20)
   })
 
   it('escapes the tooltip and shows missing values', () => {
