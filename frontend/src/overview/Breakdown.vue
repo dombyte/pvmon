@@ -4,6 +4,8 @@ import { useI18n } from "vue-i18n";
 import { X } from "@lucide/vue";
 import { formatPower, type Lang } from "@/format";
 import type { SiteModel } from "@/api/types";
+import SheetDone from "@/components/SheetDone.vue";
+import { useLayout } from "@/layout/mode";
 import { directed, meterLabel, type Lookup, type RolePower } from "./power";
 
 const props = defineProps<{
@@ -14,6 +16,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { t, locale } = useI18n();
+const { phone } = useLayout();
 const dialog = ref<HTMLDialogElement | null>(null);
 
 watch(
@@ -55,7 +58,8 @@ const dirText = computed(() => ({
     ref="dialog"
     autofocus
     tabindex="-1"
-    class="sheet glass m-auto w-[min(26rem,calc(100%-2rem))] rounded-card p-0 text-ink"
+    class="sheet glass p-0 text-ink"
+    :class="phone ? 'bottom-sheet' : 'm-auto w-[min(26rem,calc(100%-2rem))] rounded-card'"
     @close="emit('close')"
     @click.self="dialog?.close()"
   >
@@ -63,6 +67,7 @@ const dirText = computed(() => ({
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-base font-semibold">{{ label }}</h2>
         <button
+          v-if="!phone"
           type="button"
           class="grid size-11 place-items-center rounded-control hover:bg-well"
           :aria-label="t('common.close')"
@@ -89,6 +94,7 @@ const dirText = computed(() => ({
           </dd>
         </div>
       </dl>
+      <SheetDone v-if="phone" @click="dialog?.close()" />
     </div>
   </dialog>
 </template>

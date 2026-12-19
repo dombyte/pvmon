@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { ProbeChannel, ProbeResult } from '@/api/types'
 import { formatEnergy, formatNumber, formatPercent, formatPower, missing } from '@/format'
 import { usePreferencesStore } from '@/stores/preferences'
+import { useChannelName } from '@/devices/useChannelName'
 import { useRoleLabel } from './roles'
 
 // The normalised values of one probe, per profile block (spec 11.14 step 2).
@@ -10,6 +11,7 @@ defineProps<{ result: ProbeResult }>()
 const { t } = useI18n()
 const prefs = usePreferencesStore()
 const role = useRoleLabel()
+const channelName = useChannelName()
 const valueDigits = 2
 
 function value(c: ProbeChannel): string {
@@ -48,7 +50,7 @@ function value(c: ProbeChannel): string {
         </h3>
         <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5">
           <template v-for="c in b.channels" :key="c.name">
-            <dt class="text-ink-2">{{ c.name }}</dt>
+            <dt class="text-ink-2">{{ channelName(c.name) }}</dt>
             <dd class="text-right tabular-nums">{{ value(c) }}</dd>
           </template>
         </dl>

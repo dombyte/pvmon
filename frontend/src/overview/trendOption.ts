@@ -1,3 +1,4 @@
+import { axisStep } from '@/charts/tokens'
 // ECharts option of the 14-day trend (spec 11.4, 11.7). Pure: everything the chart shows
 // comes in as arguments, so it is tested without a DOM or ECharts.
 import type { EChartsCoreOption } from 'echarts/core'
@@ -64,7 +65,7 @@ export function trendOption(
       // An incomplete day carries the same "*" as the energy table.
       data: points.map((p) => formatLocalDate(p.date, x.lang, { day: 'numeric' }) + (p.incomplete ? '*' : '')),
     },
-    yAxis: { type: 'value', min: 0, axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 1, 0) } },
+    yAxis: { type: 'value', min: 0, minInterval: axisStep, axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 1, 0) } },
     tooltip: {
       trigger: 'axis',
       triggerOn: 'mousemove|click',

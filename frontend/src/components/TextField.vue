@@ -27,7 +27,7 @@ const id = useId()
       :disabled="disabled"
       :aria-invalid="error ? 'true' : undefined"
       :aria-describedby="error || hint ? `${id}-msg` : undefined"
-      class="min-h-11 rounded-control border border-line bg-tile px-3 text-base text-ink disabled:opacity-60"
+      class="min-h-11 rounded-full bg-fill px-3 text-base text-ink disabled:opacity-60"
     />
     <p v-if="error" :id="`${id}-msg`" class="text-xs text-fault">{{ error }}</p>
     <p v-else-if="hint" :id="`${id}-msg`" class="text-xs text-ink-2">{{ hint }}</p>

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDownToLine, ArrowUpFromLine, BatteryMedium, ChevronDown } from '@lucide/vue'
+import { ChevronDown } from '@lucide/vue'
+import SegmentBar from '@/components/SegmentBar.vue'
 import Card from '@/components/Card.vue'
 import Tick from '@/components/Tick.vue'
 import { readStored, writeStored } from '@/composables/storage'
 import { formatPercent, formatPower, type Lang } from '@/format'
+import BatteryLevel from './BatteryLevel.vue'
 import { balance, capacity, type Item, type Row } from './balance'
 import type { PowerState, RolePower } from './power'
 import { roleColor, roleIcon } from './roles'
@@ -24,23 +26,28 @@ const socText = computed(
 const fmt = (w: number | undefined) => formatPower(w, locale.value as Lang)
 // The widest value a legend entry shows: the reserved room never runs short.
 const widest = computed(() => fmt(99_900))
-type Section = { key: 'from' | 'to'; title: string; row: Row; icon: typeof ArrowDownToLine }
+type Section = { key: 'from' | 'to'; title: string; row: Row }
 const sections = computed<Section[]>(() => [
-  { key: 'from', title: t('power.from'), row: rows.value.from, icon: ArrowDownToLine },
-  { key: 'to', title: t('power.to'), row: rows.value.to, icon: ArrowUpFromLine },
+  { key: 'from', title: t('power.from'), row: rows.value.from },
+  { key: 'to', title: t('power.to'), row: rows.value.to },
 ])
 /** Grid and battery show their bare name here: the row already says the direction. */
 const name = (i: Item) =>
   i.kind === 'battery' || i.kind === 'grid' ? t(`roles.${i.kind}`) : label(i)
-const dark = (kind: Item['kind']) => `color-mix(in srgb, ${roleColor[kind]} 40%, black)`
 
-const item = (row: Row, kind: Item['kind']) => row.items.find((i) => i.kind === kind)
-const segmentLabel = (row: Row, kind: Item['kind']) => {
-  const i = item(row, kind)
-  return i ? `${name(i)} ${fmt(i.power)}` : ''
-}
-function open(row: Row, kind: Item['kind']): void {
-  const i = item(row, kind)
+const segments = (row: Row) =>
+  row.segments.map((seg) => {
+    const i = row.items.find((x) => x.kind === seg.kind)
+    return {
+      key: seg.kind,
+      share: seg.share,
+      color: roleColor[seg.kind],
+      icon: roleIcon[seg.kind],
+      label: i ? `${name(i)} ${fmt(i.power)}` : '',
+    }
+  })
+function open(row: Row, kind: string): void {
+  const i = row.items.find((x) => x.kind === kind)
   if (i) emit('select', i as RolePower)
 }
 
@@ -55,11 +62,11 @@ function toggle(): void {
 
 <template>
   <Card>
-    <div class="flex items-center justify-between gap-3" :class="barsOnly ? 'mb-2' : 'mb-3'">
-      <h2 class="text-base font-semibold">
+    <div class="flex items-start justify-between gap-3">
+      <h2 class="text-lg font-bold">
         <button
           type="button"
-          class="flex min-h-9 items-center gap-1.5"
+          class="flex min-h-8 items-center gap-1.5"
           :aria-expanded="!barsOnly"
           :aria-label="barsOnly ? t('power.expand') : t('power.collapse')"
           @click="toggle"
@@ -76,73 +83,59 @@ function toggle(): void {
       <button
         v-if="battery"
         type="button"
-        class="flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-well px-3 text-[13px] font-semibold tabular-nums"
+        class="flex min-h-9 items-center gap-1.5 text-base font-semibold tabular-nums"
         :aria-label="t('power.socChip', { value: socText })"
         @click="emit('select', battery)"
       >
-        <BatteryMedium :size="16" :style="{ color: roleColor.battery }" aria-hidden="true" />
+        <BatteryLevel :soc="state.soc" />
         {{ socText }}
       </button>
     </div>
+    <!-- One total for both rows: what comes in goes out. -->
+    <p class="mb-2 text-sm text-ink-2 tabular-nums">
+      <Tick :text="t('power.sum', { value: fmt(rows.from.total) })" />
+    </p>
     <div
       v-for="s in sections"
       :key="s.key"
       class="section"
       :class="barsOnly ? 'mb-3 last:mb-0' : 'mb-4 last:mb-0'"
     >
-      <!-- Folded, the row keeps its title; only the total fades. -->
-      <div class="mb-1.5 flex items-center justify-between text-sm font-semibold">
-        <span class="flex items-center gap-1.5">
-          <component :is="s.icon" :size="16" aria-hidden="true" />
-          {{ s.title }}
-        </span>
-        <span class="fade tabular-nums" :class="{ folded: barsOnly }">
-          <Tick :text="fmt(s.row.total)" />
-        </span>
-      </div>
-      <div class="flex h-7 gap-0.5 overflow-hidden rounded-chip bg-well">
-        <!-- Each segment opens its breakdown, like its entry in the list. -->
-        <button
-          v-for="seg in s.row.segments"
-          :key="seg.kind"
-          type="button"
-          class="segment grid min-w-0 place-items-center"
-          :style="{ flexGrow: seg.share, flexBasis: 0, background: roleColor[seg.kind] }"
-          :aria-label="segmentLabel(s.row, seg.kind)"
-          @click="open(s.row, seg.kind)"
-        >
-          <component
-            :is="roleIcon[seg.kind]"
-            :size="16"
-            class="seg-icon"
-            :style="{ color: dark(seg.kind) }"
-            aria-hidden="true"
-          />
-        </button>
-      </div>
+      <h3 class="mb-1.5 text-sm text-ink-2">{{ s.title }}</h3>
+      <!-- Each segment opens its breakdown, like its entry in the list. -->
+      <SegmentBar :segments="segments(s.row)" @select="open(s.row, $event)" />
       <div class="fold" :class="{ folded: barsOnly }">
         <div class="min-h-0 overflow-hidden">
           <!-- The visible legend over an invisible one holding every entry this row can
                ever show: the card keeps its height when the battery or grid turns around. -->
-          <div class="legend mt-1.5 text-[13px]">
-            <ul class="flex flex-wrap gap-x-3">
-              <li v-for="i in s.row.items" :key="i.kind">
+          <div class="legend mt-1.5">
+            <ul class="grid grid-cols-3 content-start gap-x-2 gap-y-1">
+              <li v-for="i in s.row.items" :key="i.kind" class="min-w-0">
                 <button
                   type="button"
-                  class="flex min-h-6 items-center gap-1.5"
+                  class="flex min-h-9 w-full min-w-0 flex-col text-left"
                   @click="emit('select', i as RolePower)"
                 >
-                  <span class="size-2 rounded-full" :style="{ background: roleColor[i.kind] }" />
-                  <span class="text-ink-2">{{ name(i) }}</span>
-                  <span class="font-semibold tabular-nums"><Tick :text="fmt(i.power)" /></span>
+                  <span class="flex w-full min-w-0 items-center gap-1 text-xs text-ink-2">
+                    <component
+                      :is="roleIcon[i.kind]"
+                      :size="14"
+                      class="shrink-0"
+                      :style="{ color: roleColor[i.kind] }"
+                      aria-hidden="true"
+                    />
+                    <span class="truncate">{{ name(i) }}</span>
+                  </span>
+                  <span class="pl-4.5 text-base font-semibold tabular-nums">
+                    <Tick :text="fmt(i.power)" />
+                  </span>
                 </button>
               </li>
             </ul>
-            <ul class="invisible flex flex-wrap gap-x-3" aria-hidden="true">
-              <li v-for="i in room[s.key]" :key="i.kind" class="flex min-h-6 items-center gap-1.5">
-                <span class="size-2" />
-                <span>{{ name(i) }}</span>
-                <span class="font-semibold">{{ widest }}</span>
+            <ul class="invisible grid grid-cols-3 content-start gap-x-2 gap-y-1" aria-hidden="true">
+              <li v-for="i in room[s.key]" :key="i.kind" class="flex min-h-9 min-w-0 flex-col">
+                <span class="truncate text-xs">{{ name(i) }}</span>
+                <span class="text-base font-semibold">{{ widest }}</span>
               </li>
             </ul>
           </div>
@@ -153,17 +146,6 @@ function toggle(): void {
 </template>
 
 <style scoped>
-/* Icons only where the segment is at least 26 px wide (spec 11.6). */
-.segment {
-  container-type: inline-size;
-  transition: flex-grow 0.6s ease;
-}
-@container (max-width: 25.9px) {
-  .seg-icon {
-    display: none;
-  }
-}
-
 /* Both legends in one grid cell: the cell is as tall as the taller one. */
 .legend {
   display: grid;
@@ -184,15 +166,6 @@ function toggle(): void {
 /* Hidden once folded, so the values leave the accessibility tree too. */
 .fold.folded {
   grid-template-rows: 0fr;
-  opacity: 0;
-  visibility: hidden;
-}
-.fade {
-  transition:
-    opacity 0.2s ease,
-    visibility 0.2s;
-}
-.fade.folded {
   opacity: 0;
   visibility: hidden;
 }

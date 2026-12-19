@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Download } from '@lucide/vue'
-import Card from '@/components/Card.vue'
+import { CalendarDays, Check, ChevronDown, Download } from '@lucide/vue'
+import { useLayout } from '@/layout/mode'
 import Page from '@/components/Page.vue'
 import SelectField from '@/components/select/SelectField.vue'
 import DateRangeField from '@/components/date/DateRangeField.vue'
 import type { QualityNote } from '@/health/model'
-import { formatLocalDate, type Lang } from '@/format'
+import { formatDayList, formatLocalDate, type Lang } from '@/format'
 import {
   compares,
   hasFinishedDay,
@@ -18,6 +18,7 @@ import {
   type Preset,
 } from '@/reports/period'
 import ReportBody from '@/reports/ReportBody.vue'
+import SheetOrInline from '@/reports/SheetOrInline.vue'
 import { useReport } from '@/reports/useReport'
 
 const { t, locale } = useI18n()
@@ -48,19 +49,32 @@ const compareLabel = (c: Compare) =>
     : c === 'none'
       ? t('reports.compare.none')
       : t('reports.compare.lastYear')
-const pick = (p: Preset) => update(presetRange(p, today.value))
 const unavailable = (p: Preset) =>
   !!today.value && !hasFinishedDay(presetRange(p, today.value).from, today.value)
+const presetOptions = computed(() => [
+  // A range of its own has no preset; the entry only names it.
+  ...(active.value ? [] : [{ value: 'custom' as const, label: t('history.custom') }]),
+  ...presets.filter((p) => !unavailable(p)).map((p) => ({ value: p, label: presetLabel(p) })),
+])
+const preset = computed<Preset | 'custom'>({
+  get: () => active.value ?? 'custom',
+  set: (p) => {
+    if (p !== 'custom') update(presetRange(p, today.value))
+  },
+})
+const { phone } = useLayout()
+const periodSheet = ref<InstanceType<typeof SheetOrInline> | null>(null)
+const exportSheet = ref<InstanceType<typeof SheetOrInline> | null>(null)
+const day = (d: string) => formatLocalDate(d, lang.value)
+const compareRange = computed(() => {
+  const c = report.value?.comparison
+  return c ? `${day(c.from)} – ${day(c.to)}` : ''
+})
 const compareOptions = computed(() => compares.map((c) => ({ value: c, label: compareLabel(c) })))
 const compare = computed<Compare>({
   get: () => query.value?.compare ?? 'last_year',
   set: (c) => update({ compare: c }),
 })
-const period = computed(() =>
-  report.value
-    ? `${formatLocalDate(report.value.from, lang.value)} – ${formatLocalDate(report.value.to, lang.value)}`
-    : '',
-)
 const maxDays = 12
 /** The days and meters the report misses or estimates, for the data quality popover. */
 const note = computed<QualityNote | undefined>(() => {
@@ -69,8 +83,8 @@ const note = computed<QualityNote | undefined>(() => {
   const { complete_days, days, fallback_days } = r.summary
   const rows = [{ name: t('reports.daysWithData'), value: `${complete_days} / ${days}` }]
   if (r.missing_days.length) {
-    const list = r.missing_days.slice(0, maxDays).map((d) => formatLocalDate(d, lang.value))
-    rows.push({ name: t('reports.missing'), value: list.join(', ') })
+    const value = formatDayList(r.missing_days, lang.value, maxDays)
+    rows.push({ name: t('reports.missing'), value })
   }
   if (fallback_days)
     rows.push({ name: t('reports.fallbackShort'), value: String(fallback_days) })
@@ -84,77 +98,103 @@ const note = computed<QualityNote | undefined>(() => {
     :range="query ? { from: query.from, to: query.to } : undefined"
     :note="note"
   >
-    <div class="grid grid-cols-1 items-start gap-3 min-[1024px]:grid-cols-[264px_minmax(0,1fr)]">
-      <!-- The report settings: beside the report on wide screens, above it otherwise. -->
-      <Card class="flex flex-col gap-4 min-[1024px]:sticky min-[1024px]:top-3">
+    <!-- One bar on wide screens; phones have a period and an export button. -->
+    <div v-if="query" class="flex flex-wrap items-center gap-2">
+      <button
+        v-if="phone"
+        type="button"
+        class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-fill px-1.5 text-sm font-semibold whitespace-nowrap tabular-nums"
+        aria-haspopup="dialog"
+        @click="periodSheet?.show()"
+      >
+        <CalendarDays :size="18" aria-hidden="true" />
+        {{ active ? presetLabel(active) : `${day(query.from)} – ${day(query.to)}` }}
+        <ChevronDown :size="16" class="text-ink-2" aria-hidden="true" />
+      </button>
+      <SheetOrInline ref="periodSheet" :sheet="phone" :label="t('reports.period')">
+        <SelectField
+          v-if="!phone"
+          v-model="preset"
+          :options="presetOptions"
+          :label="t('reports.presetLabel')"
+        />
+        <ul v-else>
+          <li v-for="o in presetOptions" :key="o.value" class="border-t border-line first:border-t-0">
+            <button
+              type="button"
+              class="flex min-h-11 w-full items-center justify-between gap-2 text-left"
+              :aria-pressed="o.value === preset"
+              @click="preset = o.value"
+            >
+              {{ o.label }}
+              <Check v-if="o.value === preset" :size="18" class="text-accent" aria-hidden="true" />
+            </button>
+          </li>
+        </ul>
+        <DateRangeField
+          :from="query.from"
+          :to="query.to"
+          :label="t('reports.period')"
+          :max="today"
+          :today="today"
+          @pick="(from, to) => update({ from, to })"
+        />
         <div
-          class="flex flex-wrap gap-1.5 min-[1024px]:flex-col"
-          role="group"
-          :aria-label="t('reports.period')"
+          class="flex flex-wrap items-center gap-2 rounded-full border border-dashed border-ink-2/50 py-0.5 pr-1 pl-3 text-sm text-ink-2"
         >
-          <button
-            v-for="p in presets"
-            :key="p"
-            type="button"
-            class="min-h-10 rounded-control px-3 text-left text-sm disabled:opacity-60 max-[1023px]:border max-[1023px]:border-line"
-            :class="active === p ? 'toggle-on' : 'text-ink-2 hover:bg-well'"
-            :aria-pressed="active === p"
-            :disabled="unavailable(p)"
-            :aria-describedby="unavailable(p) ? 'no-finished-day' : undefined"
-            @click="pick(p)"
-          >
-            {{ presetLabel(p) }}
-          </button>
+          <span aria-hidden="true">{{ t('reports.comparedTo') }}</span>
+          <SelectField v-model="compare" :options="compareOptions" :label="t('reports.compareLabel')" />
+          <span v-if="compareRange" class="pr-2 tabular-nums">{{ compareRange }}</span>
         </div>
-        <p v-if="presets.some(unavailable)" id="no-finished-day" class="text-sm text-ink-2">
+        <p v-if="presets.some(unavailable)" class="text-sm text-ink-2">
           {{ t('reports.noFinishedDay') }}
         </p>
-        <template v-if="query">
-          <div class="flex flex-col gap-1 text-sm">
-            <span class="text-ink-2" aria-hidden="true">{{ t('reports.period') }}</span>
-            <DateRangeField
-              :from="query.from"
-              :to="query.to"
-              :label="t('reports.period')"
-              :max="today"
-              :today="today"
-              @pick="(from, to) => update({ from, to })"
-            />
-          </div>
-          <div class="flex flex-col gap-1 text-sm">
-            <span class="text-ink-2" aria-hidden="true">{{ t('reports.compareLabel') }}</span>
-            <SelectField v-model="compare" :options="compareOptions" :label="t('reports.compareLabel')" />
-          </div>
-          <div class="flex gap-2 border-t border-line pt-4">
-            <button
-              v-for="f in ['pdf', 'csv'] as const"
-              :key="f"
-              type="button"
-              class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-control bg-accent px-3 text-sm font-semibold text-on-accent disabled:opacity-60"
-              :disabled="downloading !== null || !report"
-              @click="download(f)"
-            >
-              <Download :size="16" aria-hidden="true" />
-              {{ f === 'pdf' ? t('reports.pdf') : t('reports.csv') }}
-            </button>
-          </div>
-        </template>
+      </SheetOrInline>
+      <button
+        v-if="phone"
+        type="button"
+        class="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent"
+        aria-haspopup="dialog"
+        @click="exportSheet?.show()"
+      >
+        <Download :size="16" aria-hidden="true" />
+        <!-- The narrowest phones show the icon; the name stays for screen readers. -->
+        <span class="max-[399px]:sr-only">{{ t('reports.export') }}</span>
+      </button>
+      <SheetOrInline ref="exportSheet" :sheet="phone" :label="t('reports.export')">
+        <div class="flex gap-2" :class="phone ? '' : 'ml-auto'">
+          <button
+            v-for="f in ['pdf', 'csv'] as const"
+            :key="f"
+            type="button"
+            class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-fill px-4 text-sm font-semibold disabled:opacity-60"
+            :disabled="downloading !== null || !report"
+            @click="download(f)"
+          >
+            <Download :size="16" aria-hidden="true" />
+            {{ f === 'pdf' ? t('reports.pdf') : t('reports.csv') }}
+          </button>
+        </div>
         <p v-if="downloadError" class="text-sm" style="color: var(--fault)" role="alert">
           {{ t(downloadError) }}
         </p>
-      </Card>
-      <div class="flex min-w-0 flex-col gap-3">
-        <p v-if="error" class="text-sm" style="color: var(--fault)" role="alert">
-          {{ t(error) }}
-        </p>
-        <template v-if="report">
-          <p class="text-sm text-ink-2">
-            {{ period }}
-            <template v-if="report.today_excluded"> · {{ t('reports.todayExcluded') }} </template>
-          </p>
-          <ReportBody :report="report" />
+      </SheetOrInline>
+      <!-- The sheet hides the dates: phones keep them on the page. -->
+      <p v-if="phone" class="w-full px-1 text-xs text-ink-2 tabular-nums">
+        {{ day(query.from) }} – {{ day(query.to) }}
+        <template v-if="compare !== 'none'">
+          · {{ t('reports.comparedTo') }} {{ compareLabel(compare) }}
         </template>
-      </div>
+      </p>
     </div>
+    <p v-if="error" class="text-sm" style="color: var(--fault)" role="alert">
+      {{ t(error) }}
+    </p>
+    <template v-if="report">
+      <p v-if="report.today_excluded" class="text-sm text-ink-2">
+        {{ t('reports.todayExcluded') }}
+      </p>
+      <ReportBody :report="report" />
+    </template>
   </Page>
 </template>

@@ -43,11 +43,15 @@ describe('HealthButton', () => {
     await flushPromises()
     expect(fetched).toEqual(['/api/v1/quality?from=2026-11-18&to=2026-11-18'])
     const button = w.get('[aria-haspopup="dialog"]')
+    // The popover opens under the button, not at the window edge.
+    button.element.getBoundingClientRect = () => ({ bottom: 56, right: 700 }) as DOMRect
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1000)
     expect(button.text()).toBe('75 %')
     expect(button.attributes('aria-label')).toBe('Datenqualität: 75 %, Lückenhaft')
 
     await button.trigger('click')
     await flushPromises()
+    expect(w.get('dialog').attributes('style')).toContain('--top: 62px; --right: 300px')
     const text = w.get('dialog').text()
     expect(text).toMatch(/Netz15\smin fehlen · 15\smin geschätzt/)
     expect(text).toContain('1 von 2 online')

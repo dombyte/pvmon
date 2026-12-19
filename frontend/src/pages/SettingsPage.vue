@@ -7,18 +7,23 @@ import { fetchConfig } from '@/api/client'
 import Page from '@/components/Page.vue'
 import { usePolled } from '@/composables/usePolled'
 import { useLayout } from '@/layout/mode'
+import { useSessionStore } from '@/stores/session'
+import AppSettings from '@/settings/AppSettings.vue'
 import AuditCard from '@/settings/AuditCard.vue'
 import DevicesSection from '@/settings/DevicesSection.vue'
 import GeneralSettings from '@/settings/GeneralSettings.vue'
 import TokensCard from '@/settings/TokensCard.vue'
 import UsersCard from '@/settings/UsersCard.vue'
 
-// Settings (spec 11.3, admin only) in five areas: beside each other on desktop, a list
-// that opens one of them in the compact layout. The area is part of the address.
+// Settings (spec 11.3): the open area "App" and five admin areas, beside each other on
+// desktop, a list that opens one of them in the compact layout. The area is in the address.
 const { t } = useI18n()
 const route = useRoute()
 const { mode } = useLayout()
-const { data, error, reload } = usePolled(true, fetchConfig, 0)
+const session = useSessionStore()
+const admin = computed(() => session.user !== null)
+// Without a login the server refuses the configuration: do not ask for it.
+const { data, error, reload } = usePolled(() => (admin.value ? true : null), fetchConfig, 0)
 /** Counts changes made here, so the audit log shows them. */
 const changes = ref(0)
 function saved(): void {
@@ -26,21 +31,27 @@ function saved(): void {
   void reload()
 }
 
-const ids = ['plant', 'devices', 'access', 'data', 'log'] as const
-type Section = (typeof ids)[number]
+type Section = 'app' | 'plant' | 'devices' | 'access' | 'data' | 'log'
 // Keys spelled out for the i18n key check.
-const sections = computed<{ id: Section; title: string; help: string }[]>(() => [
+const all = computed<{ id: Section; title: string; help: string }[]>(() => [
+  { id: 'app', title: t('settings.areas.app'), help: t('settings.areas.appHelp') },
   { id: 'plant', title: t('settings.areas.plant'), help: t('settings.areas.plantHelp') },
   { id: 'devices', title: t('settings.areas.devices'), help: t('settings.areas.devicesHelp') },
   { id: 'access', title: t('settings.areas.access'), help: t('settings.areas.accessHelp') },
   { id: 'data', title: t('settings.areas.data'), help: t('settings.areas.dataHelp') },
   { id: 'log', title: t('settings.areas.log'), help: t('settings.areas.logHelp') },
 ])
+const sections = computed(() => all.value.filter((s) => admin.value || s.id === 'app'))
 const compact = computed(() => mode.value === 'compact')
+/** Without a login there is one area: no list of areas. */
+const single = computed(() => sections.value.length === 1)
 /** The area from the address; desktop always shows one. */
 const section = computed<Section | null>(() => {
-  const asked = ids.find((i) => i === route.query.section)
-  return asked ?? (compact.value ? null : 'plant')
+  const asked = sections.value.find((s) => s.id === route.query.section)?.id
+  if (asked) return asked
+  if (single.value) return 'app'
+  if (compact.value) return null
+  return admin.value ? 'plant' : 'app'
 })
 </script>
 
@@ -48,15 +59,15 @@ const section = computed<Section | null>(() => {
   <Page :title="t('nav.settings')">
     <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <RouterLink
-      v-if="compact && section"
+      v-if="compact && section && !single"
       :to="{ name: 'settings' }"
-      class="flex min-h-11 items-center gap-1 self-start rounded-control border border-line bg-tile px-3 text-sm"
+      class="flex min-h-11 items-center gap-1 self-start rounded-full bg-fill px-3 text-sm"
     >
       <ChevronLeft :size="16" aria-hidden="true" />{{ t('settings.areas.label') }}
     </RouterLink>
-    <div class="grid items-start gap-3" :class="compact ? '' : 'grid-cols-[240px_minmax(0,1fr)]'">
+    <div class="grid items-start gap-3" :class="compact || single ? '' : 'grid-cols-[240px_minmax(0,1fr)]'">
       <nav
-        v-if="!compact || !section"
+        v-if="!single && (!compact || !section)"
         :aria-label="t('settings.areas.label')"
         class="glass flex flex-col gap-1 rounded-card p-2"
       >
@@ -76,7 +87,8 @@ const section = computed<Section | null>(() => {
         </RouterLink>
       </nav>
       <div v-if="section" class="flex max-w-4xl min-w-0 flex-col gap-3">
-        <template v-if="section === 'plant'">
+        <AppSettings v-if="section === 'app'" />
+        <template v-else-if="section === 'plant'">
           <GeneralSettings
             v-if="data"
             :title="t('settings.areas.plant')"

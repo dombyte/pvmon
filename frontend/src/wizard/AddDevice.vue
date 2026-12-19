@@ -64,22 +64,22 @@ function cancel(): void {
       <h2 class="text-lg font-semibold">{{ t('wizard.devices.add') }}</h2>
       <button
         type="button"
-        class="min-h-11 rounded-control border border-line bg-tile px-4 text-sm"
+        class="min-h-11 rounded-full bg-fill px-4 text-sm"
         @click="cancel"
       >
         {{ t('wizard.cancel') }}
       </button>
     </div>
-    <ol class="grid grid-cols-4 gap-2" :aria-label="t('wizard.steps.label')">
+    <ol class="flex gap-2" :aria-label="t('wizard.steps.label')">
       <li
         v-for="(s, i) in steps"
         :key="s"
-        class="min-w-0 border-t-4 pt-2 text-xs md:text-sm"
+        class="min-w-0 flex-auto border-t-4 pt-2 text-xs md:text-sm"
         :class="i <= step ? 'border-accent' : 'border-line text-ink-2'"
         :aria-current="i === step ? 'step' : undefined"
       >
-        <span class="block truncate" :class="i === step ? 'font-semibold' : ''">
-          {{ i + 1 }}. {{ s }}
+        <span class="block break-words" :class="i === step ? 'font-semibold' : ''">
+          <span class="block md:inline">{{ i + 1 }}.</span> {{ s }}
         </span>
       </li>
     </ol>
@@ -110,7 +110,7 @@ function cancel(): void {
       <SaveStep @saved="emit('saved')" />
       <button
         type="button"
-        class="min-h-11 self-start rounded-control border border-line bg-tile px-4 text-sm"
+        class="min-h-11 self-start rounded-full bg-fill px-4 text-sm"
         @click="another"
       >
         {{ t('wizard.add.another') }}
@@ -119,7 +119,7 @@ function cancel(): void {
     <div v-if="step > 1" class="flex justify-between gap-2 border-t border-line pt-3">
       <button
         type="button"
-        class="min-h-11 rounded-control border border-line bg-tile px-4 text-sm"
+        class="min-h-11 rounded-full bg-fill px-4 text-sm"
         @click="step--"
       >
         {{ t('wizard.back') }}

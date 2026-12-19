@@ -998,7 +998,7 @@ There is exactly one role: `admin`. Reading needs no login by default. Everythin
 | Audit | logins (success and failure), logout, config changes (diff without secrets), user and token changes, setup, imports. `storage.retention` controls retention |
 | Transport | The app serves HTTP. External access is allowed only behind a reverse proxy with TLS. The app sends HSTS when it is served via HTTPS. Trusted proxies are configured explicitly (`app.trusted_proxies`) |
 | Headers | `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` |
-| Devices | Every outgoing request has a timeout. HTTP drivers do not follow redirects to other hosts. TLS to devices verifies certificates, unless `insecure_tls: true` is set per device |
+| Devices | Table on wide screens, stacked rows otherwise: state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile (translated names) in one table, one column per meter and one row per channel; phones list them per meter. Channels without a value are listed in a folded section. Netting check for grid meters. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
 | Privacy | No telemetry. No outgoing connections except to configured devices |
 
 **Limitation.** With `public_read: true`, anyone on the LAN can read energy data. The WebSocket origin check does not prevent DNS rebinding. Exposure to the internet requires an authenticating reverse proxy or `public_read: false`.
@@ -1019,7 +1019,7 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
 - `@lucide/vue` is the only icon source. The logo is the brand mark, not an icon: a ring in the PV, battery and grid colours around a house in the home colour.
 - Until the first site model or a load error arrives, the logo ring replaces the page. It swings once every 1.4 s. It does not move with `prefers-reduced-motion`. Screen readers get a "Loading" status.
 - Apache ECharts is imported tree-shaken from `echarts/core` through an own composable. There is no `vue-echarts`.
-- Inter is self-hosted via `@fontsource-variable/inter`.
+- The UI uses the system font of the device. It loads no web font.
 - There is no VueUse and no date library. `matchMedia`, `ResizeObserver`, `Intl` and a small local-date helper cover these needs.
 - Quality tools: `vue-tsc` with TypeScript 6.x, ESLint (incl. vue-i18n rules), knip, Vitest + Vue Test Utils + happy-dom, Playwright + axe.
 
@@ -1029,29 +1029,30 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
   - no top bar; every page carries its title and starts a little below the status bar
   - safe-area insets for the notch and the home indicator
   - no page zoom by pinch or double tap, and no page scroll bar
-  - a bottom navigation docked to the screen edge (full width, top edge only, items above the home indicator and inset from the rounded display corners)
-  - 5 items: Overview, Day view, History, Reports, More
-  - More opens a small popover above the bar: Devices, Status, Settings and the status card. A close button, a click beside it or Escape closes it
+  - a bottom navigation docked to the screen edge (full width, top edge only, items above the home indicator and inset from the rounded display corners). The active item has a rounded accent bar on its top edge
+  - 5 items: Overview, Day view ("Day"), History, Reports, More
+  - More opens a small popover above the bar: Devices, Status, Settings, one plain row each. The page is not dimmed. A tap beside it or Escape closes it. The More item is marked on these three pages
 - Otherwise the desktop layout applies.
-- **Desktop:** the sidebar is 248 px wide and has the full viewport height. A button at its top collapses it to 84 px with icons only (per browser). Navigation is at the top. The status card (version, admin login/logout, language, theme) is at the bottom and shows only in the wide sidebar. Only the content area scrolls. Content has no maximum width.
+- **Desktop:** the sidebar is 232 px wide and has the full viewport height. It shows the logo ring and name, the navigation and, at the bottom, a button that collapses it to 72 px with icons only (per browser). Only the content area scrolls. Content is at most 1600 px wide and centered.
 - The **phone variant of the flow** applies only when the pointer is coarse **and** the width is below 768 px. Tablets get the desktop components in the compact shell.
-- The header has the data quality button at its right: five rising bars that fill with the percentage of expected 15-minute values (`GET /api/v1/quality`) of the days on screen, today by default. Levels: excellent from 95 %, good from 80 %, patchy from 60 %, else poor. Its popover says what the percentage covers and has lists of one row shape: each meter with "complete" or its missing and estimated time, the devices with their last poll (the only place with the online count) and the time of the newest poll. A footnote explains "estimated". Pages have no own time stamp or quality card.
+- The header has the data quality button at its right: five rising bars that fill with the percentage of expected 15-minute values (`GET /api/v1/quality`) of the days on screen, today by default. Levels: excellent from 95 %, good from 80 %, patchy from 60 %, else poor. Its popover opens under the button (a bottom sheet on phones), says what the percentage covers and has lists of one row shape: each meter with "complete" or its missing and estimated time, the devices with their last poll (the only place with the online count) and the time of the newest poll. A footnote explains "estimated". Pages have no own time stamp or quality card.
+- Dialogs on phones (data quality, breakdown, history range, report period and export) are bottom sheets with a grab handle and a "Done" button. The calendar dialog is such a sheet in the whole compact layout. Wide windows show a close button.
 - Every page renders inside one `Page` component (padding and a header of fixed height). Page controls are in the content, never in the header. The header scrolls with the content. Cards use one `Card` component.
-- Breakpoints: 768 px (compact), 1024 px (two-column cards), 1280 px (two columns on the overview).
+- Breakpoints: 768 px (compact), 1024 px (two-column cards), 1280 px (two columns on the overview). Cards in one row have the same columns and height. A card that is alone in its row uses the full width.
 
 ### 11.3 Pages
 
 | Page | Content | Driven by |
 | --- | --- | --- |
-| Overview | Desktop: energy flow over the 14-day PV vs consumption trend, beside them, in a column of 520 px that grows with large figures up to 610 px, KPI tiles today over the energy table (today / month / year / total; a House row when the site has loadpoints). One column below 1280 px. Phone: "Power now" balance bars, 4 KPI tiles, energy card with period tabs, last 7 days list | capabilities |
-| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. Date from the calendar picker. Day summary (per meter when split) with self-sufficiency and self-consumption. A switch changes between Power (the charts above) and Energy. Energy shows tiles (PV, consumption, self-sufficiency, self-consumption), running totals over the day, the sources of the consumption per hour (≈), where the consumption came from and where the PV went (≈, the method of the report, 12), and the figures of the day: 15-minute peaks of PV and consumption, SoC range, full battery cycles (only when every battery has a capacity) and the lowest load before 06:00. The running totals end at the first slot without data, with a note. Series toggles above the charts on desktop, below them on phones. On desktop the report link is in the date row | series catalogue |
-| History | day / month / year bars per series with range picker (11.8) above the cards; series toggles as in the day view; the selected period under the chart. With loadpoints, House and one part per category are stacked in place of the consumption bar. A period without house value shows the consumption bar. A second chart under the bars has self-sufficiency (solid) and self-consumption (dashed, only with PV) per period. The selected period and the range sum show both | series catalogue, `data_since` |
-| Reports | period presets, one date range picker, comparison select and PDF/CSV download (blob, errors shown in the page) in one card, beside the preview from 1024 px. Large energy flow bars. The period table is folded until opened; phones fold the tables too. The missing and estimated days of the report are in the data quality popover | capabilities |
-| Devices | List with state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile, grouped (AC, DC/strings, battery, temperature), and the netting check for grid meters. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
+| Overview | Desktop: two rows of two columns (1.6 : 1) from 1280 px. Row 1: the energy flow (with the total power under its title) and the list "Today" (every series of the site, a thin bar under each ratio). Row 2: the 14-day PV vs consumption trend and the energy table (month / year / total). A House row when the site has loadpoints. One column below 1280 px. Phone: "Power now" balance bars, period tabs (today / month / year / total) over the energy list, last 7 days list | capabilities |
+| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. Date from the calendar picker. Day summary (per meter when split) with self-sufficiency and self-consumption. Each power chart has its own card, with the day summary beside them from 1024 px. A switch changes between Power (the charts above) and Energy. Energy shows tiles (PV, consumption, self-sufficiency, self-consumption), running totals over the day, the sources of the consumption per hour (≈), where the consumption came from and where the PV went (≈, the method of the report, 12), and the figures of the day: 15-minute peaks of PV and consumption, SoC range, full battery cycles (only when every battery has a capacity) and the lowest load before 06:00. The running totals end at the first slot without data, with a note. The view switch is the first control, full width on phones. Series toggles above the cards on desktop, below the charts on phones | series catalogue |
+| History | day / month / year bars per series with range picker (11.8) above the cards; series toggles at the top of the chart card. The energy chart has two columns per period: PV and consumption. With loadpoints, House and one part per category are stacked in place of the consumption bar. A period without house value shows the consumption bar. A second chart has the grid: import up, feed-in down and paler. A third chart has self-sufficiency (solid) and self-consumption (dashed, only with PV) per period. The range sum is beside the charts from 1280 px. When the bars do not fit and the chart scrolls, the value axes are on the right, where the scroll starts. The selected period is in a card below: tiles for PV, consumption and the ratios, a list for the other series. Both show the ratios | series catalogue, `data_since` |
+| Reports | one control bar: preset select, date range picker, comparison select with the compared days, PDF/CSV download (blob, errors shown in the page). Phones: a period button (the preset, or the range) and an "Export" button, each opens a sheet; the sheet lists the presets as rows with a check mark. Under the buttons, one line shows the range and the comparison. Below 400 px the Export button shows only its icon. With a comparison, each key figure shows a solid bar (this period), a hatched bar (compared period), the old value and the change. When no day has data in both periods, one note replaces the bars. A legend names both periods. The energy flows are two cards side by side from 1024 px, each with one stacked bar and a row per part. The period table is folded until opened; phones fold the tables too. The missing and estimated days of the report are in the data quality popover | capabilities |
+| Devices | A table from tablet width, a list on phones, with state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile, grouped (AC, DC/strings, battery, temperature), and the netting check for grid meters. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
 | Status | One row per device with its generic level per day (worst of `fault` > `offline` > `notice` > `ok` > `none`), the current level with its start time, and the live connection state. Hover on a day (desktop) shows how long each level lasted that day (the device page does the same per register message). Desktop shows 30 or 90 days (per browser, shared with the device page); the compact layout shows 30. A day opens the device page on that day (`/devices/{id}?day=…#status`) | devices |
-| Settings (admin) | five areas, beside each other on desktop and as a list in the compact layout: plant (name, default poll interval, offline time, public read), devices and meters (one list, edit per device, add device 11.14), access (users with the password typed twice, API tokens), data and backup (retention, backups), audit log. Common values are buttons, "custom" takes any other | config API |
+| Settings | areas beside each other on desktop and as a list in the compact layout. "App" is open without a login when data is public, then without the list of areas: language, theme, version with update check, login and logout. The other five need an admin: plant (name, default poll interval, offline time, public read), devices and meters (one list, edit per device, add device 11.14), access (users with the password typed twice, API tokens), data and backup (retention, backups), audit log. Common values are buttons, "custom" takes any other | config API |
 
-The phone "More" tab contains Devices, Status, Settings, and the device count, version, language and theme.
+The phone "More" menu contains Devices, Status and Settings.
 
 ### 11.4 Capability-driven widgets
 
@@ -1078,32 +1079,33 @@ defineWidget({
 
 ### 11.6 Phone "Power now"
 
-- The card header has the title. If a battery exists, it also has a **SoC chip** (battery icon + capacity-weighted SoC). A tap on the chip opens the battery breakdown. The SoC appears nowhere else on the phone overview.
-- The card has two rows. **"From"** shows the sources (PV, battery discharging, grid import). **"To"** shows the sinks (loadpoint categories, house, battery charging, grid export). Each row shows its total in kW.
+- The card header has the title, with the total power under it once. The total is the sum of the sources. If a battery exists, the header also has the **SoC** (a battery filled to the capacity-weighted SoC, amber below 30 %, red below 15 %, and the value). A tap on it opens the battery breakdown. The SoC appears nowhere else on the phone overview.
+- The card has two rows. **"From"** shows the sources (PV, battery discharging, grid import). **"To"** shows the sinks (loadpoint categories, house, battery charging, grid export). Rows have no own totals.
 - Each row is **one shared bar**, 28 px high and as wide as the card. The bar is rounded only at its outer ends (radius 8, `overflow: hidden`). Segments are flat role colours separated by 2 px gaps. They have no borders and no gradients.
 - The segment width is its share of the row total in percent (`flex-grow = share × 100`). Both rows therefore always span 100 %. This holds for any number of segments and any power, including totals below 1 kW and single-segment rows.
-- A segment shows only an icon (16 px, stroke in a dark tone of the role colour). A segment narrower than 26 px shows nothing.
-- Below each bar, one wrapping line lists all items: dot, name, value. Every item is tappable (target ≥ 24 px) and opens the breakdown.
+- A segment shows only an icon (16 px, stroke in a dark tone of the role colour). A segment is at least 20 px wide; below 26 px its icon is 12 px. The stacked bars of the day view and the reports follow the same rule.
+- Below each bar, a grid of three columns lists all items: role icon and name, the value under them. Every item is tappable (target ≥ 24 px) and opens the breakdown.
 - Battery and grid switch rows with their sign. A value of 0 W is not shown as a segment, but it stays in the list as "0 W".
 - Breakdowns of battery and grid show magnitudes with their direction ("charging" / "discharging", "import" / "export") instead of a sign. This matches the rows.
 - A tap on a bar segment opens the breakdown of that item, like its list entry.
 - The height is fixed. Each list keeps room for every item that it can ever show (battery and grid in both rows, widest value). The card therefore never changes height with the live values, and nothing below it moves.
-- The title is a toggle (`aria-expanded`, chevron) that folds the card to the bars. Totals and lists slide away. The row titles "From" and "To" with their icons and the SoC chip stay. A second tap unfolds the card. Nothing else folds the card. The browser remembers the choice.
+- The title is a toggle (`aria-expanded`, chevron) that folds the card to the bars. The lists slide away. The total, the row titles "From" and "To" and the SoC stay. A second tap unfolds the card. Nothing else folds the card. The browser remembers the choice.
 - A breakdown dialog takes the focus itself. When the user opens it by tap, it shows no focus ring.
 
 ### 11.7 Charts (ECharts)
 
 - Every chart is interactive. Hover (mouse) or tap (touch) shows a tooltip with all visible series of that point. A second tap elsewhere moves the tooltip. A tap outside closes it.
 - Day view: the crosshair is synchronised across all power charts. The tooltip shows the 15-minute slot with the averages (min–max of PV when its band is on).
-- History: the crosshair is synchronised across the bar and the ratio chart.
+- History: the crosshair is synchronised across the energy, grid and ratio charts.
 - Tooltip rows carry the colour dot of their series.
-- There is no chart zoom or drag-to-pan anywhere (desktop and phone). On phones, a horizontal swipe scrolls bar charts when the range does not fit. The minimum bar slot is 18 px for days, 26 px for months and 40 px for years. The initial position is at the newest value.
+- There is no chart zoom or drag-to-pan anywhere (desktop and phone). On phones, a horizontal swipe scrolls bar charts when the range does not fit. The minimum bar slot is 18 px for days, 24 px for months and 40 px for years. The initial position is at the newest value.
 - Series toggles are chips. Hidden series do not count in axis scaling.
 - Periods without data leave a gap and say "no data" in the tooltip, never 0.
 - Overview trend: hover shows the day. A click or tap pins the day below the chart (the others are dimmed) with "Day view" and, for finished days, "Open day report". A tap never navigates directly. The tooltip holds no links.
 - Colours come from role tokens. Loadpoint categories have their own tokens: wallbox `--ev`, `--heatpump`, `--heater`, `--other`. A theme switch re-registers the ECharts theme at runtime.
+- A series mark is a filled dot. Feed-in and battery charging have a ring: energy given away or stored.
 - Loadpoints are named by category only ("Wallbox"), never with a count. Only the live flow shows the count.
-- All controls look the same. The user chooses every date in the themed calendar dialog (Monday first, keyboard navigation, bottom sheet in the compact layout). A date range uses one dialog: the range shows as a continuous band, with a preview up to the hovered or focused cell after the first pick. Every select uses the themed select field (button + listbox popup in the theme, keyboard and type-ahead, fixed-positioned so that cards never cover it). Selected toggles are tinted with the accent.
+- All controls look the same. The user chooses every date in the themed calendar dialog (Monday first, keyboard navigation, bottom sheet in the compact layout). A date range uses one dialog: the range shows as a continuous band, with a preview up to the hovered or focused cell after the first pick. Every select uses the themed select field (button + listbox popup in the theme, keyboard and type-ahead, fixed-positioned so that cards never cover it). A segmented control is a filled track with the chosen segment raised. Other selected items are tinted with the accent. Buttons are filled pills.
 - Motion is short and subtle. It is off with `prefers-reduced-motion`. These motions exist:
   - pages fade in
   - popups and dialogs rise in
@@ -1127,11 +1129,12 @@ defineWidget({
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--bg` | `#f3f4f6` | `#0c0e12` |
+| `--bg` | `#eef0f5` | `#0b0c10` |
 | `--ink` / `--ink-2` | `#0b0f17` / `#566070` | `#e8eaee` / `#9aa3b2` |
-| `--card` (glass) | `rgba(255,255,255,.78)` | `rgba(24,27,33,.78)` |
-| `--tile` | `#ffffff` | `#1a1d23` |
+| `--card-solid` (cards) | `#ffffff` | `#17191f` |
+| `--tile` | `#ffffff` | `#1d2027` |
 | `--line` | `rgba(11,15,23,.08)` | `rgba(255,255,255,.08)` |
+| `--fill` (pills, segmented tracks) | `rgba(118,118,128,.12)` | `rgba(118,118,128,.26)` |
 | `--well` | `rgba(11,15,23,.035)` | `rgba(255,255,255,.03)` |
 | `--pv` | `#e49b0f` | `#fbbf24` |
 | `--grid` | `#3b82f6` | `#60a5fa` |
@@ -1139,15 +1142,16 @@ defineWidget({
 | `--home` | `#8b5cf6` | `#a78bfa` |
 | `--ev` (loadpoints) | `#06b6d4` | `#22d3ee` |
 | `--accent` | `#2563eb` | `#60a5fa` |
+| `--accent-ink` (accent text on tints) | 80 % `--accent`, 20 % `--ink` | same |
 
 **Rules (MUST):**
 
-- The style is modern and calm: flat surfaces, one soft shadow (`0 12px 32px -18px`), 1 px hairline borders. Do not use gloss, highlights, bevels, inner shadows, gradients on controls or bars, or stacked shadows.
-- Use glass only on cards and navigation (`backdrop-filter: blur(16px)`). Never put glass on glass. Use an opaque surface with `prefers-reduced-transparency` or without `backdrop-filter` support.
+- The style is modern and calm: flat neutral surfaces, one soft shadow (`0 1px 2px`), 1 px hairline borders. Colour is in marks, icons and bars. Do not use gloss, highlights, bevels, inner shadows, gradients on controls or bars, or stacked shadows. The one exception is the hatched bar of a compared period in reports.
+- Cards and the sidebar are opaque. Only the bottom navigation is translucent (`backdrop-filter`), and it is opaque with `prefers-reduced-transparency`.
 - **Rounded containers never get a coloured border.** Colour accents are flat fills or straight, inset lines.
 - Use colours only from tokens, never hex in components. Use role colours for marks and icons, not for body text.
 - Text contrast is at least 4.5:1 (3:1 from 24 px) against the worst background point.
-- Type is Inter with tabular numbers everywhere. The scale is 12 / 13 / 14 / 16 / 22 / 28 px. Radii are 8 (bars, chips inside), 12 (controls), 16–20 (cards) and 999 (pills). Spacing is in steps of 4.
+- Type is the system font with tabular numbers everywhere. The scale is 12 / 13 / 14 / 16 / 22 / 28 px, with 11 px bar labels and a 30 px page title in the compact layout. Radii are 8 (bars, chips inside), 12 (controls), 16 (cards) and 999 (pills). Spacing is in steps of 4.
 - The UI has a light and a dark theme. The default follows the OS. The browser stores the user choice (and the user profile when logged in).
 
 ### 11.10 Language and formatting
@@ -1176,7 +1180,7 @@ defineWidget({
   - If the server version differs from the own version of the UI, a banner shows "New version x – reload". The server was updated and the open page is old. The user can dismiss the banner for that version.
   - The version is always the answer of the server and is never cached. A waiting or expired worker therefore never shows the banner.
   - When the user accepts the banner, the client fetches the newest worker. It reloads only when that worker carries a UI other than the open one. Otherwise it shows "could not be loaded yet". This prevents a reload loop.
-  - "Check for updates" next to the version asks at once and answers in place (up to date, new version, development build, server not reachable).
+  - "Check for updates" next to the version (Settings, App) asks at once and answers in place (up to date, new version, development build, server not reachable).
   - The UI has no internet access. It does not look up new releases (privacy, section 14).
   - Binary, UI and docs share one version `<tag>-<short commit>` (AGENTS.md section 8). A `dev` build never reports an update.
 

@@ -113,18 +113,19 @@ test('phone bar holds the daily pages, the rest is under More', async ({ page },
   await mockServer(page, setups.r4!)
   await page.goto('/')
   const bar = page.getByRole('navigation', { name: 'Navigation', exact: true })
-  await expect(bar.getByRole('link')).toHaveText(['Übersicht', 'Tagesverlauf', 'Verlauf', 'Berichte'])
+  await expect(bar.getByRole('link')).toHaveText(['Übersicht', 'Tag', 'Verlauf', 'Berichte'])
   const more = bar.getByRole('button', { name: 'Mehr' })
   await more.click()
   await page.getByRole('link', { name: 'Geräte' }).click()
   await expect(page.getByRole('heading', { name: 'Geräte', level: 1 })).toBeVisible()
   // The popover closes on navigation; its item stays marked on its pages.
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(more).toHaveClass(/toggle-on/)
+  await expect(more).toHaveClass(/tab-on/)
   await more.click()
+  await page.getByRole('link', { name: 'Einstellungen' }).click()
   await page.getByRole('button', { name: /^Sprache: Deutsch/ }).click()
   await page.getByRole('option', { name: 'English' }).click()
-  await expect(page.getByRole('heading', { name: 'Devices', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible()
 })
 
 test('power now folds to bars and opens a breakdown without a focus ring', async ({ page }, info) => {
@@ -140,19 +141,19 @@ test('power now folds to bars and opens a breakdown without a focus ring', async
   await card.getByRole('button', { name: /^Wallbox \d/ }).last().tap()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Schließen' })).not.toBeFocused()
-  await dialog.getByRole('button', { name: 'Schließen' }).tap()
+  await expect(dialog.getByRole('button', { name: 'Fertig' })).not.toBeFocused()
+  await dialog.getByRole('button', { name: 'Fertig' }).tap()
 
   // Battery and grid spell out their direction instead of a sign.
   await card.getByRole('button', { name: /Ladestand der Batterie/ }).tap()
   await expect(dialog.getByRole('definition').first()).toHaveText(/^entlädt\s+1,2\s*kW$/)
   await expect(dialog.getByRole('definition').filter({ hasText: /−|-\d/ })).toHaveCount(0)
-  await dialog.getByRole('button', { name: 'Schließen' }).tap()
+  await dialog.getByRole('button', { name: 'Fertig' }).tap()
 
   // A bar segment opens its breakdown too, and does not fold the card.
   await card.getByRole('button', { name: /^PV \d/ }).first().tap()
   await expect(dialog.getByRole('heading', { name: 'PV' })).toBeVisible()
-  await dialog.getByRole('button', { name: 'Schließen' }).tap()
+  await dialog.getByRole('button', { name: 'Fertig' }).tap()
   await expect(card.getByText('Wallbox', { exact: true }).first()).toBeVisible()
 
   // Only the title button folds: row titles and the battery chip stay, values go.
@@ -163,7 +164,8 @@ test('power now folds to bars and opens a breakdown without a focus ring', async
   await expect(unfold).toHaveAttribute('aria-expanded', 'false')
   await expect(card.getByText('Woher')).toBeVisible()
   await expect(card.getByText('Wohin')).toBeVisible()
-  await expect(card.getByText('5,5 kW').first()).toBeHidden()
+  // The total stays when the values fold away.
+  await expect(card.getByText(/^gesamt 5,5\s*kW$/)).toBeVisible()
   await expect(card.getByRole('button', { name: /^Wallbox \d/ })).toHaveCount(1) // the segment
   await expect(card.getByRole('button', { name: /Ladestand der Batterie/ })).toBeVisible()
   await expect.poll(async () => (await card.boundingBox())!.height).toBeLessThan(tall - 40)
@@ -174,10 +176,11 @@ test('power now folds to bars and opens a breakdown without a focus ring', async
 })
 
 test('manual update check answers in place', async ({ page }, info) => {
-  test.skip(info.project.name !== 'desktop', 'the sidebar card')
+  test.skip(info.project.name !== 'desktop', 'one layout is enough')
   let server = '1.0.0-e2e'
   await mockServer(page, setups.r4!, { version: () => server })
-  await page.goto('/')
+  // Open without a login: language, theme, version and update check.
+  await page.goto('/settings?section=app')
   const check = page.getByRole('button', { name: 'Nach Updates suchen' })
   await check.click()
   await expect(page.getByRole('status').filter({ hasText: 'ist aktuell' })).toBeVisible()
@@ -190,21 +193,22 @@ test('manual update check answers in place', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Hinweis schließen' }).click()
   await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toHaveCount(0)
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Übersicht', level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Einstellungen', level: 1 })).toBeVisible()
   await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toHaveCount(0)
 })
 
 
 // A notched phone (iPhone 15: 393 × 852, insets 59 / 34). Chromium has no real insets, so
 // the test sets the inset variables and draws the island and the home indicator.
-for (const path of ['/', '/day?date=2026-11-18', 'more']) {
+for (const path of ['/', '/day?date=2026-11-18', 'more', 'banner']) {
   test(`notch ${path}`, async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'compact layout only')
     await page.setViewportSize({ width: 393, height: 852 })
-    await mockServer(page, setups.r4!)
-    await page.goto(path === 'more' ? '/' : path)
+    await mockServer(page, setups.r4!, path === 'banner' ? { version: () => '1.1.0-e2e' } : {})
+    await page.goto(path === 'more' || path === 'banner' ? '/' : path)
     await expect(page.locator('h1')).toBeVisible()
     if (path === 'more') await page.getByRole('button', { name: 'Mehr' }).click()
+    if (path === 'banner') await expect(page.getByText(/^Neue Version/)).toBeVisible()
     if (path.startsWith('/day')) {
       await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
       await expect(page.locator('[role="img"] svg')).toHaveCount(3)

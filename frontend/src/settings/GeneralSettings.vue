@@ -42,17 +42,17 @@ const labels: Record<SettingKey, () => string> = {
   'storage.backup_interval': () => t('settings.general.backupInterval'),
   'storage.max_backups': () => t('settings.general.maxBackups'),
 }
-const unitText: Record<Unit, () => string> = {
+const unitText: Record<Unit, (n: number) => string> = {
   s: () => t('settings.units.s'),
   m: () => t('settings.units.m'),
   h: () => t('settings.units.h'),
-  d: () => t('settings.units.d'),
-  y: () => t('settings.units.y'),
+  d: (n) => t('settings.units.d', n),
+  y: (n) => t('settings.units.y', n),
 }
 /** "15 min" for "15m". */
 const option = (v: string) => ({
   value: v,
-  label: `${v.slice(0, -1)} ${unitText[v.slice(-1) as Unit]()}`,
+  label: `${v.slice(0, -1)} ${unitText[v.slice(-1) as Unit](Number(v.slice(0, -1)))}`,
 })
 /** Common values per setting; "custom" takes any other. */
 const choices: Partial<Record<SettingKey, { units?: Unit[]; values: string[] }>> = {

@@ -5,6 +5,7 @@
   "nav": {
     "overview": "Overview",
     "day": "Day view",
+    "dayShort": "Day",
     "history": "History",
     "reports": "Reports",
     "devices": "Devices",
@@ -17,7 +18,7 @@
     "expand": "Expand menu"
   },
   "pages": {
-    "placeholder": "This page is not built yet.",
+    "placeholder": "This page does not exist.",
     "notFound": "Page not found"
   },
   "sidebar": {
@@ -65,6 +66,7 @@
     "unknown": "Unexpected error."
   },
   "common": {
+    "done": "Done",
     "close": "Close",
     "confirm": "{action} – sure?",
     "loading": "Loading"
@@ -107,7 +109,8 @@
     "to": "To",
     "socChip": "{value} battery state of charge, show breakdown",
     "expand": "Power now: show values",
-    "collapse": "Power now: bars only"
+    "collapse": "Power now: bars only",
+    "sum": "total {value}"
   },
   "energy": {
     "title": "Energy",
@@ -214,6 +217,7 @@
     "baseLoad": "Base load at night"
   },
   "devices": {
+    "metersHead": "Meters",
     "meters": "Meters: {list}",
     "unverified": "Profile untested",
     "unverifiedLong": "Profile untested – please record a dump with “pvmon dump” and check the values.",
@@ -235,7 +239,23 @@
     "lastPoll": "Last poll",
     "took": "{ms} ms",
     "failedAfter": "failed after {ms} ms",
-    "every": "every {n} s"
+    "every": "every {n} s",
+    "channel": {
+      "power": "Power",
+      "energy_in": "Energy in",
+      "energy_out": "Energy out",
+      "session_energy": "Session energy",
+      "soc": "State of charge",
+      "voltage": "Voltage",
+      "current": "Current",
+      "allowed_current": "Allowed current",
+      "frequency": "Frequency",
+      "pf": "Power factor",
+      "state": "State"
+    },
+    "channels": "Readings",
+    "meter": "Meter",
+    "emptyChannels": "Without a value"
   },
   "status": {
     "subtitle": "Worst state per device and day, last {n} days. A day opens the messages of the device.",
@@ -296,7 +316,6 @@
     },
     "comparedWith": "Compared with {range}.",
     "matched": "Compared with {range}, only the {n} days with data in both periods.",
-    "flows": "Energy flows",
     "sources": "Where the consumption came from",
     "pvSplit": "Where the PV energy went",
     "solar": "Solar",
@@ -332,7 +351,12 @@
     "estimates": "≈ marks estimates from 15-minute values; the PDF explains the calculation on its last page.",
     "tableRows": "{n} rows · tap to expand",
     "daysWithData": "Days with data",
-    "fallbackShort": "Days using the daily balance"
+    "fallbackShort": "Days using the daily balance",
+    "presetLabel": "Preset",
+    "export": "Export",
+    "comparedTo": "compared with",
+    "before": "before {value}",
+    "noCompareData": "No data for the compared period {range}."
   },
   "date": {
     "prevMonth": "Previous month",
@@ -395,7 +419,8 @@
     "objects": {
       "file": "config.yaml",
       "unreadable": "Secret could not be decrypted, enter it again: {paths}",
-      "export": "Export config.yaml"
+      "export": "Export config.yaml",
+      "card": "Device {id}"
     },
     "users": {
       "title": "Users",
@@ -441,7 +466,9 @@
       "data": "Data and backup",
       "dataHelp": "Retention and backups",
       "log": "Log",
-      "logHelp": "Changes of the last 30 days"
+      "logHelp": "Changes of the last 30 days",
+      "app": "App",
+      "appHelp": "Language, theme, version and login"
     },
     "custom": "Custom",
     "customValue": "{name}: custom value",
@@ -450,12 +477,17 @@
       "s": "s",
       "m": "min",
       "h": "h",
-      "d": "days",
-      "y": "years"
+      "d": "day | days",
+      "y": "year | years"
     },
     "devices": {
       "count": "{n} device | {n} devices",
       "remove": "Remove device"
+    },
+    "app": {
+      "language": "Language",
+      "theme": "Theme",
+      "account": "Account"
     }
   },
   "wizard": {

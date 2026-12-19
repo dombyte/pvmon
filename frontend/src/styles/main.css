@@ -1,13 +1,11 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
 
 /* Graphite design system (spec 11.9). Components use these tokens only, never hex. */
 :root {
   color-scheme: light;
-  --bg: #f3f4f6;
+  --bg: #eef0f5;
   --ink: #0b0f17;
   --ink-2: #566070;
-  --card: rgb(255 255 255 / 0.78);
   --card-solid: #ffffff;
   --tile: #ffffff;
   --line: rgb(11 15 23 / 0.08);
@@ -24,22 +22,22 @@
 
   --other: #64748b;
   --accent: #2563eb;
+  --fill: rgb(118 118 128 / 0.12);
   --on-accent: #ffffff;
   --fault: #b91c1c;
   --notice: #b45309;
 
   --better: #047857;
-  --shadow: 0 12px 32px -18px rgb(11 15 23 / 0.35);
+  --shadow: 0 1px 2px rgb(20 24 40 / 0.06);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #0c0e12;
+  --bg: #0b0c10;
   --ink: #e8eaee;
   --ink-2: #9aa3b2;
-  --card: rgb(24 27 33 / 0.78);
-  --card-solid: #181b21;
-  --tile: #1a1d23;
+  --card-solid: #17191f;
+  --tile: #1d2027;
   --line: rgb(255 255 255 / 0.08);
   --well: rgb(255 255 255 / 0.03);
   --pv: #fbbf24;
@@ -54,23 +52,23 @@
 
   --other: #94a3b8;
   --accent: #60a5fa;
+    --fill: rgb(118 118 128 / 0.26);
   --on-accent: #0b0f17;
   --fault: #f87171;
   --notice: #fbbf24;
 
   --better: #34d399;
-  --shadow: 0 12px 32px -18px rgb(0 0 0 / 0.8);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #0c0e12;
+    --bg: #0b0c10;
     --ink: #e8eaee;
     --ink-2: #9aa3b2;
-    --card: rgb(24 27 33 / 0.78);
-    --card-solid: #181b21;
-    --tile: #1a1d23;
+    --card-solid: #17191f;
+    --tile: #1d2027;
     --line: rgb(255 255 255 / 0.08);
     --well: rgb(255 255 255 / 0.03);
     --pv: #fbbf24;
@@ -85,20 +83,24 @@
 
     --other: #94a3b8;
     --accent: #60a5fa;
+    --fill: rgb(118 118 128 / 0.26);
     --on-accent: #0b0f17;
     --fault: #f87171;
     --notice: #fbbf24;
 
     --better: #34d399;
-    --shadow: 0 12px 32px -18px rgb(0 0 0 / 0.8);
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
   }
+}
+
+:root {
+  --accent-ink: color-mix(in srgb, var(--accent) 80%, var(--ink));
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
-  --color-card: var(--card);
   --color-card-solid: var(--card-solid);
   --color-tile: var(--tile);
   --color-line: var(--line);
@@ -110,9 +112,10 @@
   --color-ev: var(--ev);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  --color-fill: var(--fill);
   --color-fault: var(--fault);
   --color-notice: var(--notice);
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 14px;
@@ -121,7 +124,7 @@
   --text-2xl: 28px;
   --radius-chip: 8px;
   --radius-control: 12px;
-  --radius-card: 18px;
+  --radius-card: 16px;
   --shadow-card: var(--shadow);
   --animate-swing: swing 1.4s cubic-bezier(0.6, 0.1, 0.4, 0.9) infinite;
   @keyframes swing {
@@ -141,7 +144,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Inter Variable', system-ui, sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -152,13 +155,47 @@ body {
   outline-offset: 2px;
 }
 
-/* Glass only on cards and navigation; opaque without support or on request. */
-/* A selected tab, preset or navigation item: tinted accent, readable in both schemes. */
+/* A selected preset or navigation item: tinted accent, readable in both schemes. */
 .toggle-on {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent-ink);
   font-weight: 600;
+}
+/* A segmented control: a filled track, the chosen segment raised. */
+.seg {
+  background: var(--fill);
+  border-radius: 999px;
+  padding: 2px;
+}
+.seg > button {
+  border-radius: 999px;
+}
+.seg > .toggle-on {
+  background: var(--card-solid);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  color: var(--ink);
+}
+
+/* Phone dialogs rise from the bottom edge, with a grab handle (spec 11.3). */
+dialog.bottom-sheet.bottom-sheet {
+  width: 100%;
+  max-width: none;
+  max-height: 85dvh;
+  margin: auto 0 0;
+  border-radius: 28px 28px 0 0;
+  padding-bottom: var(--safe-bottom);
+}
+dialog.bottom-sheet::before {
+  content: '';
+  display: block;
+  width: 36px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: var(--fill);
+}
+dialog.bottom-sheet::backdrop {
+  background: rgb(0 0 0 / 0.3);
 }
 
 /* A hidden chart series in a legend toggle. */
@@ -168,26 +205,11 @@ body {
   border-style: dashed;
 }
 
+/* Surfaces: cards, sidebar and sheets. The class keeps its name from the glass look. */
 .glass {
-  background: var(--card);
+  background: var(--card-solid);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass {
-    background: var(--card-solid);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass {
-    background: var(--card-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -214,20 +236,61 @@ body {
    No scroll bar: phones show their own while scrolling. */
 .compact-main {
   padding-top: 0.75rem;
-  padding-bottom: calc(5rem + var(--safe-bottom));
+  padding-bottom: calc(5.5rem + var(--safe-bottom));
   scrollbar-width: none;
 }
 .compact-main::-webkit-scrollbar {
   display: none;
 }
 /* The bottom bar is docked: full width, only a top edge, its items above the home
-   indicator and clear of the rounded display corners (side insets, at least 0.75 rem). */
+   indicator and clear of the rounded display corners. */
 .compact-nav {
-  border-width: 1px 0 0;
-  border-radius: 0;
-  box-shadow: none;
-  padding: 0.25rem max(0.75rem, var(--safe-right)) max(0.25rem, var(--safe-bottom))
-    max(0.75rem, var(--safe-left));
+  background: color-mix(in srgb, var(--card-solid) 88%, transparent);
+  border-top: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  padding: 0 max(0.75rem, var(--safe-right))
+    max(0.75rem, calc(var(--safe-bottom) * 0.5 + 0.25rem)) max(0.75rem, var(--safe-left));
+}
+@media (prefers-reduced-transparency: reduce) {
+  .compact-nav {
+    background: var(--card-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* A bar item; the active one carries a rounded accent bar on the top edge. */
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding-top: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.tab-on {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.tab-on::before {
+  content: '';
+  position: absolute;
+  inset: 0 14px auto;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+/* The current page in the sidebar. */
+.side-on {
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--accent-ink);
+  font-weight: 600;
 }
 
 /* No page zoom (pinch or double tap); charts handle their own gestures. touch-action is
@@ -392,7 +455,8 @@ dialog[open]::backdrop {
   animation: fade 0.2s ease-out;
 }
 /* The bottom sheet of the compact layout slides up as a whole. */
-dialog.sheet[open] {
+dialog.sheet[open],
+dialog.bottom-sheet[open] {
   animation: sheet 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 @keyframes fade {

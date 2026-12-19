@@ -117,7 +117,24 @@ test('the new token shows once and passwords are typed twice', async ({ page }) 
 
 test('admin pages need a login', async ({ page }) => {
   await mockServer(page, site)
-  await page.goto('/settings')
-  await expect(page).toHaveURL(/\/login\?next=\/settings$/)
+  // The settings themselves only offer what belongs to this browser.
+  await page.goto('/settings?section=app')
+  await expect(page.getByRole('heading', { name: 'App', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^Anlage/ })).toHaveCount(0)
+  await page.goto('/settings?section=plant')
+  await expect(page).toHaveURL(/\/login\?next=\/settings(\?|%3F)section(=|%3D)plant$/)
   await expect(page.getByRole('link', { name: 'Zurück zur Übersicht' })).toBeVisible()
+})
+
+test('retention choices name one year in the singular', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  await page.goto('/settings?section=data')
+  await expect(page.getByText('1 Jahr', { exact: true })).toBeVisible()
+  await expect(page.getByText('5 Jahre', { exact: true })).toBeVisible()
+})
+
+test('an unknown address says so', async ({ page }) => {
+  await mockServer(page, site)
+  await page.goto('/nope')
+  await expect(page.getByText('Diese Seite gibt es nicht.')).toBeVisible()
 })

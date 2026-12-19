@@ -2,10 +2,11 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLayout } from '@/layout/mode'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
+import Marker from '@/energy/Marker.vue'
 import SeriesChips, { type SeriesChip } from '@/components/SeriesChips.vue'
 import DateField from '@/components/date/DateField.vue'
 import type { EChartsCoreOption } from 'echarts/core'
@@ -237,16 +238,29 @@ const summary = computed(() =>
     <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <div v-if="site.model && date" class="flex flex-wrap items-center gap-2">
+      <div class="seg flex w-full md:w-auto" role="group" :aria-label="t('day.view')">
+        <button
+          v-for="v in views"
+          :key="v.id"
+          type="button"
+          class="min-h-10 flex-1 px-5 text-sm"
+          :class="view === v.id ? 'toggle-on' : 'text-ink-2'"
+          :aria-pressed="view === v.id"
+          @click="view = v.id"
+        >
+          {{ v.label }}
+        </button>
+      </div>
       <button
         type="button"
-        class="grid size-11 place-items-center rounded-control border border-line bg-tile"
+        class="grid size-11 place-items-center rounded-full bg-fill"
         :aria-label="t('day.previous')"
         @click="go(addDays(date, -1))"
       >
         <ChevronLeft :size="18" aria-hidden="true" />
       </button>
       <DateField
-        class="min-w-48 flex-1 sm:flex-none"
+        class="min-w-40 flex-1 sm:flex-none"
         :model-value="date"
         :label="t('day.pick')"
         :display="title"
@@ -257,7 +271,7 @@ const summary = computed(() =>
       />
       <button
         type="button"
-        class="grid size-11 place-items-center rounded-control border border-line bg-tile disabled:opacity-40"
+        class="grid size-11 place-items-center rounded-full bg-fill disabled:opacity-40"
         :aria-label="t('day.next')"
         :disabled="date >= today"
         @click="go(addDays(date, 1))"
@@ -266,32 +280,12 @@ const summary = computed(() =>
       </button>
       <button
         type="button"
-        class="min-h-11 rounded-control border border-line bg-tile px-4 text-sm disabled:opacity-40"
+        class="min-h-11 rounded-full bg-fill px-4 text-sm disabled:opacity-40"
         :disabled="date >= today"
         @click="go(today)"
       >
         {{ t('day.today') }}
       </button>
-      <div class="flex gap-1" role="group" :aria-label="t('day.view')">
-        <button
-          v-for="v in views"
-          :key="v.id"
-          type="button"
-          class="min-h-11 rounded-control border px-4 text-sm"
-          :class="view === v.id ? 'border-accent bg-accent/15 font-semibold' : 'border-line bg-tile'"
-          :aria-pressed="view === v.id"
-          @click="view = v.id"
-        >
-          {{ v.label }}
-        </button>
-      </div>
-      <RouterLink
-        v-if="date < today && !phone"
-        :to="{ name: 'reports', query: { from: date, to: date } }"
-        class="ml-auto flex min-h-11 items-center rounded-control bg-accent px-4 text-sm font-semibold text-on-accent"
-      >
-        {{ t('trend.openReport') }}
-      </RouterLink>
     </div>
     <DayEnergy
       v-if="site.model && date && view === 'energy'"
@@ -301,54 +295,62 @@ const summary = computed(() =>
       :soc="soc"
       :summary="summary"
     />
+    <!-- Above the grid, so both columns start level. -->
+    <SeriesChips
+      v-if="site.model && date && view === 'power' && !phone"
+      :chips="chipViews"
+      @toggle="toggle($event as Chip)"
+      @split="toggleSplit"
+    />
     <!-- Kept mounted: its charts share one crosshair group. -->
     <div
       v-show="view === 'power'"
       v-if="site.model && date"
-      class="grid flex-1 grid-cols-1 gap-3 min-[1024px]:grid-cols-[minmax(0,1fr)_320px]"
+      class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
     >
-      <Card class="flex min-w-0 flex-col">
-        <SeriesChips
-          v-if="!phone"
-          class="mb-3"
-          :chips="chipViews"
-          @toggle="toggle($event as Chip)"
-          @split="toggleSplit"
-        />
-        <p v-if="p.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
-        <div class="flex items-baseline justify-between">
-          <h2 class="font-semibold">{{ t('day.powerTitle') }}</h2>
-          <span class="text-xs text-ink-2">{{ t('day.powerUnit') }}</span>
-        </div>
-        <!-- The power chart takes the height the summary card leaves. -->
-        <div class="relative mt-2 min-h-64 flex-1">
-          <div ref="powerEl" class="absolute inset-0" role="img" :aria-label="summary" />
-        </div>
-        <div v-if="hasGrid" v-show="vis.grid">
-          <div class="mt-4 flex items-baseline justify-between gap-2">
+      <div class="flex min-w-0 flex-col gap-4">
+        <Card class="flex min-h-80 flex-1 flex-col">
+          <p v-if="p.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
+          <div class="flex items-baseline justify-between">
+            <h2 class="font-semibold">{{ t('day.powerTitle') }}</h2>
+            <span class="text-xs text-ink-2">{{ t('day.powerUnit') }}</span>
+          </div>
+          <!-- The power chart takes the height the summary card leaves. -->
+          <div class="relative mt-2 min-h-64 flex-1">
+            <div ref="powerEl" class="absolute inset-0" role="img" :aria-label="summary" />
+          </div>
+        </Card>
+        <Card v-if="hasGrid" v-show="vis.grid">
+          <div class="flex items-baseline justify-between gap-2">
             <h2 class="font-semibold">{{ t('day.gridTitle') }}</h2>
             <span class="text-xs text-ink-2">{{ t('day.gridUnit') }}</span>
           </div>
           <div ref="gridEl" class="mt-2 h-40 w-full" role="img" :aria-label="t('day.gridTitle')" />
-        </div>
-        <div v-if="hasBattery" v-show="vis.battery">
-          <div class="mt-4 flex items-baseline justify-between gap-2">
+        </Card>
+        <Card v-if="hasBattery" v-show="vis.battery">
+          <div class="flex items-baseline justify-between gap-2">
             <h2 class="font-semibold">{{ t('day.batteryTitle') }}</h2>
             <span class="text-xs text-ink-2">
               {{ hasSoc ? t('day.batteryUnitSoc') : t('day.batteryUnit') }}
             </span>
           </div>
-          <div ref="batteryEl" class="mt-2 h-40 w-full" role="img" :aria-label="t('day.batteryTitle')" />
-        </div>
+          <div
+            ref="batteryEl"
+            class="mt-2 h-40 w-full"
+            role="img"
+            :aria-label="t('day.batteryTitle')"
+          />
+        </Card>
         <SeriesChips
           v-if="phone"
-          class="mt-3"
           :chips="chipViews"
           @toggle="toggle($event as Chip)"
           @split="toggleSplit"
         />
-        <p class="mt-3 text-xs text-ink-2">{{ mode === 'desktop' ? t('day.hint') : t('day.hintTouch') }}</p>
-      </Card>
+        <p class="text-xs text-ink-2">
+          {{ mode === 'desktop' ? t('day.hint') : t('day.hintTouch') }}
+        </p>
+      </div>
       <Card :title="t('day.sum', { date: short })">
         <dl class="flex flex-col">
           <div
@@ -357,7 +359,7 @@ const summary = computed(() =>
             class="flex min-h-11 items-center justify-between border-t border-line first:border-t-0"
           >
             <dt class="flex items-center gap-2">
-              <span class="size-2.5 rounded-full" :style="{ background: `var(--${r.token})` }" />
+              <Marker :token="r.token" :series="r.series" />
               {{ r.name }}
             </dt>
             <dd class="font-semibold tabular-nums">{{ formatEnergy(sum(r.series), lang) }}</dd>
@@ -368,19 +370,11 @@ const summary = computed(() =>
             class="flex min-h-11 items-center justify-between border-t border-line"
           >
             <dt class="flex items-center gap-2">
-              <span class="size-2.5 rounded-full bg-ink-2" />
               {{ r.name }}
             </dt>
             <dd class="font-semibold tabular-nums">{{ formatPercent(sum(r.series), lang) }}</dd>
           </div>
         </dl>
-        <RouterLink
-          v-if="date < today && phone"
-          :to="{ name: 'reports', query: { from: date, to: date } }"
-          class="mt-3 flex min-h-11 items-center justify-center rounded-control border border-line bg-tile text-sm font-semibold"
-        >
-          {{ t('trend.openReport') }}
-        </RouterLink>
       </Card>
       <div class="sr-only">
         <table>

@@ -13,9 +13,9 @@ defineProps<{
 <template>
   <!-- One frame for every page: the header never changes its shape; page controls and
        everything else belong to the content below it. -->
-  <div class="flex min-h-full flex-col gap-3 px-4 pb-4 md:py-3 md:pr-5 md:pl-2">
+  <div class="mx-auto flex min-h-full w-full max-w-[1600px] flex-col gap-4 px-4 pb-4 md:px-5 md:py-3">
     <header class="flex min-h-12 shrink-0 items-center justify-between gap-3">
-      <h1 class="text-xl font-semibold">{{ title }}</h1>
+      <h1 class="text-[30px] leading-tight font-bold md:text-xl md:font-semibold">{{ title }}</h1>
       <HealthButton :range="range" :note="note" />
     </header>
     <slot />

@@ -88,3 +88,10 @@ describe('trendOption', () => {
     expect(tooltipHTML(point('2026-11-18', 6200), ['pv'], tokens, text)).not.toContain('unvollständig')
   })
 })
+
+describe('trend value axis', () => {
+  it('never steps below its one printed decimal', () => {
+    const o = trendOption([point('2026-11-19', 1)], ['pv'], tokens, text, { animate: false, selected: null })
+    expect((o as { yAxis: { minInterval: number } }).yAxis.minInterval).toBe(0.1)
+  })
+})

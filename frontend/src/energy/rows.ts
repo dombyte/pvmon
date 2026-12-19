@@ -47,24 +47,6 @@ export function energyRows(site: SiteModel): EnergyRow[] {
   return out
 }
 
-/** KPI tiles: PV, consumption, self-sufficiency, self-consumption, import, export. */
-export function kpiRows(rows: EnergyRow[], phone: boolean): EnergyRow[] {
-  const order = [
-    'site/pv',
-    'site/consumption',
-    'site/self_sufficiency',
-    'site/self_consumption',
-    'site/grid_in',
-    'site/grid_out',
-  ]
-  const picked = order
-    .map((n) => rows.find((r) => r.name === n))
-    .filter((r): r is EnergyRow => r !== undefined)
-  if (!phone) return picked
-  // Phone: four tiles, import instead of self-consumption.
-  return picked.filter((r) => r.name !== 'site/self_consumption').slice(0, 4)
-}
-
 /** The number of a value: Wh or percent, null when missing. */
 /**
  * Incomplete days of the values that have a number, sorted and unique. A value without

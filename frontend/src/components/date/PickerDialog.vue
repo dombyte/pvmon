@@ -4,6 +4,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
+import SheetDone from '@/components/SheetDone.vue'
 import { useLayout } from '@/layout/mode'
 
 defineProps<{
@@ -29,7 +30,7 @@ defineExpose({ show, close })
   <dialog
     ref="dialog"
     class="picker glass rounded-card p-0 text-ink"
-    :class="mode === 'compact' ? 'sheet mx-0 mt-auto mb-0 w-full max-w-none rounded-b-none' : 'm-auto w-80'"
+    :class="mode === 'compact' ? 'bottom-sheet' : 'm-auto w-80'"
     :aria-label="label"
     @click.self="close"
     @close="open = false"
@@ -38,6 +39,7 @@ defineExpose({ show, close })
       <div class="flex items-center justify-between">
         <h2 class="text-base font-semibold">{{ label }}</h2>
         <button
+          v-if="mode !== 'compact'"
           type="button"
           class="grid size-10 place-items-center rounded-control hover:bg-well"
           :aria-label="t('common.close')"
@@ -47,6 +49,7 @@ defineExpose({ show, close })
         </button>
       </div>
       <slot v-if="open" />
+      <SheetDone v-if="mode === 'compact'" @click="close" />
     </div>
   </dialog>
 </template>

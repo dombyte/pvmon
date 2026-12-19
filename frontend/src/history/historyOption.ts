@@ -1,3 +1,4 @@
+import { axisStep } from '@/charts/tokens'
 // ECharts option of the history bars (spec 11.7, 11.8). Pure: everything the chart shows
 // comes in as arguments, so it is tested without a DOM or ECharts.
 import type { EChartsCoreOption } from 'echarts/core'
@@ -8,6 +9,8 @@ import { isLoadPart, tokenOf, type HistoryKey, type PeriodPoint, type Ratio } fr
 
 export interface HistoryText {
   lang: Lang
+  /** Phones scroll to the newest period: the value axis stands on that side. */
+  axisRight?: boolean
   names: Record<HistoryKey, string>
   noData: string
   /** Note of a period with missing days; gets the formatted day list. */
@@ -28,6 +31,17 @@ const sideLeft = 44
 const bottomPad = 24
 const fullPercent = 100
 const dimmed = 0.45
+const outShade = 0.55
+
+const edgePad = 14
+
+/** Margins with room for the value axis on its side. */
+const margins = (right: boolean | undefined) => ({
+  // Half a label of the first period must fit on the side without the axis.
+  left: right ? edgePad : sideLeft,
+  right: right ? sideLeft : gridPad,
+})
+const side = (right: boolean | undefined) => (right ? 'right' : 'left')
 
 /** Tooltip body of one period: every visible series. */
 export function tooltipHTML(p: PeriodPoint, keys: HistoryKey[], t: Tokens, x: HistoryText): string {
@@ -72,14 +86,22 @@ export function historyOption(
 ): EChartsCoreOption {
   return {
     animation: animate,
-    grid: { left: sideLeft, right: gridPad, top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
+    grid: { ...margins(x.axisRight), top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
     // An incomplete period carries the same "*" as the energy table.
     xAxis: { type: 'category', data: points.map((p) => x.axis(p) + (p.missing.length ? '*' : '')) },
     yAxis: {
       type: 'value',
+      position: side(x.axisRight),
+      minInterval: axisStep,
+      // The grid chart is half as high: fewer lines.
+      splitNumber: keys.includes('gridIn') || keys.includes('gridOut') ? 2 : undefined,
       // A negative house value (meters disagree) stays visible below zero.
       min: (v: { min: number }) => Math.min(0, Math.floor(v.min)),
-      axisLabel: { formatter: (v: number) => formatNumber(v, x.lang, 1, 0) },
+      axisLabel: {
+        // Feed-in hangs below zero but is not negative; a negative house value is.
+        formatter: (v: number) =>
+          formatNumber(keys.includes('gridOut') ? Math.abs(v) : v, x.lang, 1, 0),
+      },
     },
     tooltip: {
       trigger: 'axis',
@@ -97,15 +119,30 @@ export function historyOption(
       stack: isStacked(k) ? 'load' : undefined,
       barMaxWidth,
       itemStyle: { color: t[tokenOf[k]] },
+      // Feed-in hangs below the import of its period, paler: one column per period.
+      barGap: k === 'gridOut' ? '-100%' : undefined,
       data: points.map((p, i) => {
         const v = barValue(p, k, keys)
         if (v === null) return null
-        const opacity = selected === null || selected === i ? 1 : dimmed
+        const out = k === 'gridOut'
+        const shade = out ? outShade : 1
+        const opacity = (selected === null || selected === i ? 1 : dimmed) * shade
         const round = !isStacked(k) || stackTop(p, keys) === k
-        const borderRadius = round ? [barRadius, barRadius, 0, 0] : 0
-        return { value: v / whPerKwh, itemStyle: { opacity, borderRadius } }
+        const ends = out ? [0, 0, barRadius, barRadius] : [barRadius, barRadius, 0, 0]
+        const borderRadius = round ? ends : 0
+        return { value: ((out ? -1 : 1) * v) / whPerKwh, itemStyle: { opacity, borderRadius } }
       }),
     })),
+  }
+}
+
+const gridKeys: HistoryKey[] = ['gridIn', 'gridOut']
+
+/** The bars of the energy chart and of the grid chart below it. */
+export function splitKeys(keys: HistoryKey[]): { main: HistoryKey[]; grid: HistoryKey[] } {
+  return {
+    main: keys.filter((k) => !gridKeys.includes(k)),
+    grid: keys.filter((k) => gridKeys.includes(k)),
   }
 }
 
@@ -124,10 +161,11 @@ export function ratioOption(
   const value = (v: number | null) => (v === null ? x.noData : formatPercent(v, x.lang))
   return {
     animation: animate,
-    grid: { left: sideLeft, right: gridPad, top: gridPad, bottom: gridPad, outerBoundsMode: 'none' },
+    grid: { ...margins(x.axisRight), top: gridPad, bottom: gridPad, outerBoundsMode: 'none' },
     xAxis: { type: 'category', data: points.map((p) => x.axis(p)), axisLabel: { show: false } },
     yAxis: {
       type: 'value',
+      position: side(x.axisRight),
       min: 0,
       max: fullPercent,
       interval: fullPercent / 2,

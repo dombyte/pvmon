@@ -32,7 +32,7 @@ function pick(id: string): void {
   <div class="flex flex-col gap-3">
     <button
       type="button"
-      class="flex min-h-14 items-center justify-between gap-2 rounded-control border border-line bg-tile px-4 text-left"
+      class="flex min-h-14 items-center justify-between gap-2 rounded-full bg-fill px-4 text-left"
       :aria-expanded="open"
       :aria-label="`${t('wizard.device.profile')}: ${chosen}`"
       @click="open = !open"
@@ -49,7 +49,7 @@ function pick(id: string): void {
         type="search"
         :aria-label="t('wizard.add.search')"
         :placeholder="t('wizard.add.search')"
-        class="min-h-11 rounded-control border border-line bg-tile px-3 text-base"
+        class="min-h-11 rounded-full bg-fill px-3 text-base"
       />
       <ul class="flex max-h-72 flex-col overflow-y-auto" tabindex="-1">
         <li v-for="p in found" :key="p.id">

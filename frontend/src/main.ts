@@ -1,4 +1,3 @@
-import '@fontsource-variable/inter'
 import { createPinia } from 'pinia'
 import { createApp, watch } from 'vue'
 import App from './App.vue'

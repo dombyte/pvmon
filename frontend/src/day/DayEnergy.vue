@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { BatteryMedium, House, Plug, Sun, Zap } from '@lucide/vue'
+import { figureLook } from '@/components/figureLook'
+import StatTile from '@/components/StatTile.vue'
 import Card from '@/components/Card.vue'
 import { useChart } from '@/charts/useChart'
 import type { EnergySeries, GaugeSeries, SiteModel } from '@/api/types'
@@ -38,20 +41,23 @@ const sum = (name: string) => numberOf(props.sums[name]?.values[0])
 
 const slots = computed(() => energySlots(props.buckets))
 const tiles = computed(() => {
-  const energy = (name: string) => formatEnergy(sum(name), lang.value)
-  const percent = (name: string) => {
+  const energy = (name: string, label: string, look: keyof typeof figureLook) => ({
+    label,
+    ...figureLook[look],
+    value: formatEnergy(sum(name), lang.value),
+    meter: null,
+  })
+  const percent = (name: string, label: string, look: keyof typeof figureLook) => {
     const v = sum(name)
-    return v === null ? missing : formatPercent(v, lang.value)
+    const value = v === null ? missing : formatPercent(v, lang.value)
+    return { label, ...figureLook[look], value, meter: v }
   }
-  const pv = [
-    { name: t('energy.pv'), token: 'pv', value: energy('site/pv') },
-    { name: t('energy.selfConsumption'), token: 'ink-2', value: percent('site/self_consumption') },
-  ]
+  const self = percent('site/self_consumption', t('energy.selfConsumption'), 'self_consumption')
   return [
-    ...(hasPV.value ? pv.slice(0, 1) : []),
-    { name: t('energy.consumption'), token: 'home', value: energy('site/consumption') },
-    { name: t('energy.selfSufficiency'), token: 'ink-2', value: percent('site/self_sufficiency') },
-    ...(hasPV.value ? pv.slice(1) : []),
+    ...(hasPV.value ? [energy('site/pv', t('energy.pv'), 'pv')] : []),
+    energy('site/consumption', t('energy.consumption'), 'consumption'),
+    percent('site/self_sufficiency', t('energy.selfSufficiency'), 'self_sufficiency'),
+    ...(hasPV.value ? [self] : []),
   ]
 })
 
@@ -106,18 +112,18 @@ const from = computed(() => {
   if (!totals.value) return null
   const p = sources(totals.value, bought.value)
   return [
-    ...(hasPV.value ? [{ name: t('day.solar'), value: p.solar, token: 'pv' }] : []),
-    ...(hasBattery.value ? [{ name: t('roles.battery'), value: p.battery, token: 'battery' }] : []),
-    { name: t('roles.grid'), value: p.grid, token: 'grid' },
+    ...(hasPV.value ? [{ name: t('day.solar'), value: p.solar, token: 'pv', icon: Sun }] : []),
+    ...(hasBattery.value ? [{ name: t('roles.battery'), value: p.battery, token: 'battery', icon: BatteryMedium }] : []),
+    { name: t('roles.grid'), value: p.grid, token: 'grid', icon: Zap },
   ]
 })
 const to = computed(() => {
   if (!totals.value || !hasPV.value) return null
   const p = pvSplit(totals.value, bought.value)
   return [
-    { name: t('day.usedDirectly'), value: p.solar, token: 'home' },
-    ...(hasBattery.value ? [{ name: t('day.charged'), value: p.battery, token: 'battery' }] : []),
-    { name: t('energy.gridOut'), value: p.grid, token: 'grid' },
+    { name: t('day.usedDirectly'), value: p.solar, token: 'home', icon: House },
+    ...(hasBattery.value ? [{ name: t('day.charged'), value: p.battery, token: 'battery', icon: BatteryMedium }] : []),
+    { name: t('energy.gridOut'), value: p.grid, token: 'grid', icon: Plug },
   ]
 })
 
@@ -140,65 +146,56 @@ const facts = computed(() => {
 <template>
   <div class="flex flex-col gap-3">
     <div class="grid grid-cols-2 gap-3 min-[1024px]:grid-cols-4">
-      <Card v-for="tile in tiles" :key="tile.name">
-        <p class="flex items-center gap-1.5 text-sm text-ink-2">
-          <span class="size-2 rounded-full" :style="{ background: `var(--${tile.token})` }" />
-          {{ tile.name }}
-        </p>
-        <p class="text-xl font-semibold tabular-nums">{{ tile.value }}</p>
-      </Card>
+      <StatTile v-for="tile in tiles" :key="tile.label" v-bind="tile" />
     </div>
-    <div class="grid grid-cols-1 items-start gap-3 min-[1024px]:grid-cols-[minmax(0,1fr)_320px]">
-      <div class="flex min-w-0 flex-col gap-3">
-        <Card>
-          <p v-if="curve.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
-          <div class="flex items-baseline justify-between gap-2">
-            <h2 class="font-semibold">{{ t('day.cumulativeTitle') }}</h2>
-            <span class="text-xs text-ink-2">kWh</span>
-          </div>
-          <ul class="mt-2 flex flex-wrap gap-x-4 text-xs text-ink-2">
-            <li v-for="l in lines" :key="l.name" class="flex items-center gap-1.5">
-              <span class="size-2 rounded-full" :style="{ background: `var(--${l.token})` }" />
-              {{ l.name }}
+    <!-- Two rows with the same columns: the curve beside its split, hours beside facts. -->
+    <div class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <Card class="min-w-0" :class="totals && from ? '' : 'col-span-full'">
+        <p v-if="curve.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
+        <div class="flex items-baseline justify-between gap-2">
+          <h2 class="font-semibold">{{ t('day.cumulativeTitle') }}</h2>
+          <span class="text-xs text-ink-2">kWh</span>
+        </div>
+        <ul class="mt-2 flex flex-wrap gap-x-4 text-xs text-ink-2">
+          <li v-for="l in lines" :key="l.name" class="flex items-center gap-1.5">
+            <span class="size-2 rounded-full" :style="{ background: `var(--${l.token})` }" />
+            {{ l.name }}
+          </li>
+        </ul>
+        <div ref="curveEl" class="mt-2 h-64 w-full" role="img" :aria-label="summary" />
+        <p v-if="gap" class="mt-2 text-xs text-ink-2">{{ t('day.cumulativeGap', { time: gap }) }}</p>
+      </Card>
+      <Card v-if="totals && from" class="min-w-0">
+        <div class="flex flex-col gap-5">
+          <DaySplit :title="t('day.from')" :total="totals.consumption" :parts="from" :lang="lang" />
+          <DaySplit v-if="to" :title="t('day.to')" :total="totals.pv" :parts="to" :lang="lang" />
+        </div>
+      </Card>
+      <Card class="min-w-0">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="font-semibold">{{ t('day.hourlyTitle') }}</h2>
+          <ul class="flex gap-x-4 text-xs text-ink-2">
+            <li v-for="p in from ?? []" :key="p.name" class="flex items-center gap-1.5">
+              <span class="size-2 rounded-full" :style="{ background: `var(--${p.token})` }" />
+              {{ p.name }}
             </li>
+            <li>kWh</li>
           </ul>
-          <div ref="curveEl" class="mt-2 h-64 w-full" role="img" :aria-label="summary" />
-          <p v-if="gap" class="mt-2 text-xs text-ink-2">{{ t('day.cumulativeGap', { time: gap }) }}</p>
-        </Card>
-        <Card>
-          <div class="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 class="font-semibold">{{ t('day.hourlyTitle') }}</h2>
-            <ul class="flex gap-x-4 text-xs text-ink-2">
-              <li v-for="p in from ?? []" :key="p.name" class="flex items-center gap-1.5">
-                <span class="size-2 rounded-full" :style="{ background: `var(--${p.token})` }" />
-                {{ p.name }}
-              </li>
-              <li>kWh</li>
-            </ul>
+        </div>
+        <div ref="hourEl" class="mt-2 h-44 w-full" role="img" :aria-label="t('day.hourlyTitle')" />
+      </Card>
+      <Card :title="t('day.facts')">
+        <dl class="flex flex-col text-sm">
+          <div
+            v-for="f in facts"
+            :key="f.name"
+            class="flex min-h-11 items-center justify-between gap-2 border-t border-line first:border-t-0"
+          >
+            <dt>{{ f.name }}</dt>
+            <dd class="whitespace-nowrap font-semibold tabular-nums">{{ f.value }}</dd>
           </div>
-          <div ref="hourEl" class="mt-2 h-44 w-full" role="img" :aria-label="t('day.hourlyTitle')" />
-        </Card>
-      </div>
-      <div class="flex flex-col gap-3">
-        <Card v-if="totals && from">
-          <div class="flex flex-col gap-5">
-            <DaySplit :title="t('day.from')" :total="totals.consumption" :parts="from" :lang="lang" />
-            <DaySplit v-if="to" :title="t('day.to')" :total="totals.pv" :parts="to" :lang="lang" />
-          </div>
-        </Card>
-        <Card :title="t('day.facts')">
-          <dl class="flex flex-col text-sm">
-            <div
-              v-for="f in facts"
-              :key="f.name"
-              class="flex min-h-11 items-center justify-between gap-2 border-t border-line first:border-t-0"
-            >
-              <dt>{{ f.name }}</dt>
-              <dd class="whitespace-nowrap font-semibold tabular-nums">{{ f.value }}</dd>
-            </div>
-          </dl>
-        </Card>
-      </div>
+        </dl>
+      </Card>
     </div>
   </div>
 </template>

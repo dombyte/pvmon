@@ -58,13 +58,13 @@ const dayLink = (id: string) => (day: string) => ({
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <StatusLegend />
-      <div v-if="desktop" class="flex gap-2" role="group" :aria-label="t('status.range')">
+      <div v-if="desktop" class="seg flex" role="group" :aria-label="t('status.range')">
         <button
           v-for="c in choices"
           :key="c"
           type="button"
-          class="min-h-10 rounded-control border border-line px-3 text-sm"
-          :class="stored === c ? 'toggle-on border-transparent' : 'text-ink-2'"
+          class="min-h-10 px-4 text-sm"
+          :class="stored === c ? 'toggle-on' : 'text-ink-2'"
           :aria-pressed="stored === c"
           @click="stored = c"
         >
@@ -75,8 +75,14 @@ const dayLink = (id: string) => (day: string) => ({
     <Card>
       <p v-if="rows.length === 0" class="text-sm text-ink-2">{{ t('sidebar.noDevices') }}</p>
       <ul class="flex flex-col">
-        <li v-for="r in rows" :key="r.id" class="border-t border-line py-3 first:border-t-0">
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <li
+          v-for="r in rows"
+          :key="r.id"
+          class="border-t border-line py-2 first:border-t-0 min-[1024px]:grid min-[1024px]:grid-cols-[14rem_minmax(0,1fr)] min-[1024px]:items-center min-[1024px]:gap-4"
+        >
+          <div
+            class="mb-1 flex flex-col items-start gap-y-1 min-[1024px]:mb-0"
+          >
             <RouterLink
               :to="{ name: 'device', params: { id: r.id }, hash: '#status' }"
               class="inline-flex min-h-11 items-center font-semibold hover:underline"

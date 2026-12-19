@@ -15,9 +15,12 @@ const site = useSiteStore()
 
 <template>
   <!-- The notch inset sits above banner and pages alike (viewport-fit=cover). -->
-  <div class="safe-top flex h-full flex-col">
-    <UpdateBanner />
-    <OfflineBanner />
+  <div class="flex h-full flex-col">
+    <!-- A banner's colour reaches behind the notch; its text starts below it. -->
+    <div class="safe-top has-[>.bg-accent]:bg-accent has-[>.bg-well:first-child]:bg-well">
+      <UpdateBanner />
+      <OfflineBanner />
+    </div>
     <div class="min-h-0 flex-1">
       <!-- Login and setup stand alone: no navigation to pages that are not readable yet. -->
       <RouterView v-if="current.meta.bare" class="h-full overflow-y-auto" />

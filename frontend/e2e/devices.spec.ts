@@ -30,7 +30,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
     await mockServer(page, site)
     await page.goto('/devices')
-    await expect(page.getByRole('heading', { name: 'wr1' })).toBeVisible()
+    await expect(page.getByRole('link', { name: /^wr1/ })).toBeVisible()
     await expect(page.getByText('Offline')).toBeVisible()
     await shoot(page, `devices-${scheme}.png`)
   })
@@ -91,11 +91,17 @@ test('status bars tell how long each state lasted', async ({ page }, info) => {
   await expect(page.getByText('Do., 5. Nov.')).toHaveCount(0)
 })
 
-test('devices show the interval and the last poll', async ({ page }) => {
+test('devices show the interval and the last poll', async ({ page }, info) => {
   await mockServer(page, site)
   await page.goto('/devices')
-  await expect(page.getByText('alle 5 s · 312 ms').first()).toBeVisible()
-  await expect(page.getByText('alle 5 s · fehlgeschlagen nach 2.003 ms')).toBeVisible()
+  // Phones join both in one line; the table has a column for each.
+  if (info.project.name === 'phone') {
+    await expect(page.getByText('alle 5 s · 312 ms').first()).toBeVisible()
+    await expect(page.getByText('alle 5 s · fehlgeschlagen nach 2.003 ms')).toBeVisible()
+  } else {
+    await expect(page.getByRole('cell', { name: '312 ms', exact: true }).first()).toBeVisible()
+    await expect(page.getByRole('cell', { name: 'fehlgeschlagen nach 2.003 ms' })).toBeVisible()
+  }
   await page.goto('/devices/wr1')
   await expect(page.getByText('312 ms', { exact: true })).toBeVisible()
 })
