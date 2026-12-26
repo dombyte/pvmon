@@ -104,7 +104,10 @@ run: build
 # UI screenshots + axe (spec 15) in the same Playwright image as CI, so local baselines
 # match CI pixel for pixel. The version follows @playwright/test (Renovate groups both).
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.66.1-noble
+# Rootless podman maps --user to another host user, who cannot write the results. keep-id
+# prevents this. Docker does not know the option.
 E2E_RUN = docker run --rm --ipc=host --user $$(id -u):$$(id -g) -e HOME=/tmp \
+	$$(docker --version | grep -q podman && echo --userns=keep-id) \
 	-v $(CURDIR):/work:z -w /work/frontend $(PLAYWRIGHT_IMAGE)
 
 .PHONY: e2e
