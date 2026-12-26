@@ -125,8 +125,9 @@ func (s *Devices) info(d *site.Device, snap health.Snapshot) DeviceInfo {
 	}
 	p := d.Profile
 	return DeviceInfo{
-		ID: d.ID, Profile: p.ID, Vendor: p.Vendor, Models: p.Models, Transport: p.Transport,
-		Verified: p.Verified, State: state, IntervalS: d.Interval.Seconds(),
+		ID: d.ID, Profile: p.ID, Vendor: p.Vendor, Models: append([]string{}, p.Models...),
+		Transport: p.Transport,
+		Verified:  p.Verified, State: state, IntervalS: d.Interval.Seconds(),
 		Meters: append([]string{}, d.Meters...), LastPoll: lastPoll(snap.Polls, d.ID, s.loc),
 	}
 }
@@ -148,6 +149,7 @@ func (s *Devices) Get(id string) (DeviceDetail, error) {
 	out := DeviceDetail{
 		DeviceInfo: s.info(d, s.snap.Snapshot()), Read: d.Read,
 		Status: statusRegisters(d.Profile.Profile),
+		Blocks: []DeviceBlock{}, // a device without meters: [] in JSON, not null
 	}
 	for _, mid := range d.Meters {
 		m := s.site.Meters[mid]
