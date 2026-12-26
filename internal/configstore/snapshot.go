@@ -6,7 +6,6 @@ package configstore
 import (
 	"errors"
 	"maps"
-	"sort"
 	"strings"
 	"time"
 )
@@ -90,18 +89,6 @@ func (s *Snapshot) Layer() map[string]any {
 		m[k.ID] = copyMap(o.Body)
 	}
 	maps.Copy(out, s.Settings)
-	return out
-}
-
-// Keys returns the object keys of a kind, sorted by ID.
-func (s *Snapshot) Keys(kind string) []Key {
-	var out []Key
-	for k := range s.Objects {
-		if k.Kind == kind {
-			out = append(out, k)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
 }
 

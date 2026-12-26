@@ -373,7 +373,7 @@ func TestMaskedAndView(t *testing.T) {
 	assert.Equal(t, Masked, pw)
 }
 
-func TestSnapshotLayerAndKeys(t *testing.T) {
+func TestSnapshotLayer(t *testing.T) {
 	t.Parallel()
 	s := baseSnap()
 	s.Objects[Key{"bogus", "x"}] = Object{}
@@ -391,10 +391,6 @@ func TestSnapshotLayerAndKeys(t *testing.T) {
 	devs["wr1"].(map[string]any)["auth"].(map[string]any)["password"] = "changed"
 	pw, _ := getPath(s.Objects[Key{KindDevice, "wr1"}].Body, "auth.password")
 	assert.Equal(t, "old", pw)
-
-	assert.Equal(t, []Key{{KindDevice, "a"}, {KindDevice, "lost"}, {KindDevice, "wr1"}},
-		s.Keys(KindDevice))
-	assert.Empty(t, s.Keys(KindConnection))
 }
 
 func TestSection(t *testing.T) {

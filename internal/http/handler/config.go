@@ -250,6 +250,6 @@ func (h *Config) mapError(err error) apiError {
 			http.StatusConflict, "conflict", "the configuration was changed meanwhile", nil,
 		}
 	}
-	h.log.Error().Err(err).Msg("config")
+	logError(h.log, err).Err(err).Msg("config")
 	return apiError{http.StatusInternalServerError, "internal", "the request failed", nil}
 }

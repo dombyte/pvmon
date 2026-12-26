@@ -60,12 +60,8 @@ func (h *Devices) Get(w http.ResponseWriter, r *http.Request) {
 // Status writes the status changes of a device; start/end are RFC 3339 times or local
 // dates (end inclusive), by default the last 90 days up to now.
 func (h *Devices) Status(w http.ResponseWriter, r *http.Request) {
-	from, to, details := h.statusRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"))
-	if len(details) > 0 {
-		fail(w, apiError{
-			http.StatusBadRequest, "invalid_param", "invalid query parameters",
-			details,
-		}, h.log)
+	from, to, ok := h.queryRange(w, r)
+	if !ok {
 		return
 	}
 	ev, err := h.svc.Status(r.Context(), r.PathValue("id"), from, to)
@@ -79,12 +75,8 @@ func (h *Devices) Status(w http.ResponseWriter, r *http.Request) {
 // Overview writes the generic level of every device over time (GET /api/v1/status);
 // start/end as for Status.
 func (h *Devices) Overview(w http.ResponseWriter, r *http.Request) {
-	from, to, details := h.statusRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"))
-	if len(details) > 0 {
-		fail(w, apiError{
-			http.StatusBadRequest, "invalid_param", "invalid query parameters",
-			details,
-		}, h.log)
+	from, to, ok := h.queryRange(w, r)
+	if !ok {
 		return
 	}
 	devs, err := h.svc.Overview(r.Context(), from, to)
@@ -93,6 +85,18 @@ func (h *Devices) Overview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"devices": devs}, h.log)
+}
+
+// queryRange reads start and end, or answers 400.
+func (h *Devices) queryRange(w http.ResponseWriter, r *http.Request) (from, to time.Time, ok bool) {
+	from, to, details := h.statusRange(r.URL.Query().Get("start"), r.URL.Query().Get("end"))
+	if len(details) > 0 {
+		fail(w, apiError{
+			http.StatusBadRequest, "invalid_param", "invalid query parameters", details,
+		}, h.log)
+		return from, to, false
+	}
+	return from, to, true
 }
 
 func (h *Devices) statusRange(startS, endS string) (from, to time.Time, d []errorDetail) {
@@ -140,7 +144,7 @@ func (h *Devices) writeError(w http.ResponseWriter, err error) {
 			nil,
 		}, h.log)
 	default:
-		h.log.Error().Err(err).Msg("devices")
+		logError(h.log, err).Err(err).Msg("devices")
 		fail(w, apiError{
 			http.StatusInternalServerError, "internal",
 			"the device data is not available", nil,

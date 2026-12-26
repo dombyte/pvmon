@@ -80,7 +80,7 @@ func (s *Static) index(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		s.log.Error().Err(err).Msg("read index.html")
+		logError(s.log, err).Err(err).Msg("read index.html")
 		http.Error(w, http.StatusText(http.StatusInternalServerError),
 			http.StatusInternalServerError)
 		return

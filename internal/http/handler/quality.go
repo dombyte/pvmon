@@ -69,14 +69,12 @@ func (h *Quality) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, service.ErrRangeTooLong):
 		h.fail(w, http.StatusBadRequest, "range_too_long", "the range is too long", nil)
 	default:
-		h.log.Error().Err(err).Msg("quality")
+		logError(h.log, err).Err(err).Msg("quality")
 		h.fail(w, http.StatusInternalServerError, "internal", "the data quality is not available",
 			nil)
 	}
 }
 
 func (h *Quality) fail(w http.ResponseWriter, status int, code, msg string, d []errorDetail) {
-	writeJSON(w, status, errorBody{
-		Error: http.StatusText(status), Code: code, Message: msg, Details: d,
-	}, h.log)
+	fail(w, apiError{status, code, msg, d}, h.log)
 }

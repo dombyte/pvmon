@@ -5,6 +5,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/rs/zerolog"
@@ -82,7 +83,7 @@ func NewSite(svc SiteService, log zerolog.Logger) *Site {
 func (h *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	m, err := h.svc.Model(r.Context())
 	if err != nil {
-		h.log.Error().Err(err).Msg("site model")
+		logError(h.log, err).Err(err).Msg("site model")
 		writeJSON(w, http.StatusInternalServerError, errorBody{
 			Error: http.StatusText(http.StatusInternalServerError), Code: "internal",
 			Message: "the site model is not available",
@@ -90,6 +91,14 @@ func (h *Site) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, m, h.log)
+}
+
+// logError is the level of a failed request: a client that left is not a fault of pvmon.
+func logError(log zerolog.Logger, err error) *zerolog.Event {
+	if errors.Is(err, context.Canceled) {
+		return log.Debug()
+	}
+	return log.Error()
 }
 
 // errorBody is the one error shape of the API (spec 9.2).

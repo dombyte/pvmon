@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -213,11 +212,4 @@ func detailJSON(s string) json.RawMessage {
 		return nil
 	}
 	return b
-}
-
-// IsClientError reports whether err is the caller's fault (validation, policy, not found).
-func IsClientError(err error) bool {
-	var pe *PasswordError
-	return errors.As(err, &pe) || errors.Is(err, ErrInvalid) || errors.Is(err, ErrNotFound) ||
-		errors.Is(err, ErrNameTaken) || errors.Is(err, ErrLastUser)
 }

@@ -81,7 +81,11 @@ func Authenticate(a Authenticator, log zerolog.Logger, next http.Handler) http.H
 			deny(w, http.StatusUnauthorized, "unauthorized", "invalid API token", log)
 			return
 		case err != nil:
-			log.Error().Err(err).Msg("authenticate")
+			level := zerolog.ErrorLevel
+			if errors.Is(err, context.Canceled) {
+				level = zerolog.DebugLevel // the client left
+			}
+			log.WithLevel(level).Err(err).Msg("authenticate")
 			deny(w, http.StatusInternalServerError, "internal", "authentication failed", log)
 			return
 		case p != nil:
