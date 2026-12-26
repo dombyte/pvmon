@@ -538,7 +538,6 @@ Gaps between this document and the repository:
 - **CLI.** `data exclude` and `data swap` (SPEC.md section 13) are not built.
 - **Audit.** The audit log is not purged yet (retention, SPEC.md section 7.4).
 - **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
-- **Notifications.** The browser notifications of SPEC.md section 11.12 are not built.
 - **Netting `app`.** The daily drift check of coarse counters against the device totals (SPEC.md section 6) is not implemented.
 - **Device health.** `stale` (SPEC.md section 8.2) is not detected yet.
 

@@ -25,7 +25,8 @@ and German, with a light theme and a dark theme.
 
 The profile gives each device code the level **ok**, **notice** or **fault**. The browser
 can show a notification for a new fault. pvmon must be open, but not in focus. Set the
-notifications to on in each browser.
+notifications to on in each browser, under **Settings** → **App**. Browsers permit this only
+with HTTPS or on `localhost`.
 
 ## Installation as an app
 

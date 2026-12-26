@@ -9,6 +9,7 @@ export type ThemeChoice = 'system' | 'light' | 'dark'
 const themeKey = 'pvmon.theme'
 const langKey = 'pvmon.lang'
 const sidebarKey = 'pvmon.sidebar'
+const notifyKey = 'pvmon.notify'
 
 function isTheme(s: string | null): s is ThemeChoice {
   return s === 'system' || s === 'light' || s === 'dark'
@@ -48,5 +49,8 @@ export const usePreferencesStore = defineStore('preferences', () => {
   const sidebarMini = ref(readStored(sidebarKey) === 'mini')
   watch(sidebarMini, (v) => writeStored(sidebarKey, v ? 'mini' : 'full'))
 
-  return { theme, language, sidebarMini }
+  const notifications = ref(readStored(notifyKey) === 'on')
+  watch(notifications, (v) => writeStored(notifyKey, v ? 'on' : 'off'))
+
+  return { theme, language, sidebarMini, notifications }
 })
