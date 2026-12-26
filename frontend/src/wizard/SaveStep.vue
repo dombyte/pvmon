@@ -39,8 +39,9 @@ async function save(): Promise<void> {
   try {
     const ov = await putObjects(w.rev.value, changes.value)
     w.reset(ov.objects, ov.config_rev)
-    await site.load()
+    // At once: the reset may unmount this step, and then an emit is dropped.
     emit('saved')
+    await site.load()
   } catch (err) {
     error.value = formError(err, t)
   } finally {
