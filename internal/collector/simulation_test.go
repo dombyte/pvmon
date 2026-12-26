@@ -123,6 +123,10 @@ func scenarios() []scenario {
 		{name: "night charging", start: july, night: true},
 		{name: "quick restart", start: july, stops: []stop{{at: 12 * h, down: m}}},
 		{
+			name: "netting quick restart", start: july, netted: true, every: 47 * m,
+			stops: []stop{{at: 12 * h, down: 4 * m}},
+		},
+		{
 			name: "restart over midnight", start: july,
 			stops: []stop{{at: 23 * h, down: 3 * h}},
 		},
@@ -522,6 +526,19 @@ func (s *sim) late(sr series, slot int64) bool {
 	return collector.SlotStart(slot).After(s.end.Add(-2 * time.Hour))
 }
 
+// crossing is the energy of the spans that reach over an end of [from, to): it belongs
+// to the day, but no slot of it says how much.
+func (sr series) crossing(from, to int64) float64 {
+	wh := 0.0
+	for _, sp := range sr.spans {
+		inside := sp.First >= from && sp.Last < to
+		if !inside && sp.First < to && sp.Last >= from {
+			wh += sp.Wh
+		}
+	}
+	return wh
+}
+
 // checkDays: a device day holds what its register showed just before the reset.
 func (s *sim) checkDays(t *testing.T, sr series) {
 	t.Helper()
@@ -539,6 +556,7 @@ func (s *sim) checkDays(t *testing.T, sr series) {
 		if s.sc.drift != 0 {
 			tol += sr.maxPower*s.sc.drift.Abs().Hours() + sr.m.step
 		}
+		tol += sr.crossing(from, to)
 		assert.InDelta(t, d.register, got, tol, "%s: day %s", sr.key, day.Format("01-02"))
 	}
 }
