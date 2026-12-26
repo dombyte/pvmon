@@ -37,6 +37,7 @@ func TestRoutes(t *testing.T) {
 			Overview: ok("cfg"), Settings: ok("settings"), PutSettings: ok("putsettings"),
 			Export: ok("export"), Object: ok("obj"), PutObject: ok("putobj"),
 			DeleteObject: ok("delobj"), Profiles: ok("profiles"),
+			PutObjects: ok("putobjs"), Probe: ok("probe"),
 		},
 		Docs: ok("docs"), UI: ok("ui"),
 	}, Guards{Read: guard("R:"), Admin: guard("A:")})
@@ -65,6 +66,9 @@ func TestRoutes(t *testing.T) {
 		{"DELETE", "/api/v1/tokens/abc", "A:deltoken"},
 		{"GET", "/api/v1/audit", "A:audit"},
 		{"GET", "/api/v1/config", "A:cfg"},
+		{"PUT", "/api/v1/config", "A:putobjs"},
+		{"POST", "/api/v1/config/probe", "A:probe"},
+		{"GET", "/api/v1/quality", "R:quality"},
 		{"GET", "/api/v1/config/settings", "A:settings"},
 		{"PUT", "/api/v1/config/settings", "A:putsettings"},
 		{"GET", "/api/v1/config/export", "A:export"},
