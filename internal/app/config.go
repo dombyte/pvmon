@@ -50,6 +50,15 @@ func loadConfig(src config.Source, builtin fs.FS, profileDir func(device string)
 		return probs
 	}
 	res, err := config.Load(src, rule)
+	if err != nil && src.DB == nil {
+		// The file and env may complete an object of the UI: with a database, check only
+		// the settings now and everything in WithDB.
+		src.SettingsOnly = true
+		if r, serr := config.Load(src, rule); serr == nil && exists(r.Config.Storage.Path) {
+			res, err = r, nil
+		}
+		src.SettingsOnly = false
+	}
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
@@ -151,4 +160,9 @@ func meterSpec(m config.Meter) site.MeterSpec {
 		Parent: m.Parent, Label: m.Label, KWp: m.KWp, CapacityWh: m.Capacity.Wh(),
 		Critical: m.Critical,
 	}
+}
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

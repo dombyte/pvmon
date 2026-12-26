@@ -32,6 +32,9 @@ type Source struct {
 	Environ  []string       // KEY=VALUE pairs, normally os.Environ()
 	Getenv   func(string) (string, bool)
 	ReadFile func(string) ([]byte, error)
+	// SettingsOnly leaves the objects (connections, devices, meters) unchecked: they may
+	// be valid only together with the UI layer, which is not loaded yet.
+	SettingsOnly bool
 }
 
 // Result is a loaded and validated configuration.
@@ -80,6 +83,9 @@ func Load(src Source, rules ...Rule) (*Result, error) {
 	cfg := &Config{}
 	if err := decode(full, cfg, src); err != nil {
 		return nil, err
+	}
+	if src.SettingsOnly {
+		cfg.Connections, cfg.Devices, cfg.Meters = nil, nil, nil
 	}
 	if err := Validate(cfg, rules...); err != nil {
 		return nil, err
