@@ -311,3 +311,15 @@ func TestParseAddress(t *testing.T) {
 	e := &Error{Problems: []Problem{{Path: "a", Message: "b"}}}
 	assert.True(t, strings.HasPrefix(e.Error(), "site: a: b"))
 }
+
+func TestAddressesAndReservedIDs(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{"http://h/proxy", "http://u:p@h", "tcp://h/x"} {
+		_, _, err := ParseAddress(bad)
+		require.Error(t, err, bad)
+	}
+	for _, good := range []string{"http://h/", "https://h:8443"} {
+		_, _, err := ParseAddress(good)
+		require.NoError(t, err, good)
+	}
+}

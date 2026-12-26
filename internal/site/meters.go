@@ -11,6 +11,7 @@ const CategoryOther = "other"
 
 func (b *builder) addMeter(id string, m MeterSpec) {
 	path := "meters." + id
+	b.addf(id == ParentSite, path, "the ID %q is reserved for site quantities", ParentSite)
 	dev, ok := b.spec.Devices[m.Device]
 	b.addf(!ok, path+".device", "unknown device %q", m.Device)
 	if !ok || dev.Profile == nil {
