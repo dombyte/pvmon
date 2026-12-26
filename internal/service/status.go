@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -78,7 +79,9 @@ func (s *Devices) Overview(ctx context.Context, from, to time.Time) ([]DeviceSta
 // levelChanges replays the changes oldest first and keeps every change of the generic
 // level: the connection when it is not online, else the worst register level.
 func (s *Devices) levelChanges(p *profile.Profile, ev []storage.StatusEvent) []LevelChange {
-	slices.SortStableFunc(ev, func(a, b storage.StatusEvent) int { return int(a.At - b.At) })
+	slices.SortStableFunc(ev, func(a, b storage.StatusEvent) int {
+		return cmp.Compare(a.At, b.At) // not a.At-b.At: int has 32 bits on armv7
+	})
 	levels := map[string]string{}
 	out := []LevelChange{}
 	for i, e := range ev {
