@@ -77,7 +77,7 @@ paths:
       summary: Energy per period (read)
       description: >-
         Gives the energy of series and site quantities. For the level `day`, the maximum
-        range is 3660 days. For the level `bucket`, the maximum is 10000 buckets.
+        range is 3660 days (100 years for the levels `month` and `year`). For the level `bucket`, the maximum is 10000 buckets.
       security: [{}, { session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/series" }

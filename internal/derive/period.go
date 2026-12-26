@@ -32,6 +32,7 @@ const slotsPerDay = 24 * 3600 / slotSeconds
 const (
 	MaxDays    = 3660
 	MaxBuckets = 10000
+	MaxYears   = 100 // month and year levels
 )
 
 // Errors of a request; the HTTP layer maps them to error codes.
@@ -59,22 +60,29 @@ func Periods(level Level, from, to time.Time, loc *time.Location) ([]Period, err
 	if end.Before(start) {
 		return nil, ErrInvalidRange
 	}
-	end = end.AddDate(0, 0, 1)
+	end = util.Day(end.Year(), end.Month(), end.Day()+1, loc)
 	switch level {
 	case LevelDay:
 		return days(start, end)
 	case LevelMonth:
-		return calendar(time.Date(start.Year(), start.Month(), 1, 0, 0, 0, 0, loc), end,
-			0, 1, "2006-01"), nil
+		return longPeriods(util.Day(start.Year(), start.Month(), 1, loc), end, 0, 1, "2006-01")
 	case LevelYear:
-		return calendar(time.Date(start.Year(), 1, 1, 0, 0, 0, 0, loc), end,
-			1, 0, "2006"), nil
+		return longPeriods(util.Day(start.Year(), 1, 1, loc), end, 1, 0, "2006")
 	case LevelTotal:
 		return []Period{{Key: "total", From: Slot(start), To: Slot(end)}}, nil
 	case LevelBucket:
 		return buckets(start, end, loc)
 	}
 	return nil, ErrInvalidLevel
+}
+
+// longPeriods are the months or years of [start, end), limited so that one request cannot
+// cost millions of queries.
+func longPeriods(start, end time.Time, years, months int, layout string) ([]Period, error) {
+	if end.Year()-start.Year() > MaxYears {
+		return nil, ErrRangeTooLong
+	}
+	return calendar(start, end, years, months, layout), nil
 }
 
 func days(start, end time.Time) ([]Period, error) {
@@ -86,12 +94,14 @@ func days(start, end time.Time) ([]Period, error) {
 
 // calendar steps from start by years/months (or one day when both are 0) until end.
 func calendar(start, end time.Time, years, months int, layout string) []Period {
+	day := 0
+	if years == 0 && months == 0 {
+		day = 1
+	}
 	var out []Period
 	for t := start; t.Before(end); {
-		next := t.AddDate(years, months, 0)
-		if years == 0 && months == 0 {
-			next = t.AddDate(0, 0, 1)
-		}
+		// From the date, not from t: t is not 00:00 where DST skips midnight.
+		next := util.Day(t.Year()+years, t.Month()+time.Month(months), t.Day()+day, t.Location())
 		out = append(out, Period{Key: t.Format(layout), From: Slot(t), To: Slot(next)})
 		t = next
 	}

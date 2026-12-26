@@ -157,7 +157,7 @@ func (j ImportJob) series(key string, days []SolisValue, cutoff time.Time,
 	s := storage.ImportSeries{Def: def}
 	r := SeriesReport{Key: key, Target: def.Meter + "/" + def.Channel}
 	for _, v := range days {
-		start, err := time.ParseInLocation(time.DateOnly, v.Period, j.Location)
+		start, err := util.ParseDay(v.Period, j.Location)
 		if err != nil {
 			return s, r, fmt.Errorf("maintenance: solis %s day %q: %w", key, v.Period, err)
 		}
@@ -180,7 +180,7 @@ func (j ImportJob) series(key string, days []SolisValue, cutoff time.Time,
 
 // lastSlot is the last 15-minute slot of the local day starting at start.
 func lastSlot(start time.Time) int64 {
-	next := start.AddDate(0, 0, 1)
+	next := util.Day(start.Year(), start.Month(), start.Day()+1, start.Location())
 	return next.Unix()/storage.SlotSeconds - 1
 }
 

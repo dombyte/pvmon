@@ -137,3 +137,20 @@ func TestDaysAndMonths(t *testing.T) {
 	assert.Equal(t, "2026-12", ms[11].Key)
 	assert.Len(t, Days(year[0], loc), 365)
 }
+
+func TestPeriodsWhereDSTSkipsMidnight(t *testing.T) {
+	t.Parallel()
+	loc, err := time.LoadLocation("Atlantic/Azores")
+	require.NoError(t, err)
+	from := time.Date(2026, 3, 28, 12, 0, 0, 0, loc)
+	got, err := Periods(LevelDay, from, from.AddDate(0, 0, 2), loc)
+	require.NoError(t, err)
+	require.Len(t, got, 3)
+	keys := []string{got[0].Key, got[1].Key, got[2].Key}
+	assert.Equal(t, []string{"2026-03-28", "2026-03-29", "2026-03-30"}, keys)
+	assert.Equal(t, int64(92), got[1].To-got[1].From)
+	assert.Equal(t, int64(96), got[2].To-got[2].From)
+
+	_, err = Periods(LevelYear, from, from.AddDate(101, 0, 0), loc)
+	require.ErrorIs(t, err, ErrRangeTooLong)
+}

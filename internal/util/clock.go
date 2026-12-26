@@ -10,7 +10,28 @@ import (
 // Midnight returns the start of the local day of t in loc.
 func Midnight(t time.Time, loc *time.Location) time.Time {
 	y, m, d := t.In(loc).Date()
-	return time.Date(y, m, d, 0, 0, 0, 0, loc)
+	return Day(y, m, d, loc)
+}
+
+// Day returns the first instant of a local date; the fields may overflow (day 32). Where
+// a DST change skips 00:00 (Azores, Santiago), time.Date answers 23:00 of the day before:
+// the day then begins at the change.
+func Day(year int, month time.Month, day int, loc *time.Location) time.Time {
+	want := time.Date(year, month, day, 12, 0, 0, 0, loc).Day()
+	t := time.Date(year, month, day, 0, 0, 0, 0, loc)
+	if t.Day() != want {
+		_, t = t.ZoneBounds()
+	}
+	return t
+}
+
+// ParseDay reads a YYYY-MM-DD date as the first instant of that day in loc.
+func ParseDay(s string, loc *time.Location) (time.Time, error) {
+	d, err := time.Parse(time.DateOnly, s)
+	if err != nil {
+		return time.Time{}, err //nolint:wrapcheck // the caller names the value
+	}
+	return Day(d.Year(), d.Month(), d.Day(), loc), nil
 }
 
 // Clock is the only source of time in the pipeline. Production code gets the real clock,

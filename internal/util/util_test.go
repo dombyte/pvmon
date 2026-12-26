@@ -117,3 +117,18 @@ func TestMidnight(t *testing.T) {
 	got = Midnight(time.Date(2026, 3, 29, 12, 0, 0, 0, time.UTC), loc)
 	assert.Equal(t, time.Date(2026, 3, 29, 0, 0, 0, 0, loc), got)
 }
+
+// Azores skips 00:00 on 2026-03-29: that day begins at 01:00, not on the 28th.
+func TestDaySkippedMidnight(t *testing.T) {
+	t.Parallel()
+	loc, err := time.LoadLocation("Atlantic/Azores")
+	require.NoError(t, err)
+	start, err := ParseDay("2026-03-29", loc)
+	require.NoError(t, err)
+	assert.Equal(t, "2026-03-29T01:00:00Z", start.Format(time.RFC3339))
+	assert.Equal(t, start, Midnight(start.Add(5*time.Hour), loc))
+	assert.Equal(t, "2026-03-30", Day(2026, 3, 30, loc).Format(time.DateOnly))
+	assert.Equal(t, "2026-04-01", Day(2026, 3, 32, loc).Format(time.DateOnly))
+	_, err = ParseDay("nope", loc)
+	require.Error(t, err)
+}

@@ -98,7 +98,7 @@ func parseLocalDate(s string, l *time.Location) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, errors.New("required")
 	}
-	if t, err := time.ParseInLocation(time.DateOnly, s, l); err == nil {
+	if t, err := util.ParseDay(s, l); err == nil {
 		return t, nil
 	}
 	t, err := time.Parse(time.RFC3339, s)

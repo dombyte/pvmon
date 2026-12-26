@@ -190,7 +190,7 @@ func (r *Reports) input(q ReportQuery) (report.Input, error) {
 
 // local turns a report day (midnight UTC) into the local midnight of that date.
 func (r *Reports) local(d time.Time) time.Time {
-	return time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, r.loc)
+	return util.Day(d.Year(), d.Month(), d.Day(), r.loc)
 }
 
 // days loads the daily values, the slot estimates and the meters' data quality.

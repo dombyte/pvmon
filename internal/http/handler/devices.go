@@ -120,12 +120,12 @@ func (h *Devices) instant(s string, end bool) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
 		return t, nil
 	}
-	t, err := time.ParseInLocation(time.DateOnly, s, h.loc)
+	t, err := util.ParseDay(s, h.loc)
 	if err != nil {
 		return time.Time{}, errors.New("want YYYY-MM-DD or RFC 3339")
 	}
 	if end {
-		t = t.AddDate(0, 0, 1)
+		t = util.Day(t.Year(), t.Month(), t.Day()+1, h.loc)
 	}
 	return t, nil
 }
