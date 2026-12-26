@@ -126,8 +126,10 @@ async function api(req: Request): Promise<Response> {
     const res = await fetch(req, { signal: ctrl.signal })
     if (res.ok) {
       // A full or broken cache must not turn a good answer into "offline".
-      await stamped(res.clone())
-        .then((copy) => cache.put(req, copy))
+      // A body that breaks off throws here, so that the kept copy answers instead.
+      const copy = await stamped(res.clone())
+      await cache
+        .put(req, copy)
         .then(() => trim(cache))
         .catch(() => undefined)
     }

@@ -11,7 +11,7 @@ import type { DeviceInfo } from '@/api/types'
 import { usePolled } from '@/composables/usePolled'
 import { formatDateTime, formatDuration, formatNumber, type Lang } from '@/format'
 import { useToday } from '@/composables/useToday'
-import { todayIn } from '@/format/localdate'
+import { addDays, todayIn } from '@/format/localdate'
 import { stateColor, useStateText } from '@/devices/state'
 import { useSiteStore } from '@/stores/site'
 import {
@@ -36,7 +36,7 @@ const range = computed(() => {
   return props.range ?? { from: today.value, to: today.value }
 })
 // A finished range does not change any more.
-const quality = usePolled(range, fetchQuality, refreshMs, () => !!range.value && range.value.to >= today.value)
+const quality = usePolled(range, fetchQuality, refreshMs, () => !!range.value && range.value.to >= addDays(today.value, -1))
 const q = computed(() => (quality.data.value ? summarize(quality.data.value) : null))
 
 const { phone } = useLayout()

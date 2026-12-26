@@ -3,7 +3,7 @@ import { fetchGauge } from '@/api/client'
 import type { GaugeSeries, SiteModel } from '@/api/types'
 import { usePolled } from '@/composables/usePolled'
 import { refreshMs, useEnergy } from '@/energy/useEnergy'
-import type { LocalDate } from '@/format/localdate'
+import { addDays, type LocalDate } from '@/format/localdate'
 import { dayRequest, daySlots, type DayRequest } from './model'
 
 /** Consumed energy of the splittable loadpoint meters that count one. */
@@ -38,7 +38,8 @@ export function useDay(
   date: Ref<LocalDate>,
   today: Ref<LocalDate>,
 ) {
-  const changing = () => date.value >= today.value
+  // Yesterday too: its last slot was still running at the last poll before midnight.
+  const changing = () => date.value >= addDays(today.value, -1)
   const req = computed(() => (site.value ? dayRequest(site.value) : null))
   const buckets = useEnergy(() =>
     req.value && date.value
