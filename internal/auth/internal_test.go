@@ -32,6 +32,7 @@ func TestCheckPassword(t *testing.T) {
 		{"too long", strings.Repeat("ab", maxPasswordLen), ReasonTooLong},
 		{"common mixed case", "PasswordPassword", ReasonTooCommon},
 		{"repeated", strings.Repeat("x", 20), ReasonTooCommon},
+		{"repeated non-ASCII", strings.Repeat("ä", 12), ReasonTooCommon},
 		{"ok", "correct horse battery", ""},
 		{"ok runes", strings.Repeat("ä", 12) + "b", ""},
 	}

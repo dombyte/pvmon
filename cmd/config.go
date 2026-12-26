@@ -9,6 +9,7 @@ import (
 	"github.com/dombyte/pvmon/internal/app"
 	"github.com/dombyte/pvmon/internal/config"
 	"github.com/dombyte/pvmon/internal/logging"
+	"github.com/dombyte/pvmon/internal/util"
 	"github.com/dombyte/pvmon/profiles"
 )
 
@@ -25,6 +26,20 @@ func newFlags(name string, stderr io.Writer) (*flag.FlagSet, *string) {
 
 // loadConfig loads the configuration; the default path may be absent (defaults + env only).
 func loadConfig(path string) (*app.Loaded, error) { return loadConfigEnv(path) }
+
+// loadStoredConfig adds the UI configuration of the database: CLI jobs that name devices
+// or meters also see those of the UI.
+func loadStoredConfig(e env, path string) (*app.Loaded, error) {
+	l, err := loadConfig(path)
+	if err != nil {
+		return nil, err
+	}
+	l, err = app.LoadStored(e.ctx, l, util.NewRealClock())
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	return l, nil
+}
 
 // loadConfigEnv loads with extra environment entries that win over os.Environ.
 func loadConfigEnv(path string, extra ...string) (*app.Loaded, error) {

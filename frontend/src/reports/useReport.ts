@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { downloadReport, errorKey, fetchReport, type ReportQuery } from '@/api/client'
 import { usePolled } from '@/composables/usePolled'
-import { todayIn } from '@/format/localdate'
+import { useToday } from '@/composables/useToday'
 import { useSiteStore } from '@/stores/site'
 import { reportQuery } from './period'
 import { saveBlob } from '@/composables/saveBlob'
@@ -12,7 +12,7 @@ export function useReport(lang: () => string) {
   const route = useRoute()
   const router = useRouter()
   const site = useSiteStore()
-  const today = computed(() => (site.model ? todayIn(site.model.tz) : ''))
+  const today = useToday(() => site.model?.tz)
   const query = computed(() => (today.value ? reportQuery(route.query, today.value) : null))
   const { data, error } = usePolled(query, fetchReport, 0)
 

@@ -24,9 +24,23 @@ const (
 // New builds a server; requestTimeout is app.request_timeout.
 func New(h http.Handler, requestTimeout time.Duration) *Server {
 	return &Server{srv: &http.Server{
-		Handler: h, ReadHeaderTimeout: readHeaderTimeout, ReadTimeout: requestTimeout,
+		Handler: deadline(h, requestTimeout), ReadHeaderTimeout: readHeaderTimeout,
+		ReadTimeout:  requestTimeout,
 		WriteTimeout: requestTimeout, IdleTimeout: idleTimeout,
 	}}
+}
+
+// deadline ends the context of a request with app.request_timeout: the write timeout only
+// closes the connection, the queries would run on. A WebSocket stays open.
+func deadline(h http.Handler, d time.Duration) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Upgrade") == "" {
+			ctx, cancel := context.WithTimeout(r.Context(), d)
+			defer cancel()
+			r = r.WithContext(ctx)
+		}
+		h.ServeHTTP(w, r)
+	})
 }
 
 // Serve accepts connections on ln until Shutdown; it returns nil after a shutdown.

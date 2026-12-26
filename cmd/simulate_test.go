@@ -28,3 +28,14 @@ func TestSimulateCommand(t *testing.T) {
 	code, _, _ = runArgs("simulate", "--setup", "R9")
 	assert.Equal(t, exitUsage, code)
 }
+
+// Neither mode may touch the real database or its backups.
+func TestSimulationKeepsItsOwnDirectory(t *testing.T) {
+	t.Setenv("PVMON_STORAGE__PATH", "/data/pvmon.db")
+	l, err := loadSimulation("R1", defaultConfigPath)
+	require.NoError(t, err)
+	assert.Equal(t, setupDB, l.Result.Config.Storage.Path)
+	l, err = loadSimulation("", defaultConfigPath)
+	require.NoError(t, err)
+	assert.Equal(t, "/data/simulate/simulate.db", l.Result.Config.Storage.Path)
+}

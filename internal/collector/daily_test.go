@@ -127,7 +127,7 @@ func TestDailyGapOverMidnight(t *testing.T) {
 	g := newGroup(2, 0)
 	last := local(2026, 11, 18, 22, 0, 0)
 	gapReset := func(wh float64) Delta {
-		return Delta{Wh: wh, Gap: true, ResetSeen: true, From: local(2026, 11, 19, 0, 0, 0)}
+		return Delta{Wh: wh, ResetSeen: true, From: local(2026, 11, 19, 0, 0, 0)}
 	}
 	runGroup(t, g, []poll{
 		{last, []float64{9000, 0}, false, []Delta{none, none}},
@@ -136,6 +136,21 @@ func TestDailyGapOverMidnight(t *testing.T) {
 			gapReset(400), gapReset(200),
 		}},
 	})
+}
+
+// An outage every night must not teach the time of the first poll after it.
+func TestDailyNightlyOutageKeepsResetTime(t *testing.T) {
+	t.Parallel()
+	g := newGroup(1, 0)
+	for day := 19; day <= 20; day++ {
+		midnight := local(2026, 11, day, 0, 0, 0)
+		g.Update(midnight.Add(-2*time.Hour), true, []Reading{{Value: 9000, Valid: true}})
+		g.Update(midnight.Add(8*time.Hour), true, []Reading{{Value: 300, Valid: true}})
+		out := g.Update(midnight.Add(8*time.Hour+ResetConfirm), false,
+			[]Reading{{Value: 400, Valid: true}})
+		assert.Equal(t, midnight, out[0].From, "day %d", day)
+		assert.Equal(t, midnight, g.LastReset(), "day %d", day)
+	}
 }
 
 // A restart after a short run that already saw the drop: the poll before the new drop is
@@ -149,7 +164,7 @@ func TestDailyRestartAfterSeenDrop(t *testing.T) {
 	runGroup(t, g, []poll{
 		{local(2026, 11, 19, 8, 30, 0), []float64{2000}, true, []Delta{held}},
 		{local(2026, 11, 19, 8, 45, 0), []float64{2100}, false, []Delta{
-			{Wh: 2100, Gap: true, ResetSeen: true, From: local(2026, 11, 19, 0, 0, 7)},
+			{Wh: 2100, ResetSeen: true, From: local(2026, 11, 19, 0, 0, 7)},
 		}},
 	})
 }
@@ -166,8 +181,8 @@ func TestDailyGapResetFloorAndStuckMember(t *testing.T) {
 	runGroup(t, g, []poll{
 		{local(2026, 11, 19, 6, 0, 0), []float64{550, 300}, true, []Delta{held, held}},
 		{local(2026, 11, 19, 6, 15, 0), []float64{600, 400}, false, []Delta{
-			{Wh: 100, Gap: true, Event: EventResetPartial},
-			{Wh: 400, Gap: true, ResetSeen: true, From: read},
+			{Wh: 100, Event: EventResetPartial},
+			{Wh: 400, ResetSeen: true, From: read},
 		}},
 	})
 }
@@ -183,7 +198,7 @@ func TestDailyRestartDuringPendingReset(t *testing.T) {
 	runGroup(t, g, []poll{
 		{local(2026, 11, 19, 0, 3, 0), []float64{0}, true, []Delta{held}},
 		{local(2026, 11, 19, 0, 18, 0), []float64{300}, false, []Delta{
-			{Wh: 300, Gap: true, ResetSeen: true, From: seen},
+			{Wh: 300, ResetSeen: true, From: seen},
 		}},
 	})
 }

@@ -68,11 +68,9 @@ jobs:
 
       - name: Mocks up to date
         run: |
-          # mockery fails on an empty package list (no interfaces yet)
-          if grep -q '^  github.com' .mockery.yaml; then
-            go tool mockery
-            git diff --exit-code -- '*/mocks/*'
-          fi
+          go tool mockery
+          git add --intent-to-add -- '*/mocks/*' # a new, uncommitted mock is drift too
+          git diff --exit-code -- '*/mocks/*'
 
   golangci-lint:
     name: golangci-lint
@@ -106,7 +104,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: lts/*
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -137,7 +135,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: lts/*
+          node-version: 26
           cache: npm
           cache-dependency-path: |
             frontend/package-lock.json

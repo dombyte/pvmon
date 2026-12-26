@@ -99,12 +99,30 @@ func (r *readStore) SeriesID(ctx context.Context, key SeriesKey) (int64, error) 
 	return id, nil
 }
 
-// FirstSlot returns the earliest slot of any energy or gauge bucket (two MIN queries on the
-// primary keys); ok is false when nothing is stored yet.
+// ActiveFrom returns the slot each series begins at.
+func (r *readStore) ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error) {
+	out := make(map[int64]int64, len(ids))
+	for _, id := range ids {
+		var slot int64
+		err := r.s.db.QueryRowContext(ctx, `SELECT active_from FROM series WHERE id=?`, id).
+			Scan(&slot)
+		if err != nil {
+			return nil, fmt.Errorf("storage: series %d active_from: %w", id, err)
+		}
+		out[id] = slot
+	}
+	return out, nil
+}
+
+// FirstSlot returns the earliest slot of any energy or gauge bucket; ok is false when
+// nothing is stored yet. The primary keys start with series_id, so it asks per series: a
+// min(slot) over the whole table scans it.
 func (r *readStore) FirstSlot(ctx context.Context) (int64, bool, error) {
 	var slot sql.NullInt64
 	err := r.s.db.QueryRowContext(ctx, `SELECT min(m) FROM (
-		SELECT min(slot) AS m FROM b15_energy UNION ALL SELECT min(slot) FROM b15_gauge)`,
+		SELECT (SELECT min(slot) FROM b15_energy WHERE series_id=s.id) AS m FROM series s
+		UNION ALL
+		SELECT (SELECT min(slot) FROM b15_gauge WHERE series_id=s.id) FROM series s)`,
 	).Scan(&slot)
 	if err != nil {
 		return 0, false, fmt.Errorf("storage: first slot: %w", err)
@@ -297,11 +315,22 @@ func (r *readStore) StatusEvents(ctx context.Context, device string, from, to in
 	if err != nil {
 		return nil, err
 	}
+	// Cut off at the limit: the state is then that of the oldest change kept, and the time
+	// before it is unknown.
+	cut := len(in) == limit && limit > 0
+	if cut {
+		from = in[limit-1].At
+	}
 	before, err := r.statusQuery(ctx, `SELECT device_id, register, max(at), code
 		FROM status_event WHERE device_id=? AND at<? GROUP BY register ORDER BY register`,
 		device, from)
 	if err != nil {
 		return nil, err
+	}
+	for i := range before {
+		if cut {
+			before[i].At = from - 1 // replayed before the changes at from
+		}
 	}
 	return append(in, before...), nil
 }

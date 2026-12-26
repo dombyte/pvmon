@@ -101,12 +101,6 @@ func ParseAddress(addr string) (key, scheme string, err error) {
 }
 
 func addressParsers() map[string]func(*url.URL) (string, error) {
-	httpParser := func(u *url.URL) (string, error) {
-		if u.Host == "" {
-			return "", errors.New("has no host")
-		}
-		return u.Scheme + "://" + u.Host, nil
-	}
 	return map[string]func(*url.URL) (string, error){
 		"tcp": func(u *url.URL) (string, error) {
 			host, port := u.Hostname(), u.Port()
@@ -127,6 +121,15 @@ func addressParsers() map[string]func(*url.URL) (string, error) {
 		"http":  httpParser,
 		"https": httpParser,
 	}
+}
+
+// httpParser keys an HTTP device by host: profiles give the paths, so a path or login in
+// the address would be dropped silently.
+func httpParser(u *url.URL) (string, error) {
+	if u.Host == "" || u.User != nil || strings.Trim(u.Path, "/") != "" {
+		return "", errors.New("must be http(s)://host[:port]; a login goes in auth")
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 // addConnection registers a connection and returns its key ("" on error).
@@ -150,7 +153,7 @@ func (b *builder) addConnection(path string, c ConnectionSpec) string {
 func (b *builder) connectionFor(id string, d DeviceSpec) string {
 	path := "devices." + id
 	if d.Connection == "" {
-		return b.addConnection(path+".address", ConnectionSpec{
+		return b.addConnection(path, ConnectionSpec{
 			Address: d.Address, Timeout: d.Timeout, Serial: defaultSerial(),
 		})
 	}

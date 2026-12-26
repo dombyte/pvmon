@@ -261,3 +261,44 @@ func TestSecretMasking(t *testing.T) {
 	assert.True(t, IsSecretRef("${env:A}"))
 	assert.False(t, IsSecretRef("${vault:A}"))
 }
+
+// A section with every entry commented out must not wipe the UI layer.
+func TestEmptySectionKeepsLayerBelow(t *testing.T) {
+	t.Parallel()
+	res, err := Load(Source{
+		Data: []byte("meters:\n#  grid: {}\nsite:\n"),
+		DB: map[string]any{
+			"meters.grid.device": "a", "meters.grid.role": "grid", "site.name": "Home",
+			"meters.grid.source": "total", "devices.a.profile": "p", "devices.a.address": "tcp://a",
+			"devices.a.interval": "5s",
+		},
+		Getenv: getenv(nil),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "grid", res.Config.Meters["grid"].Role)
+	assert.Equal(t, "Home", res.Config.Site.Name)
+	assert.False(t, res.Locked("meters"))
+}
+
+// The file's own value is checked, not what an environment variable overrides it with.
+func TestFileSecretsIgnoreEnvOverride(t *testing.T) {
+	t.Parallel()
+	const key = "PVMON_DEVICES__WARP__AUTH__PASSWORD"
+	env := getenv(map[string]string{"WARP_PASSWORD": "x", "OTHER": "y"})
+	_, err := Load(Source{
+		File: writeFile(t, siteYAML), Getenv: env, Environ: []string{key + "=plain"},
+	})
+	require.NoError(t, err)
+
+	plain := strings.Replace(siteYAML, "${env:WARP_PASSWORD}", "plain", 1)
+	_, err = Load(Source{
+		File: writeFile(t, plain), Getenv: env, Environ: []string{key + "=${env:OTHER}"},
+	})
+	assert.Contains(t, problems(t, err)[0], "devices.warp.auth.password: secrets in")
+}
+
+func TestLogMaxAgeBelowOneDay(t *testing.T) {
+	t.Parallel()
+	_, err := Load(Source{Data: []byte("log: { max_age: 1h }\n"), Getenv: getenv(nil)})
+	require.ErrorContains(t, err, "log.max_age")
+}

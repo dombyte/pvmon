@@ -71,4 +71,4 @@ You can start pvmon without hardware:
 pvmon simulate --setup R3
 ```
 
-The command writes to `./data/simulate.db`. Refer to [Example setups](/guides/setups).
+The command writes to `./data/simulate/simulate.db`. Refer to [Example setups](/guides/setups).

@@ -109,6 +109,19 @@ export function redirectFor(to: Target, a: Access) {
   return true
 }
 
+/** Leaves the current page when the session that allowed it has ended. */
+export async function recheckSession(router: Router): Promise<void> {
+  const session = useSessionStore()
+  if (!session.user) return
+  try {
+    await session.load()
+  } catch {
+    return
+  }
+  const to = await guard(router.currentRoute.value)
+  if (to !== true) await router.replace(to)
+}
+
 /** Without an answer from the server the pages load and show their own errors. */
 async function guard(to: Target) {
   const session = useSessionStore()

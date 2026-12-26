@@ -231,3 +231,19 @@ func TestMigrateClosed(t *testing.T) {
 	require.Error(t, Migrate(context.Background(), db, noBackup, t0))
 	require.Error(t, applyOne(context.Background(), db, migration{1, "SELECT 1"}, true, t0))
 }
+
+// An interrupted backup must not count as one: it would delay the next and push out a
+// good one.
+func TestBackupFailureLeavesNothing(t *testing.T) {
+	t.Parallel()
+	db, path := openTemp(t)
+	require.NoError(t, Migrate(context.Background(), db, noBackup, t0))
+	dir := filepath.Join(filepath.Dir(path), "backups")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := Backup(ctx, db, BackupSettings{Dir: dir, MaxBackups: 2}, t0)
+	require.Error(t, err)
+	left, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Empty(t, left)
+}

@@ -96,7 +96,6 @@ func (g *Group) Update(at time.Time, gap bool, readings []Reading) []Delta {
 	confirmed := g.track(at, gap, dropped)
 	out := g.book(at, gap, readings, stuck, confirmed)
 	if confirmed != nil {
-		g.lastReset = confirmed.at
 		g.report(out, slices.Contains(stuck, true), EventResetPartial)
 	}
 	g.report(out, g.overdue(at), EventResetMissing)
@@ -116,6 +115,7 @@ func (g *Group) book(at time.Time, gap bool, readings []Reading, stuck []bool,
 		gap = gap || confirmed.gap
 		from = g.resetFrom(confirmed)
 		g.start = time.Time{}
+		g.learn(confirmed, from)
 	}
 	for i, m := range g.members {
 		if !readings[i].Valid {
@@ -128,6 +128,16 @@ func (g *Group) book(at time.Time, gap bool, readings []Reading, stuck []bool,
 		out[i] = g.release(m, readings[i].Value, at, gap, from)
 	}
 	return out
+}
+
+// learn keeps the instant of a confirmed reset. After a gap the first poll with the drop
+// can be hours late: it keeps the placed instant, or a nightly outage would move the
+// expected reset to the morning.
+func (g *Group) learn(p *pendingReset, from time.Time) {
+	g.lastReset = p.at
+	if p.gap {
+		g.lastReset = from
+	}
 }
 
 // release books the confirmed reset of one member from from.
@@ -331,7 +341,7 @@ func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
 		return Delta{Held: true}
 	}
 	d.base, d.peak, d.held = &reading{v, at}, 0, nil
-	return Delta{Wh: diff, Gap: gap}
+	return Delta{Wh: diff}
 }
 
 // hold keeps an implausible jump out of the books; a next reading consistent with it
@@ -354,5 +364,5 @@ func (d *Daily) afterReset(v float64, at time.Time, gap bool) Delta {
 		wh += d.peak - d.base.v
 	}
 	d.base, d.peak, d.held, d.fell = &reading{v, at}, 0, nil, false
-	return Delta{Wh: wh, Gap: gap, ResetSeen: true}
+	return Delta{Wh: wh, ResetSeen: true}
 }

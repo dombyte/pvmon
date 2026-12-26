@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -28,7 +27,8 @@ import (
 	"github.com/dombyte/pvmon/internal/ws"
 )
 
-// collectorPrefix names the supervised collectors ("collector:<address>").
+// collectorPrefix names the supervised collectors ("collector:<device>+…"): /health is
+// open, so the name carries no device address.
 const collectorPrefix = "collector:"
 
 // runtime owns what a change of the UI configuration rebuilds without restart (spec 3):
@@ -38,7 +38,6 @@ type runtime struct {
 	o   ServeOptions // Loaded is the configuration at start; cur is the current one
 	sup *health.Supervisor
 	d   liveDeps
-	db  *sql.DB
 	cs  *configstore.Service
 	log zerolog.Logger
 
@@ -105,14 +104,13 @@ type runtimeDeps struct {
 	o    ServeOptions
 	sup  *health.Supervisor
 	d    liveDeps
-	db   *sql.DB
 	cs   *configstore.Service
 	snap *configstore.Snapshot
 }
 
 func newRuntime(rd runtimeDeps, log zerolog.Logger) *runtime {
 	r := &runtime{
-		o: rd.o, sup: rd.sup, d: rd.d, db: rd.db, cs: rd.cs, snap: rd.snap, log: log,
+		o: rd.o, sup: rd.sup, d: rd.d, cs: rd.cs, snap: rd.snap, log: log,
 	}
 	r.cur.Store(rd.o.Loaded)
 	return r
@@ -156,35 +154,47 @@ func siteChanged(a, b *Loaded) bool {
 	ca, cb := a.Result.Config, b.Result.Config
 	return ca.Site.Interval != cb.Site.Interval ||
 		!reflect.DeepEqual(ca.Connections, cb.Connections) ||
-		!reflect.DeepEqual(ca.Devices, cb.Devices) || !reflect.DeepEqual(ca.Meters, cb.Meters)
+		!reflect.DeepEqual(ca.Devices, cb.Devices) || !reflect.DeepEqual(ca.Meters, cb.Meters) ||
+		!reflect.DeepEqual(a.Site.Devices, b.Site.Devices) // an edited local profile
 }
 
 // setCollectors rebuilds one collector per connection of next that has devices; devices
-// that left the site are forgotten by health.
+// that left the site are forgotten by health. All old collectors stop first: a device
+// that moved to another connection must not be polled by two of them.
 func (r *runtime) setCollectors(prev, next *Loaded) {
 	s := next.Site
-	r.dropCollectors(s)
+	r.dropCollectors()
 	if prev != nil {
 		r.forgetDevices(prev, next)
 	}
 	o := r.o
 	o.Loaded = next
-	for addr, conn := range s.Connections {
+	logOverrides(s, r.log)
+	for _, conn := range s.Connections {
 		if len(conn.Devices) == 0 {
 			continue // a collector without devices has nothing to poll
 		}
-		r.sup.Set(collectorPrefix+addr, collectorFactory(o, conn, r.collectorDeps(), &r.buses),
+		name := collectorPrefix + strings.Join(conn.Devices, "+")
+		r.sup.Set(name, collectorFactory(o, conn, r.collectorDeps(), &r.buses),
 			graceIntervals*longestInterval(s, conn))
 	}
 }
 
-// dropCollectors removes the collectors of connections that are gone or have no device left.
-func (r *runtime) dropCollectors(s *site.Site) {
+// dropCollectors removes every collector.
+func (r *runtime) dropCollectors() {
 	for _, name := range r.sup.Names() {
-		addr, ok := strings.CutPrefix(name, collectorPrefix)
-		if c, keep := s.Connections[addr]; ok && (!keep || len(c.Devices) == 0) {
+		if strings.HasPrefix(name, collectorPrefix) {
 			r.sup.Remove(name)
-			r.buses.drop(addr)
+		}
+	}
+	r.buses.clear()
+}
+
+func logOverrides(s *site.Site, log zerolog.Logger) {
+	for id, d := range s.Devices {
+		if d.Profile.Overrides {
+			log.Info().Str("device", id).Str("profile", d.Profile.Profile.ID).
+				Str("path", d.Profile.Path).Msg("local profile replaces the built-in one")
 		}
 	}
 }
@@ -206,8 +216,9 @@ func (r *runtime) setSitecalc(l *Loaded) {
 func (r *runtime) setBackup(l *Loaded) {
 	r.sup.Set("backup", func() (health.Component, error) {
 		return &backupJob{
-			db: r.db, s: backupSettings(l), interval: l.Result.Config.Storage.BackupInterval.D(),
-			clock: r.o.Clock, log: r.log.With().Str("component", "backup").Logger(),
+			dbPath: l.Result.Config.Storage.Path, s: backupSettings(l),
+			interval: l.Result.Config.Storage.BackupInterval.D(),
+			clock:    r.o.Clock, log: r.log.With().Str("component", "backup").Logger(),
 		}, nil
 	}, backupCheck*graceIntervals)
 }

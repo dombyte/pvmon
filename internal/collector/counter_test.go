@@ -68,7 +68,7 @@ func TestLifetime(t *testing.T) {
 			{1000, 0, false, Delta{}},
 			{1010, 5, false, Delta{Wh: 10}},
 			{1010, 10, false, Delta{}},
-			{1020, 3605, true, Delta{Wh: 10, Gap: true}},
+			{1020, 3605, true, Delta{Wh: 10}},
 		},
 		"jitter": {
 			{1000, 0, false, Delta{}},

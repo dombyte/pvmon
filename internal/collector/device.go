@@ -43,7 +43,6 @@ type deviceRun struct {
 	netMode string
 	status  map[string]int64 // last stored code per status register
 	conn    int64            // last stored connection code, -1 none
-	logged  map[string]bool
 	lastOK  time.Time
 	failed  bool
 	next    time.Time
@@ -80,7 +79,7 @@ func newDeviceRun(in runInput) *deviceRun {
 		dev: d, plan: pl, src: src, ids: ids, life: map[ref]*Lifetime{},
 		groups: map[string]*groupRun{}, integ: map[ref]*Integrator{},
 		shapes: map[ref]*Shape{}, gapFrom: map[ref]time.Time{}, booked: map[ref]time.Time{},
-		status: map[string]int64{}, conn: -1, logged: map[string]bool{},
+		status: map[string]int64{}, conn: -1,
 		read: map[ref]time.Time{},
 	}
 	for _, cp := range pl.counters {

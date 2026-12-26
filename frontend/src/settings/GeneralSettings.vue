@@ -26,9 +26,10 @@ const form = ref<SettingForm>(formOf(props.settings))
 const busy = ref(false)
 const saved = ref(false)
 const error = ref<FormError | null>(null)
+// By value: every tab focus reloads an equal object, which must not undo an edit.
 watch(
-  () => props.settings,
-  (s) => (form.value = formOf(s)),
+  () => JSON.stringify(props.settings),
+  () => (form.value = formOf(props.settings)),
 )
 const shown = computed(() => settingFields.filter((f) => props.keys.includes(f.key)))
 

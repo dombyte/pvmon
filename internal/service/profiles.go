@@ -55,8 +55,9 @@ func (p *Profiles) List() []ProfileInfo {
 
 func profileInfo(pr *profile.Profile) ProfileInfo {
 	info := ProfileInfo{
-		ID: pr.ID, Vendor: pr.Vendor, Models: pr.Models, Transport: pr.Transport,
-		Verified: pr.Verified, Netting: pr.Netting, Blocks: []ProfileBlock{},
+		ID: pr.ID, Vendor: pr.Vendor, Models: append([]string{}, pr.Models...),
+		Transport: pr.Transport,
+		Verified:  pr.Verified, Netting: pr.Netting, Blocks: []ProfileBlock{},
 	}
 	for name, b := range pr.Blocks {
 		chans := make([]string, 0, len(b.Channels))

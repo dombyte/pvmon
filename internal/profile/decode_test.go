@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"math"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -238,11 +237,8 @@ func TestRequests(t *testing.T) {
 	assert.Len(t, direct, 12)
 	h := parseTestdata(t, "http.yaml")
 	assert.Nil(t, h.Requests(ReadRange, nil))
-	eps := h.Endpoints(nil, func(Endpoint) bool { return false })
-	require.Len(t, eps, 1)
-	assert.Equal(t, "live", eps[0].ID)
-	assert.Len(t, h.Endpoints(nil, func(e Endpoint) bool { return e.Interval == Interval(time.Hour) }), 2)
-	assert.Nil(t, p.Endpoints(nil, nil))
+	assert.Len(t, h.Endpoints(nil), 2)
+	assert.Nil(t, p.Endpoints(nil), "not an HTTP profile")
 }
 
 func TestRequestsOnlyWhatIsNeeded(t *testing.T) {
@@ -278,4 +274,18 @@ func TestSpansSplitLargeGaps(t *testing.T) {
 	used := map[int]bool{10: true, 11: true, 11 + mergeGap: true, 40 + mergeGap: true}
 	assert.Equal(t, []Request{{10, mergeGap + 2}, {40 + mergeGap, 1}}, spans(used, 0, 100))
 	assert.Empty(t, spans(used, 200, 300))
+}
+
+// A "not available" float must be missing, never stored: it would block every later flush.
+func TestNonFiniteIsMissing(t *testing.T) {
+	t.Parallel()
+	p := &Profile{}
+	raw := func(s string) Raw {
+		return Raw{JSON: map[string]any{"e": map[string]any{"a": s, "b": "2"}}}
+	}
+	c := Channel{Field: Field{Endpoint: "e", Path: "$.a"}}
+	for _, s := range []string{"NaN", "+Inf", "-Inf", "1e30"} {
+		assert.False(t, p.channelValue(c, raw(s)).Valid, s)
+	}
+	assert.Equal(t, Value{Num: 5, Valid: true}, p.channelValue(c, raw("5")))
 }

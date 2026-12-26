@@ -12,7 +12,7 @@ import (
 )
 
 // runSimulate runs the server with simulated devices (spec 13). With --setup a built-in
-// reference setup is used; otherwise the configured site, writing to simulate.db.
+// reference setup is used; otherwise the configured site, writing to simulate/simulate.db.
 func runSimulate(e env) error {
 	fs, cfg := newFlags("simulate", e.stderr)
 	setup := fs.String("setup", "", "built-in setup (R1 to R7)")
@@ -30,22 +30,27 @@ func runSimulate(e env) error {
 	})
 }
 
+// setupDB is the database of the built-in setups.
+const setupDB = "./data/simulate/simulate.db"
+
 func loadSimulation(setup, path string) (*app.Loaded, error) {
 	if setup == "" {
 		l, err := loadConfig(path)
 		if err != nil {
 			return nil, err
 		}
-		// The simulation keeps its own database next to the real one; set through env so
-		// a reload with the UI layer keeps it.
-		sim := filepath.Join(filepath.Dir(l.Result.Config.Storage.Path), "simulate.db")
+		// The simulation keeps its database and backups in a directory of its own; set
+		// through env so a reload with the UI layer keeps it.
+		sim := filepath.Join(filepath.Dir(l.Result.Config.Storage.Path), "simulate", "simulate.db")
 		return loadConfigEnv(path, config.EnvPrefix+"STORAGE__PATH="+sim)
 	}
 	data, err := simulate.Setup(setup)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", err, errUsage)
 	}
-	l, err := app.LoadConfig(config.Source{Data: data, Environ: os.Environ()}, profiles.FS())
+	// Last, so that a PVMON_STORAGE__PATH of the real server never wins over the setup.
+	environ := append(os.Environ(), config.EnvPrefix+"STORAGE__PATH="+setupDB)
+	l, err := app.LoadConfig(config.Source{Data: data, Environ: environ}, profiles.FS())
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}

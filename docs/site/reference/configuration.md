@@ -28,7 +28,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `log.file` | empty | Log file in addition to stdout |
 | `log.max_size` | `50MB` | Size at which pvmon starts a new file |
 | `log.max_backups` | `5` | Number of old files that pvmon keeps |
-| `log.max_age` | `30d` | Maximum age of old files |
+| `log.max_age` | `30d` | Maximum age of old files (`1d` or more; `0` = no limit) |
 | `log.rotate_at` | empty | Times of day to start a new file, for example `["00:00"]` |
 | `log.compression` | `gzip` | `gzip`, `zstd` or `none` |
 

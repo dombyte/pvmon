@@ -210,8 +210,8 @@ func TestEnergyCaching(t *testing.T) {
 	first := e.day(t, "pv/energy_out", LevelDay, 16, 19)
 
 	keys := []string{
-		"pv/energy_out|day|2026-11-16", "pv/energy_out|day|2026-11-17",
-		"pv/energy_out|day|2026-11-18", "pv/energy_out|day|2026-11-19",
+		"Europe/Berlin|pv/energy_out|day|2026-11-16", "Europe/Berlin|pv/energy_out|day|2026-11-17",
+		"Europe/Berlin|pv/energy_out|day|2026-11-18", "Europe/Berlin|pv/energy_out|day|2026-11-19",
 	}
 	got, err := e.st.Derive().CacheGet(ctx, keys, 0)
 	require.NoError(t, err)
@@ -268,7 +268,9 @@ func TestEnergyClosedYearCached(t *testing.T) {
 	assert.InDelta(t, 240, *res[0].Values[0].Value.Value, 1e-9)
 	assert.NotEmpty(t, res[0].Values[0].Missing)
 	got, err := e.st.Derive().CacheGet(context.Background(),
-		[]string{"pv/energy_out|year|2026", "pv/energy_out|month|2026-11"}, 0)
+		[]string{
+			"Europe/Berlin|pv/energy_out|year|2026", "Europe/Berlin|pv/energy_out|month|2026-11",
+		}, 0)
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
 }

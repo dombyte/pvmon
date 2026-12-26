@@ -1,6 +1,7 @@
 // History range (spec 11.8): granularity, presets, shifting and the periods of a range.
 // Pure: "today" comes in as an argument, so it is tested without a clock.
 import { addDays, addMonths, addYears, daysInMonth, type LocalDate } from '@/format/localdate'
+import { periodOf } from '@/components/date/calendar'
 
 export type Granularity = 'day' | 'month' | 'year'
 
@@ -29,12 +30,6 @@ function step(gran: Granularity, d: LocalDate, n: number): LocalDate {
   return gran === 'month' ? addMonths(d, n) : addYears(d, n)
 }
 
-/** First day of the period containing d. */
-function periodStart(gran: Granularity, d: LocalDate): LocalDate {
-  if (gran === 'day') return d
-  return gran === 'month' ? `${d.slice(0, 7)}-01` : `${d.slice(0, 4)}-01-01`
-}
-
 /** Last day of the period containing d. */
 function periodEnd(gran: Granularity, d: LocalDate): LocalDate {
   if (gran === 'day') return d
@@ -51,7 +46,7 @@ export function periodKey(gran: Granularity, d: LocalDate): string {
 
 /** First and last day of the range (from is the start of the first period). */
 export function bounds(r: Range): { from: LocalDate; to: LocalDate } {
-  return { from: periodStart(r.gran, step(r.gran, periodStart(r.gran, r.end), 1 - r.n)), to: r.end }
+  return { from: periodOf(r.gran, step(r.gran, periodOf(r.gran, r.end), 1 - r.n)), to: r.end }
 }
 
 /** Start days of the range's periods, oldest first. */
@@ -68,7 +63,7 @@ export function latest(gran: Granularity, n: number, today: LocalDate): Range {
 
 /** Shifts the range by its length (dir -1 back, +1 forward); never past today. */
 export function shift(r: Range, dir: -1 | 1, today: LocalDate): Range {
-  const end = periodEnd(r.gran, step(r.gran, periodStart(r.gran, r.end), dir * r.n))
+  const end = periodEnd(r.gran, step(r.gran, periodOf(r.gran, r.end), dir * r.n))
   return { ...r, end: end > today ? today : end }
 }
 
@@ -83,9 +78,9 @@ export function atToday(r: Range, today: LocalDate): boolean {
  */
 export function customRange(gran: Granularity, from: LocalDate, to: LocalDate, today: LocalDate): Range {
   const [a, b] = from <= to ? [from, to] : [to, from]
-  const end = periodLastDay(gran, periodStart(gran, b), today)
+  const end = periodLastDay(gran, periodOf(gran, b), today)
   let n = 0
-  for (let d = periodStart(gran, a); d <= end; d = step(gran, d, 1)) n++
+  for (let d = periodOf(gran, a); d <= end; d = step(gran, d, 1)) n++
   return { gran, n, end }
 }
 

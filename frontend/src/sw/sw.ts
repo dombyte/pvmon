@@ -118,17 +118,23 @@ async function trim(cache: Cache): Promise<void> {
 /** API: the network first; offline (or no answer in time) the kept copy, marked as such. */
 async function api(req: Request): Promise<Response> {
   const cache = await caches.open(apiCache)
+  const hit = await cache.match(req, byURL)
   const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), apiTimeoutMs)
+  // Without a kept copy a slow answer (a long report) is still better than "offline".
+  const timer = hit ? setTimeout(() => ctrl.abort(), apiTimeoutMs) : undefined
   try {
     const res = await fetch(req, { signal: ctrl.signal })
     if (res.ok) {
-      await cache.put(req, await stamped(res.clone()))
-      void trim(cache)
+      // A full or broken cache must not turn a good answer into "offline".
+      // A body that breaks off throws here, so that the kept copy answers instead.
+      const copy = await stamped(res.clone())
+      await cache
+        .put(req, copy)
+        .then(() => trim(cache))
+        .catch(() => undefined)
     }
     return res
   } catch {
-    const hit = await cache.match(req, byURL)
     if (hit) return hit
     const body = { error: 'Service Unavailable', code: 'network', message: 'offline' }
     return new Response(JSON.stringify(body), {

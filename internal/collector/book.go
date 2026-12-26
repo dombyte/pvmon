@@ -301,6 +301,9 @@ func (r *deviceRun) bookNetting(b *booking) {
 		return
 	}
 	if !nettable(b, np) {
+		if firstReading(b, np) {
+			r.netPower(b, np) // the next poll integrates from this one
+		}
 		return // nothing to net without both counters (first reading or invalid values)
 	}
 	method := r.nettingMethod(b, np)
@@ -314,18 +317,18 @@ func (r *deviceRun) bookNetting(b *booking) {
 	}
 }
 
-// netAmount is the net to book at this poll: import − export from the counters (method 1,
-// and every gap poll) or from the integrated signed power (method 2), plus what method 1
-// held back before.
+// netAmount is the net to book at this poll: import − export from the integrated signed
+// power (method 2) or from the counters, plus what method 1 held back before.
 func (r *deviceRun) netAmount(b *booking, np *nettingPlan, method string) (float64, bool) {
-	if method == nettingPower && !b.gap {
-		net, ok := r.netPower(b, np)
-		if !ok {
-			return 0, false
+	if method == nettingPower {
+		// Fed on every poll, so the next one has a power to integrate from.
+		if net, ok := r.netPower(b, np); ok && !b.gap {
+			return r.takeNet(net), true
 		}
-		return r.takeNet(net), true
+	} else {
+		r.netInt.Reset()
 	}
-	r.netInt.Reset()
+	// The counters: method 1, every gap poll and a poll without a previous power.
 	net := r.takeNet(b.deltas[np.imp].Wh - b.deltas[np.exp].Wh)
 	if method == nettingCounters && !b.gap && math.Abs(net) < nettingDeadband {
 		// shortcut: held in memory only, so a restart loses less than the deadband;
@@ -340,6 +343,13 @@ func (r *deviceRun) takeNet(net float64) float64 {
 	net += r.netHeld
 	r.netHeld = 0
 	return net
+}
+
+// firstReading reports whether both counters were read for the first time ever.
+func firstReading(b *booking, np *nettingPlan) bool {
+	_, readImp := b.deltas[np.imp]
+	_, readExp := b.deltas[np.exp]
+	return readImp && readExp && b.from[np.imp].IsZero()
 }
 
 // nettable reports whether both counters were read and a base time exists.
@@ -450,6 +460,10 @@ func (r *deviceRun) seedStatus(last map[string]storage.StatusEvent) {
 	for name, e := range last {
 		if name == storage.ConnectionRegister {
 			r.conn = e.Code
+			// Without counters only this tells how long pvmon did not run.
+			if e.Code == storage.ConnectionStopped && r.lastOK.IsZero() {
+				r.lastOK = time.UnixMilli(e.At)
+			}
 			continue
 		}
 		r.status[name] = e.Code

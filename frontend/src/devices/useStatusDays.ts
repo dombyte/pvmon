@@ -1,6 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { readStored, writeStored } from '@/composables/storage'
-import { todayIn } from '@/format/localdate'
+import { useToday } from '@/composables/useToday'
 import { useLayout } from '@/layout/mode'
 import { useSiteStore } from '@/stores/site'
 import { statusDays } from './status'
@@ -20,7 +20,7 @@ export function useStatusDays() {
   const stored = ref(readStored(storageKey) === '90' ? 90 : 30)
   watch(stored, (n) => writeStored(storageKey, String(n)))
   const n = computed(() => (mode.value === 'compact' ? 30 : stored.value))
-  const today = computed(() => (site.model ? todayIn(site.model.tz) : ''))
+  const today = useToday(() => site.model?.tz)
   const days = computed(() => (today.value ? statusDays(today.value, n.value) : []))
   return { stored, n, today, days, desktop: computed(() => mode.value === 'desktop') }
 }

@@ -126,7 +126,7 @@ func (h *Report) writeError(w http.ResponseWriter, err error) {
 		fail(w, apiError{http.StatusBadRequest, "invalid_range", err.Error(), nil}, h.log)
 		return
 	}
-	h.log.Error().Err(err).Msg("report")
+	logError(h.log, err).Err(err).Msg("report")
 	fail(w, apiError{
 		http.StatusInternalServerError, "internal", "the report is not available",
 		nil,

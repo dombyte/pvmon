@@ -98,7 +98,6 @@
 }
 
 @theme inline {
-  --color-bg: var(--bg);
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-card-solid: var(--card-solid);
@@ -108,13 +107,10 @@
   --color-pv: var(--pv);
   --color-grid: var(--grid);
   --color-battery: var(--battery);
-  --color-home: var(--home);
-  --color-ev: var(--ev);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-fill: var(--fill);
   --color-fault: var(--fault);
-  --color-notice: var(--notice);
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --text-xs: 12px;
   --text-sm: 13px;
@@ -125,7 +121,6 @@
   --radius-chip: 8px;
   --radius-control: 12px;
   --radius-card: 16px;
-  --shadow-card: var(--shadow);
   --animate-swing: swing 1.4s cubic-bezier(0.6, 0.1, 0.4, 0.9) infinite;
   @keyframes swing {
     to {
@@ -310,13 +305,6 @@ html {
   textarea {
     font-size: max(16px, 1em);
   }
-}
-
-/* Popups (select lists): opaque, so their text never competes with the page behind. */
-.glass-solid {
-  background: var(--card-solid);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
 }
 
 /* Motion (spec 11.7): short and subtle; off with prefers-reduced-motion (above). */

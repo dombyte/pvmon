@@ -22,6 +22,12 @@ describe('service worker routes', () => {
     expect(r('/docs/', 'navigate')).toBe('network')
   })
 
+  it('never keeps admin answers', () => {
+    for (const p of ['audit', 'config/export', 'profiles', 'tokens', 'users']) {
+      expect(r(`/api/v1/${p}`)).toBe('network')
+    }
+  })
+
   it('leaves writes and other origins alone', () => {
     expect(r('/api/v1/config', 'cors', 'POST')).toBe('network')
     expect(routeOf(new URL('https://other.example/x.js'), 'GET', 'cors', o)).toBe('network')

@@ -79,18 +79,43 @@ func (f *Fetcher) FetchAll(ctx context.Context) (profile.Sample, error) {
 }
 
 func (f *Fetcher) fetch(ctx context.Context, n profile.Needs, all bool) (profile.Sample, error) {
-	s := profile.Sample{At: f.clock.Now()}
+	// Without the monotonic reading: every duration then follows the wall clock, as the
+	// slots do. A clock step is a gap, never energy (spec 5.2).
+	s := profile.Sample{At: f.clock.Now().Round(0)}
 	var err error
 	if f.modbus != nil {
 		s.Words, err = f.fetchModbus(ctx, n)
 	} else {
 		s.JSON, err = f.fetchHTTP(ctx, s.At, n, all)
+		if f.idsStale(s.JSON) {
+			f.Invalidate()
+		}
 	}
 	return s, err
 }
 
 // Invalidate drops cached slow endpoints, e.g. after an ID/value length mismatch.
 func (f *Fetcher) Invalidate() { clear(f.slow) }
+
+// idsStale reports whether a cached ID list no longer matches its values (a WARP meter
+// gained or lost a value): the next poll then reads the IDs again (spec 4.2).
+func (f *Fetcher) idsStale(docs map[string]json.RawMessage) bool {
+	length := func(endpoint string) int {
+		var list []json.RawMessage
+		if json.Unmarshal(docs[endpoint], &list) != nil {
+			return 0 // not a list
+		}
+		return len(list)
+	}
+	for _, b := range f.dev.Profile.Blocks {
+		for _, c := range b.Channels {
+			if c.ValueID != nil && length(c.ValueID.IDs) != length(c.Endpoint) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 func (f *Fetcher) fetchModbus(ctx context.Context, n profile.Needs) (map[int]uint16, error) {
 	p := f.dev.Profile
@@ -116,7 +141,7 @@ func (f *Fetcher) fetchModbus(ctx context.Context, n profile.Needs) (map[int]uin
 func (f *Fetcher) fetchHTTP(ctx context.Context, now time.Time, n profile.Needs, all bool,
 ) (map[string]json.RawMessage, error) {
 	out := map[string]json.RawMessage{}
-	for _, e := range f.dev.Profile.Endpoints(n, func(profile.Endpoint) bool { return true }) {
+	for _, e := range f.dev.Profile.Endpoints(n) {
 		if !all && !f.due(e, now) {
 			out[e.ID] = f.slow[e.ID].body
 			continue

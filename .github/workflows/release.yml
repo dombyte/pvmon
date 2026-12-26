@@ -58,9 +58,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Checkout the specific tag
-        run: git checkout ${{ github.ref_name }}
-
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
@@ -76,7 +73,7 @@ jobs:
       # Frontend and docs are built by goreleaser's before hooks.
       - uses: actions/setup-node@v7
         with:
-          node-version: lts/*
+          node-version: 26
           cache: npm
           cache-dependency-path: |
             frontend/package-lock.json
@@ -96,7 +93,7 @@ jobs:
       - uses: goreleaser/goreleaser-action@v7
         with:
           distribution: goreleaser
-          version: "~> v2"
+          version: v2.20.7
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

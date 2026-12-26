@@ -78,10 +78,12 @@ func importAll(ctx context.Context, tx *sql.Tx, b ImportBatch) error {
 // importSeries ensures the series, lowers its active_from to the first imported slot and
 // inserts buckets and carry; an occupied slot fails the whole import.
 func importSeries(ctx context.Context, tx *sql.Tx, s ImportSeries) error {
-	if len(s.Buckets) == 0 {
+	first := s.Before
+	if len(s.Buckets) > 0 {
+		first = firstBucket(s.Buckets)
+	} else if s.Carry == 0 {
 		return nil
 	}
-	first := firstBucket(s.Buckets)
 	id, err := ensureOne(ctx, tx, first, s.Def)
 	if err != nil {
 		return err

@@ -39,6 +39,9 @@ class ApiError extends Error {
   }
 }
 
+/** Window event of a 401 answer: the session may have expired. */
+export const unauthorized = 'pvmon:unauthorized'
+
 /** Codes the client has a translation for (errors.<code>); others fall back to "unknown". */
 const knownCodes = new Set([
   'invalid_param',
@@ -89,6 +92,7 @@ async function request(
     throw new ApiError(0, 'network', 'network error')
   }
   noteResponse(res)
+  if (res.status === 401) window.dispatchEvent(new Event(unauthorized))
   if (!res.ok) {
     let body: unknown
     try {
@@ -269,9 +273,9 @@ export const putSettings = (set: Record<string, unknown>) =>
     set,
   )
 
-/** Several object changes as one revision (spec 9.1). */
-export const putObjects = (objects: ConfigChange[]) =>
-  send<ConfigOverview>('PUT', '/api/v1/config', { objects })
+/** Several object changes on revision config_rev, saved as one revision (spec 9.1). */
+export const putObjects = (config_rev: number, objects: ConfigChange[]) =>
+  send<ConfigOverview>('PUT', '/api/v1/config', { config_rev, objects })
 
 /** Reads a device once with the draft changes applied; nothing is stored. */
 export const probeDevice = (objects: ConfigChange[], device: string) =>

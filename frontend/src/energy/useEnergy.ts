@@ -7,7 +7,10 @@ import { usePolled } from '@/composables/usePolled'
 export const refreshMs = 60_000
 
 /** Loads energy for a reactive query (null = nothing to load), refreshed while visible. */
-export function useEnergy(query: MaybeRefOrGetter<EnergyQuery | null>) {
+export function useEnergy(
+  query: MaybeRefOrGetter<EnergyQuery | null>,
+  changing?: () => boolean,
+) {
   const { data, error, reload } = usePolled(
     () => {
       const q = toValue(query)
@@ -15,6 +18,7 @@ export function useEnergy(query: MaybeRefOrGetter<EnergyQuery | null>) {
     },
     fetchEnergy,
     refreshMs,
+    changing,
   )
   const series = computed<Record<string, EnergySeries>>(() =>
     Object.fromEntries((data.value?.series ?? []).map((s) => [s.name, s])),

@@ -1,6 +1,6 @@
 import { computed, type Ref } from 'vue'
 import type { EnergyLevel, EnergyValue, SiteModel } from '@/api/types'
-import { todayIn } from '@/format/localdate'
+import { useToday } from '@/composables/useToday'
 import { energyRows } from './rows'
 import { useEnergy } from './useEnergy'
 
@@ -16,7 +16,7 @@ const levels: Record<Column, EnergyLevel> = {
 /** Today, this month, this year and total for every overview row (four requests). */
 export function useOverviewEnergy(site: Ref<SiteModel | null>) {
   const rows = computed(() => (site.value ? energyRows(site.value) : []))
-  const today = computed(() => (site.value ? todayIn(site.value.tz) : ''))
+  const today = useToday(() => site.value?.tz)
   const query = (c: Column) => () =>
     site.value && rows.value.length
       ? { series: rows.value.map((r) => r.name), level: levels[c], from: today.value, to: today.value }

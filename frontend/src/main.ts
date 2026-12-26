@@ -4,7 +4,8 @@ import App from './App.vue'
 import { createAppI18n } from './i18n'
 import { LiveClient, liveURL } from './live/client'
 import { liveKey } from './live/useSubscription'
-import { createAppRouter } from './router'
+import { unauthorized } from './api/client'
+import { createAppRouter, recheckSession } from './router'
 import { usePreferencesStore } from './stores/preferences'
 import { useSessionStore } from './stores/session'
 import { useSiteStore } from './stores/site'
@@ -33,17 +34,39 @@ const live = new LiveClient({
   onSiteChanged: () => void site.load(),
 })
 
-app.use(i18n).use(createAppRouter()).provide(liveKey, live)
+const router = createAppRouter()
+app.use(i18n).use(router).provide(liveKey, live)
 app.mount('#app')
 
 void site.load()
 live.start()
 
+window.addEventListener(unauthorized, () => void recheckSession(router))
+
+// Changes made while the connection was down sent no frame: load the model again.
+let connected = false
+watch(live.connected, (open) => {
+  if (!open) return
+  if (connected) void site.load()
+  connected = true
+})
+
+// A new server version removed the file of a page: load the new UI, at most once a minute.
+window.addEventListener('vite:preloadError', () => {
+  const key = 'pvmon.reloaded'
+  if (Date.now() - Number(sessionStorage.getItem(key)) < 60_000) return
+  sessionStorage.setItem(key, String(Date.now()))
+  window.location.reload()
+})
+
 // Logging in or out changes what may be read (auth.public_read: false): reload the model
 // and reconnect the live data at once instead of after their backoff.
+const session = useSessionStore()
 watch(
-  () => useSessionStore().user?.id,
-  () => {
+  // null until the first answer: the start above already loaded with that session.
+  () => (session.ready ? (session.user?.id ?? 0) : null),
+  (_, before) => {
+    if (before === null) return
     void site.load()
     live.stop()
     live.start()

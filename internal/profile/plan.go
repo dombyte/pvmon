@@ -96,7 +96,7 @@ func directRequests(fields fieldRefs) []Request {
 
 // Endpoints returns the HTTP endpoints a poll with the given needs (nil: everything) reads;
 // slow endpoints (Interval > 0) are included only when due reports true for them.
-func (p *Profile) Endpoints(n Needs, due func(Endpoint) bool) []Endpoint {
+func (p *Profile) Endpoints(n Needs) []Endpoint {
 	if p.HTTP == nil {
 		return nil
 	}
@@ -106,9 +106,7 @@ func (p *Profile) Endpoints(n Needs, due func(Endpoint) bool) []Endpoint {
 		if n != nil && !used[e.ID] {
 			continue
 		}
-		if e.Interval == 0 || due(e) {
-			out = append(out, e)
-		}
+		out = append(out, e)
 	}
 	return out
 }

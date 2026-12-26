@@ -3,13 +3,14 @@ package simulate
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // Setups returns the built-in simulation setups (reference setups of spec 1). All of them
-// write to ./data/simulate.db so real data is never touched.
+// write to their own directory, so real data and its backups are never touched.
 func Setups() map[string]string {
 	const r1 = `
-storage: { path: ./data/simulate.db }
+storage: { path: ./data/simulate/simulate.db }
 connections:
   lan-solis: { address: "tcp://sim-solis:502" }
 devices:
@@ -68,7 +69,7 @@ const dtu = `
 
 // r5 has two hybrid inverters with one battery each on one bus; the first sees the grid.
 const r5 = `
-storage: { path: ./data/simulate.db }
+storage: { path: ./data/simulate/simulate.db }
 connections:
   lan-solis: { address: "tcp://sim-solis:502" }
 devices:
@@ -84,7 +85,7 @@ meters:
 
 // r7 shows all four strings below the PV total; no backup output is wired.
 const r7 = `
-storage: { path: ./data/simulate.db }
+storage: { path: ./data/simulate/simulate.db }
 connections:
   lan-solis: { address: "tcp://sim-solis:502" }
 devices:
@@ -102,12 +103,7 @@ meters:
 // insertDevices adds device lines after the devices: section header.
 func insertDevices(yaml, devices string) string {
 	const header = "devices:\n"
-	for i := 0; i+len(header) <= len(yaml); i++ {
-		if yaml[i:i+len(header)] == header {
-			return yaml[:i+len(header)] + devices[1:] + yaml[i+len(header):]
-		}
-	}
-	return yaml
+	return strings.Replace(yaml, header, header+devices[1:], 1)
 }
 
 // Setup returns the YAML of a setup or an error listing the known ones.

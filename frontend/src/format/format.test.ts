@@ -90,4 +90,12 @@ describe('formatDayList', () => {
   it('shows the year when the dates span years', () => {
     expect(formatDayList(['2025-12-31', '2026-01-01'], 'de')).toBe('31.12.2025, 01.01.2026')
   })
+
+  it('rounds before it picks the unit', () => {
+    expect(formatPower(999.6, 'en')).toContain('kW')
+  })
+
+  it('rounds before it picks the unit', () => {
+    expect(formatPower(999.6, 'en')).toContain('kW')
+  })
 })

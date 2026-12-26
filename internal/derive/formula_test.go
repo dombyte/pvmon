@@ -152,3 +152,45 @@ func TestCataloguePVStringsInsideTotal(t *testing.T) {
 	assert.Equal(t, map[string]float64{"pv/energy_out": 1}, coefs(cat[site.QuantityPV]))
 	assert.Contains(t, cat, "mppt1/energy_out", "the string keeps its own series")
 }
+
+// A meter added later counts 0 in site quantities before its first data; its own series
+// and the days since its start are judged as before.
+func TestMeterAddedLater(t *testing.T) {
+	t.Parallel()
+	house := Formula{Terms: []Term{{"grid/energy_in", 1}, {"wb/energy_in", -1}}}
+	starts := map[string]start{"wb/energy_in": {slot: 1000, day: "2026-05-10"}}
+	aggs := map[string]Agg{
+		"grid/energy_in": {Wh: 500, Data: true},
+		"wb/energy_in":   {Missing: []string{"2026-05-01", "2026-05-10"}},
+	}
+	before := Period{Key: "2026-05-01", From: 0, To: 96}
+	f, a := house.existing(starts, before, aggs)
+	v := f.Evaluate(a)
+	require.NotNil(t, v.Value)
+	assert.InDelta(t, 500, *v.Value, 1e-9)
+
+	month := Period{Key: "2026-05", From: 0, To: 3000}
+	f, a = house.existing(starts, month, map[string]Agg{
+		"grid/energy_in": {Wh: 500, Data: true},
+		"wb/energy_in":   {Wh: 100, Data: true, Missing: []string{"2026-05-01", "2026-05-10"}},
+	})
+	v = f.Evaluate(a)
+	assert.InDelta(t, 400, *v.Value, 1e-9)
+	assert.Equal(t, []string{"2026-05-10"}, v.Missing, "days before the start are not missing")
+
+	own := Formula{Terms: []Term{{"wb/energy_in", 1}}}
+	f, a = own.existing(starts, before, aggs)
+	assert.Nil(t, f.Evaluate(a).Value)
+	ratio := Formula{Terms: []Term{{"grid/energy_in", 1}}, Den: []Term{{"wb/energy_in", 1}}}
+	f, a = ratio.existing(starts, before, aggs)
+	assert.Nil(t, f.Evaluate(a).Value, "no denominator")
+}
+
+func TestRatioIsClamped(t *testing.T) {
+	t.Parallel()
+	// Grid charging: more imported than consumed.
+	f := Formula{Terms: []Term{{"c", 1}, {"i", -1}}, Den: []Term{{"c", 1}}}
+	v := f.Evaluate(map[string]Agg{"c": {Wh: 2, Data: true}, "i": {Wh: 5, Data: true}})
+	require.NotNil(t, v.Value)
+	assert.Zero(t, *v.Value)
+}

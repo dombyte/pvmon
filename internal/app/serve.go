@@ -73,7 +73,11 @@ func Serve(ctx context.Context, o ServeOptions) error {
 	for _, w := range o.Loaded.Result.Warnings {
 		log.Warn().Msg(w)
 	}
-	lock, err := lockShared(cfg.Storage.Path)
+	// An unknown zone silently means UTC: days and totals would be shifted.
+	if tz := os.Getenv("TZ"); tz != "" && o.Location.String() == "Local" {
+		log.Warn().Str("TZ", tz).Msg("unknown time zone, using UTC")
+	}
+	lock, err := lockServer(cfg.Storage.Path)
 	if err != nil {
 		return err
 	}
@@ -118,11 +122,11 @@ func closeLog(l *logging.Logger) {
 	_ = l.Close() // nothing is left to log a failure to
 }
 
-func lockShared(dbPath string) (*maintenance.Lock, error) {
+func lockServer(dbPath string) (*maintenance.Lock, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), dirMode); err != nil {
 		return nil, fmt.Errorf("app: data directory: %w", err)
 	}
-	lock, err := maintenance.AcquireShared(dbPath)
+	lock, err := maintenance.AcquireExclusive(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
@@ -165,14 +169,14 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	if err != nil {
 		return err
 	}
-	rt := newRuntime(runtimeDeps{o: o, sup: sup, d: d, db: db, cs: cs, snap: snap}, log)
+	rt := newRuntime(runtimeDeps{o: o, sup: sup, d: d, cs: cs, snap: snap}, log)
 	rt.register()
 	return runServer(root, o, rt, log)
 }
 
 // migrated migrates the database after a verified backup and opens the storage.
 func migrated(ctx context.Context, o ServeOptions, db *sql.DB) (*storage.Storage, error) {
-	bs := backupSettings(o.Loaded)
+	bs := jobBackupSettings(o.Loaded)
 	backup := func(ctx context.Context) error {
 		_, err := database.Backup(ctx, db, bs, o.Clock.Now())
 		return err
@@ -192,6 +196,14 @@ func backupSettings(l *Loaded) database.BackupSettings {
 	return database.BackupSettings{
 		Dir: filepath.Join(dir, "backups"), MaxBackups: l.Result.Config.Storage.MaxBackups,
 	}
+}
+
+// jobBackupSettings are for the backups before a migration or a CLI job. Only the
+// running server prunes: max_backups may be set in the UI, which these do not load.
+func jobBackupSettings(l *Loaded) database.BackupSettings {
+	s := backupSettings(l)
+	s.MaxBackups = 0
+	return s
 }
 
 // liveDeps are the shared parts the components and handlers meet through.

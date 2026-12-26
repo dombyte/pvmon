@@ -38,8 +38,9 @@ const text = computed<TrendText>(() => ({
 }))
 
 // A click pins a day below the chart: its links stay put instead of chasing the tooltip.
-const selected = ref<number | null>(null)
-const picked = computed(() => (selected.value === null ? null : props.points[selected.value]))
+// By date: at midnight every point moves one place.
+const selected = ref<string | null>(null)
+const picked = computed(() => props.points.find((p) => p.date === selected.value) ?? null)
 const el = ref<HTMLElement | null>(null)
 const { failed } = useChart(
   el,
@@ -47,10 +48,15 @@ const { failed } = useChart(
     props.points.length
       ? trendOption(props.points, visible.value, tokens, text.value, {
           animate,
-          selected: selected.value,
+          selected: picked.value ? props.points.indexOf(picked.value) : null,
         })
       : null,
-  { onSelect: (i) => (selected.value = selected.value === i ? null : i) },
+  {
+    onSelect: (i) => {
+      const date = props.points[i]?.date ?? null
+      selected.value = selected.value === date ? null : date
+    },
+  },
 )
 
 const summary = computed(() =>

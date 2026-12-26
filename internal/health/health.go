@@ -6,6 +6,7 @@ package health
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"time"
 )
 
@@ -64,3 +65,18 @@ const (
 	RestartBudget = 3
 	StopTimeout   = 10 * time.Second
 )
+
+// Beat holds a component's heartbeat. It keeps the monotonic clock reading, so a jump of
+// the wall clock never looks like silence.
+type Beat struct{ t atomic.Pointer[time.Time] }
+
+// Set records a beat at now.
+func (b *Beat) Set(now time.Time) { b.t.Store(&now) }
+
+// Last returns the newest beat, zero before the first.
+func (b *Beat) Last() time.Time {
+	if t := b.t.Load(); t != nil {
+		return *t
+	}
+	return time.Time{}
+}

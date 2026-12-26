@@ -51,11 +51,6 @@ type Settings struct {
 	Insecure bool   // skip TLS verification (insecure_tls)
 }
 
-// Reader fetches a path relative to the base URL.
-type Reader interface {
-	Get(ctx context.Context, path string) ([]byte, error)
-}
-
 // Client is the HTTP transport of one device. Get is called by one goroutine at a time
 // (the collector of the connection).
 type Client struct {

@@ -116,7 +116,7 @@ func TestSetup(t *testing.T) {
 		r.Code = code
 		_, err = e.svc.Setup(ctx, r)
 		require.Error(t, err)
-		assert.True(t, auth.IsClientError(err), "%v", err)
+		assert.True(t, isClientError(err), "%v", err)
 	}
 	assert.Equal(t, code, e.svc.SetupCode())
 
@@ -199,7 +199,7 @@ func TestLoginRateLimitPerAccount(t *testing.T) {
 	_, err := e.svc.Login(ctx, "alice", testPW, "3.3.3.3")
 	var rl *auth.RateLimitError
 	require.ErrorAs(t, err, &rl)
-	assert.False(t, auth.IsClientError(err))
+	assert.False(t, isClientError(err))
 
 	e.clock.Advance(2 * time.Second)
 	_, err = e.svc.Login(ctx, "alice", testPW, "3.3.3.3")
@@ -349,7 +349,7 @@ func TestAccountManagement(t *testing.T) {
 	_, err = e.svc.AddUser(ctx, admin, "BOB", testPW2, "")
 	require.ErrorIs(t, err, auth.ErrNameTaken)
 	_, err = e.svc.AddUser(ctx, admin, "carl", "short", "")
-	require.True(t, auth.IsClientError(err))
+	require.True(t, isClientError(err))
 
 	us, err := e.svc.Users(ctx)
 	require.NoError(t, err)
@@ -378,7 +378,7 @@ func TestAccountManagement(t *testing.T) {
 	require.NoError(t, e.svc.DeleteUser(ctx, admin, bob.ID))
 	err = e.svc.DeleteUser(ctx, admin, first.User.ID)
 	require.ErrorIs(t, err, auth.ErrLastUser)
-	assert.True(t, auth.IsClientError(err))
+	assert.True(t, isClientError(err))
 	assert.Subset(t, e.actions(t), []string{"user_add", "user_password", "user_delete"})
 }
 
@@ -499,12 +499,20 @@ func TestIsClientError(t *testing.T) {
 		&auth.PasswordError{Reason: auth.ReasonTooShort}, auth.ErrInvalid, auth.ErrNotFound,
 		auth.ErrNameTaken, auth.ErrLastUser, fmt.Errorf("wrapped: %w", auth.ErrInvalid),
 	} {
-		assert.True(t, auth.IsClientError(err), "%v", err)
+		assert.True(t, isClientError(err), "%v", err)
 	}
 	for _, err := range []error{
 		nil, errors.New("boom"), auth.ErrUnauthorized, auth.ErrBadCredential,
 		&auth.RateLimitError{},
 	} {
-		assert.False(t, auth.IsClientError(err), "%v", err)
+		assert.False(t, isClientError(err), "%v", err)
 	}
+}
+
+// isClientError reports whether err is the caller's fault (validation, policy, not found).
+func isClientError(err error) bool {
+	var pe *auth.PasswordError
+	return errors.As(err, &pe) || errors.Is(err, auth.ErrInvalid) ||
+		errors.Is(err, auth.ErrNotFound) || errors.Is(err, auth.ErrNameTaken) ||
+		errors.Is(err, auth.ErrLastUser)
 }

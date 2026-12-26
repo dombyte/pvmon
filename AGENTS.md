@@ -97,7 +97,7 @@ internal/
   livecache/         newest value per channel; publishes change events
   sitecalc/          live site quantities (debounced)
   derive/            periods, site quantities, ratios, derived_cache, warm-up, retention + carry
-  eventbus/          typed events; Publish never blocks; per-subscriber overflow policy
+  eventbus/          typed events; Publish never blocks; a full subscriber loses its oldest event
   health/            supervisor, component contract, restart budget, ErrHealthFatal, snapshot
   storage/           sole SQLite owner; write-domain interfaces; read store
   database/          migrations, backups, integrity checks
@@ -488,7 +488,7 @@ By default, zerolog writes JSON to stdout. Docker or journald rotate it. When `l
 - Allowed types: `feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `build`, `ci`, `test`, `style`. Use `<type>(deps)` for dependency bumps.
 - Allowed scopes: `ui`, `api`, `ws`, `auth`, `health`, `collector`, `transport`, `profile`, `site`, `derive`, `storage`, `config`, `report`, `cli`, `docker`, `release`, `ci`, `deps`, `docs`.
 - For a profile change, use the scope `profile` and name the profile ID in the subject.
-- Add `!` when the change breaks upgrading users. Examples: a change to the REST or WS protocol, removed config keys, changed migration paths, profile channel renames without `renamed_from`, changed runtime requirements. A footer alone is not enough.
+- Add `!` when the change breaks upgrading users. Examples: a change to the REST or WS protocol, removed config keys, changed migration paths, profile channel renames, changed runtime requirements. A footer alone is not enough.
 
 ```
 feat(profile): add eastron/sdm630 with app netting default
@@ -553,6 +553,7 @@ Gaps between this document and the repository:
 - **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
 - **Old reset bases.** Databases written before a reset base was dated to the last change spread the first steps after a reset from the confirmation. The day totals are exact.
 - **Fast climb after a reset.** A new day that reaches the old value in one reading counts as a glitch.
+- **Notifications.** The browser notifications of SPEC.md section 11.12 are not built.
 - **Reports.** The data-quality section does not list device changes in the period, because no device history is stored.
 - **Netting `app`.** The daily drift check of coarse counters against the device totals (section 6) is not implemented. Device health `stale` (SPEC.md section 8.2) is not detected yet.
 - **docs/.** The contract test compares routes and paths only. It does not compare the response schemas with the handlers. `docs/openapi.yaml` and the pages in `docs/site` have no generator. Change them together with the behaviour.

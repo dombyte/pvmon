@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test'
 import type { SiteModel } from '../src/api/types'
 import { pvGrid } from '../src/overview/fixtures'
 import { mockServer } from './mock'
+import { shoot } from './shoot'
 
 // Gate 2: the overview renders from /api/v1/site for R1, R3 and R4 (the bodies the Go
 // replay test pins in internal/app/testdata) and PV-only, light and dark, desktop and
@@ -48,17 +49,7 @@ for (const [name, site] of Object.entries(setups)) {
       }
 
       // The shell scrolls inside <main>, so grow the viewport until main shows everything.
-      await page.evaluate(() => document.fonts.ready)
-      const size = page.viewportSize() ?? { width: 0, height: 0 }
-      const overflow = await page.locator('main').evaluate((m) => m.scrollHeight - m.clientHeight)
-      await page.setViewportSize({ width: size.width, height: size.height + overflow })
-      await expect(page).toHaveScreenshot(`overview-${name}-${scheme}.png`)
-
-      const axe = await new AxeBuilder({ page }).analyze()
-      const found = axe.violations.flatMap((v) =>
-        v.nodes.map((n) => `${v.id}: ${n.html} ${n.failureSummary ?? ''}`),
-      )
-      expect(found).toEqual([])
+      await shoot(page, `overview-${name}-${scheme}.png`)
     })
   }
 }

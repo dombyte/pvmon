@@ -11,7 +11,8 @@ defineProps<{
   hint?: string
   error?: string
 }>()
-const model = defineModel<string>({ required: true })
+// A number input emits a number; every caller keeps text.
+const model = defineModel<string>({ required: true, set: (v) => String(v) })
 const id = useId()
 </script>
 

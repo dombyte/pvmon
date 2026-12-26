@@ -22,21 +22,25 @@ interface Row {
   meter?: DraftObject
 }
 
+/** The blocks of the profile, then meters of blocks it does not have, to remove them. */
+function rowsOf(device: string): Row[] {
+  const blocks = w.blocksOf(device)
+  const meters = w.draft.value.filter((o) => o.kind === 'meter' && o.body.device === device)
+  const known = blocks
+    .filter((b) => b.role !== 'phase')
+    .map<Row>((b) => ({ block: b, meter: meters.find((m) => m.body.source === b.name) }))
+  const lost = meters
+    .filter((m) => !blocks.some((b) => b.name === m.body.source))
+    .map<Row>((m) => ({
+      block: { name: str(m.body.source), role: w.roleOf(m), roles_allowed: [], channels: [] },
+      meter: m,
+    }))
+  return [...known, ...lost]
+}
 const devices = computed(() =>
   w.draft.value
     .filter((o) => o.kind === 'device' && (!props.device || o.id === props.device))
-    .map((d) => ({
-      id: d.id,
-      rows: w
-        .blocksOf(d.id)
-        .filter((b) => b.role !== 'phase')
-        .map<Row>((b) => ({
-          block: b,
-          meter: w.draft.value.find(
-            (o) => o.kind === 'meter' && o.body.device === d.id && o.body.source === b.name,
-          ),
-        })),
-    })),
+    .map((d) => ({ id: d.id, rows: rowsOf(d.id) })),
 )
 
 function roles(b: BlockInfo) {
@@ -56,12 +60,13 @@ function toggle(device: string, r: Row): void {
 
 function setRole(m: DraftObject, value: string): void {
   const body: Body = { ...m.body, role: value }
+  // The old parent belongs to the old role.
+  delete body.parent
   if (value === 'consumer') {
     body.category ??= 'other'
-    body.parent ??= 'site'
+    body.parent = 'site'
   } else {
     delete body.category
-    if (body.parent === 'site') delete body.parent
   }
   w.setMeter({ ...m, body })
 }
@@ -102,12 +107,15 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
               type="checkbox"
               class="size-5 accent-accent"
               :checked="!!r.meter"
-              :disabled="r.meter?.locked"
+              :disabled="r.meter ? r.meter.locked : !w.proposable(d.id, r.block)"
               @change="toggle(d.id, r)"
             />
             <span>
               <span class="font-medium">{{ r.block.name }}</span>
               <span class="text-xs text-ink-2"> · {{ role(r.block.role) }}</span>
+              <span v-if="!r.meter && !w.proposable(d.id, r.block)" class="block text-xs text-ink-2">
+                {{ t('wizard.meters.gridTaken') }}
+              </span>
             </span>
           </label>
           <template v-if="r.meter">

@@ -158,7 +158,8 @@ export function formOf(dev: DraftObject, draft: DraftObject[]): DeviceForm {
   })
   const m = /^(tcp|rtu|https?):\/\/(.*)$/.exec(addr)
   if (m?.[1] === 'tcp') {
-    const [host, port] = m[2]!.split(':')
+    // The last colon, so that "[fd00::5]:502" keeps its IPv6 host.
+    const [, host, port] = /^(.*?)(?::(\d*))?$/.exec(m[2]!) ?? []
     Object.assign(f, {
       transport: 'tcp',
       host: host ?? '',
@@ -195,7 +196,13 @@ const num = (s: string) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Numb
  */
 export function objectsOf(f: DeviceForm, draft: DraftObject[]): DraftObject[] {
   const addr = formAddress(f)
-  const body: Body = { profile: f.profile.trim() }
+  // Keys without an input (rollover, timeout, netting …) stay as they are stored.
+  const stored = draft.find((o) => o.kind === 'device' && o.id === f.id)?.body
+  const body: Body = { ...stored, profile: f.profile.trim() }
+  const drop = ['connection', 'address', 'unit', 'interval', 'auth']
+  // Another profile may refuse the keys that belong to the old one.
+  if (stored && stored.profile !== body.profile) drop.push('rollover', 'read', 'netting', 'history')
+  for (const k of drop) delete body[k]
   const out: DraftObject[] = []
   let conn = draft.find((o) => o.kind === 'connection' && o.body.address === addr)
   if (f.transport === 'rtu') {
@@ -240,17 +247,51 @@ export function upsert(draft: DraftObject[], objs: DraftObject[]): DraftObject[]
   return out
 }
 
+/** Moves the children of meters that are gone or changed their role back to the top. */
+export function detach(draft: DraftObject[], parents: string[]): DraftObject[] {
+  return draft.map((o) => {
+    if (o.kind !== 'meter' || o.locked || !parents.includes(String(o.body.parent))) return o
+    const body: Body = { ...o.body, parent: 'site' }
+    if (o.body.role !== 'consumer') delete body.parent
+    return { ...o, body }
+  })
+}
+
 /** Removes a device with its meters and the serial connection only it used. */
 export function removeDevice(draft: DraftObject[], id: string): DraftObject[] {
   const dev = draft.find((o) => o.kind === 'device' && o.id === id)
   const conn = dev?.body.connection
   const others = draft.some((o) => o.kind === 'device' && o.id !== id && o.body.connection === conn)
-  return draft.filter(
+  const gone = draft.filter((o) => o.kind === 'meter' && o.body.device === id && !o.locked)
+  const kept = draft.filter(
     (o) =>
       !(o.kind === 'device' && o.id === id) &&
-      !(o.kind === 'meter' && o.body.device === id && !o.locked) &&
+      !gone.includes(o) &&
       !(o.kind === 'connection' && o.id === conn && !others && !o.locked),
   )
+  return detach(
+    kept,
+    gone.map((m) => m.id),
+  )
+}
+
+/**
+ * After the grid meter is gone: the inverter meter that had to make way for it (its block
+ * measures the grid) is the grid meter again.
+ */
+export function regrid(draft: DraftObject[], blocksOf: (device: string) => BlockInfo[]) {
+  const meters = draft.filter((o) => o.kind === 'meter')
+  if (meters.some((m) => roleOf(m, blocksOf) === 'grid')) return draft
+  const back = meters.find(
+    (m) =>
+      !m.locked &&
+      m.body.role === 'inverter' &&
+      blocksOf(String(m.body.device)).find((b) => b.name === m.body.source)?.role === 'grid',
+  )
+  if (!back) return draft
+  const body = { ...back.body }
+  delete body.role
+  return draft.map((o) => (o === back ? { ...o, body } : o))
 }
 
 /** The changes a probe needs: the device and its connection as the form describes them. */

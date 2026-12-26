@@ -80,4 +80,15 @@ describe('history points', () => {
     expect(rangeSum(pts, ['pv', 'gridOut']).selfConsumption).toBeCloseTo(60)
     expect(rangeSum(pts, ['pv']).selfConsumption).toBeNull()
   })
+
+  it('takes a ratio only from periods that have both sides', () => {
+    const pts = periodPoints(
+      {
+        'site/consumption': energy('site/consumption', [['2026-11-18', 10000]]),
+        'site/grid_in': energy('site/grid_in', [['2026-11-18', 4000], ['2026-11-19', 12000]]),
+      },
+      latest('day', 2, '2026-11-19'),
+    )
+    expect(rangeSum(pts, ['consumption', 'gridIn']).selfSufficiency).toBeCloseTo(60)
+  })
 })

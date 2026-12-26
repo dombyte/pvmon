@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addDays } from '@/format/localdate'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, Check, ChevronDown, Download } from '@lucide/vue'
@@ -62,6 +63,9 @@ const preset = computed<Preset | 'custom'>({
     if (p !== 'custom') update(presetRange(p, today.value))
   },
 })
+/** Today alone has no finished day: it starts yesterday. */
+const pick = (from: string, to: string) =>
+  update({ from: from === today.value ? addDays(from, -1) : from, to })
 const { phone } = useLayout()
 const periodSheet = ref<InstanceType<typeof SheetOrInline> | null>(null)
 const exportSheet = ref<InstanceType<typeof SheetOrInline> | null>(null)
@@ -137,7 +141,7 @@ const note = computed<QualityNote | undefined>(() => {
           :label="t('reports.period')"
           :max="today"
           :today="today"
-          @pick="(from, to) => update({ from, to })"
+          @pick="pick"
         />
         <div
           class="flex flex-wrap items-center gap-2 rounded-full border border-dashed border-ink-2/50 py-0.5 pr-1 pl-3 text-sm text-ink-2"

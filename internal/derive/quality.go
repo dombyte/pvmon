@@ -32,9 +32,10 @@ func (s *Service) Quality(ctx context.Context, from, to time.Time) (Quality, err
 	if util.Midnight(to, s.loc).Before(util.Midnight(from, s.loc)) {
 		return Quality{}, ErrInvalidRange
 	}
+	y, m, d := to.In(s.loc).Date()
 	span := Period{
 		From: Slot(util.Midnight(from, s.loc)),
-		To:   Slot(util.Midnight(to, s.loc).AddDate(0, 0, 1)),
+		To:   Slot(util.Day(y, m, d+1, s.loc)),
 	}
 	if span.To-span.From > MaxDays*slotsPerDay {
 		return Quality{}, ErrRangeTooLong

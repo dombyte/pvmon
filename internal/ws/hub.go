@@ -26,7 +26,7 @@ var errFull = errors.New("ws: too many clients")
 
 // Bus is the part of the event bus the hub subscribes to.
 type Bus interface {
-	Subscribe(size int, policy eventbus.Overflow) *eventbus.Subscription
+	Subscribe(size int) *eventbus.Subscription
 	Unsubscribe(s *eventbus.Subscription)
 }
 
@@ -41,8 +41,9 @@ type Hub struct {
 
 	mu      sync.Mutex
 	clients map[*client]bool
+	closed  bool // stopped: a late connection must not stay behind
 
-	beat   atomic.Int64
+	beat   health.Beat
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
@@ -63,11 +64,14 @@ func NewHub(s *site.Site, cache Cache, bus Bus, clock util.Clock, slot *util.Slo
 
 // Start runs the hub loop and publishes the hub for new connections.
 func (h *Hub) Start(ctx context.Context) error {
-	h.beat.Store(h.clock.Now().UnixNano())
+	h.beat.Set(h.clock.Now())
 	ctx, h.cancel = context.WithCancel(ctx)
-	sub := h.bus.Subscribe(busSize, eventbus.DropOldest)
+	sub := h.bus.Subscribe(busSize)
 	h.wg.Add(1)
 	go h.run(ctx, sub)
+	h.mu.Lock()
+	h.closed = false
+	h.mu.Unlock()
 	h.slot.Store(h)
 	return nil
 }
@@ -80,7 +84,7 @@ func (h *Hub) run(ctx context.Context, sub *eventbus.Subscription) {
 	check := h.clock.NewTicker(recheck)
 	defer check.Stop()
 	for {
-		h.beat.Store(h.clock.Now().UnixNano())
+		h.beat.Set(h.clock.Now())
 		select {
 		case <-ctx.Done():
 			return
@@ -127,7 +131,7 @@ func (h *Hub) each(f func(*client)) {
 func (h *Hub) register(c *client) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.clients) >= MaxClients {
+	if h.closed || len(h.clients) >= MaxClients {
 		return errFull
 	}
 	h.clients[c] = true
@@ -157,6 +161,9 @@ func (h *Hub) Stop() error {
 		h.cancel()
 	}
 	h.wg.Wait()
+	h.mu.Lock()
+	h.closed = true
+	h.mu.Unlock()
 	h.each(func(c *client) { c.kill() })
 	return nil
 }
@@ -165,4 +172,4 @@ func (h *Hub) Stop() error {
 func (h *Hub) State() health.State { return health.Healthy }
 
 // LastBeat returns the time of the last loop iteration.
-func (h *Hub) LastBeat() time.Time { return time.Unix(0, h.beat.Load()) }
+func (h *Hub) LastBeat() time.Time { return h.beat.Last() }

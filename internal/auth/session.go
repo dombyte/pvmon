@@ -118,11 +118,14 @@ func (s *Service) Login(ctx context.Context, name, pw, ip string) (Login, error)
 	}
 	defer release()
 	now := s.d.Clock.Now()
-	keys := []string{"ip:" + ip, "user:" + strings.ToLower(strings.TrimSpace(name))}
+	// No user has a longer name: cut what the limiter, the log and the audit keep.
+	name = strings.TrimSpace(name)
+	name = name[:min(len(name), maxNameLen+1)]
+	keys := []string{"ip:" + ip, "user:" + strings.ToLower(name)}
 	if d := s.limit.wait(now, keys...); d > 0 {
 		return Login{}, &RateLimitError{RetryAfter: d}
 	}
-	u, upgrade, err := s.check(ctx, strings.TrimSpace(name), pw)
+	u, upgrade, err := s.check(ctx, name, pw)
 	if errors.Is(err, ErrBadCredential) {
 		s.limit.fail(now, keys...)
 		s.d.Log.Warn().Str("user", name).Str("ip", ip).Msg("login failed")
@@ -142,7 +145,6 @@ func (s *Service) Login(ctx context.Context, name, pw, ip string) (Login, error)
 	return s.startSession(ctx, u, hash, ip)
 }
 
-// check verifies the password; upgrade reports outdated hash parameters.
 // enter runs Login and Setup one at a time: each Argon2id hash takes 19 MiB, and the
 // limiter is asked only after the attempts ahead of this one were counted.
 func (s *Service) enter(ctx context.Context) (func(), error) {
@@ -154,6 +156,7 @@ func (s *Service) enter(ctx context.Context) (func(), error) {
 	}
 }
 
+// check verifies the password; upgrade reports outdated hash parameters.
 func (s *Service) check(ctx context.Context, name, pw string) (storage.User, bool, error) {
 	u, err := s.d.Store.UserByName(ctx, name)
 	if errors.Is(err, storage.ErrNotFound) {

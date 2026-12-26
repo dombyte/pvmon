@@ -46,16 +46,16 @@ func (_m *MockBus) EXPECT() *MockBus_Expecter {
 }
 
 // Subscribe provides a mock function for the type MockBus
-func (_mock *MockBus) Subscribe(size int, policy eventbus.Overflow) *eventbus.Subscription {
-	ret := _mock.Called(size, policy)
+func (_mock *MockBus) Subscribe(size int) *eventbus.Subscription {
+	ret := _mock.Called(size)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Subscribe")
 	}
 
 	var r0 *eventbus.Subscription
-	if returnFunc, ok := ret.Get(0).(func(int, eventbus.Overflow) *eventbus.Subscription); ok {
-		r0 = returnFunc(size, policy)
+	if returnFunc, ok := ret.Get(0).(func(int) *eventbus.Subscription); ok {
+		r0 = returnFunc(size)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*eventbus.Subscription)
@@ -71,24 +71,18 @@ type MockBus_Subscribe_Call struct {
 
 // Subscribe is a helper method to define mock.On call
 //   - size int
-//   - policy eventbus.Overflow
-func (_e *MockBus_Expecter) Subscribe(size any, policy any) *MockBus_Subscribe_Call {
-	return &MockBus_Subscribe_Call{Call: _e.mock.On("Subscribe", size, policy)}
+func (_e *MockBus_Expecter) Subscribe(size any) *MockBus_Subscribe_Call {
+	return &MockBus_Subscribe_Call{Call: _e.mock.On("Subscribe", size)}
 }
 
-func (_c *MockBus_Subscribe_Call) Run(run func(size int, policy eventbus.Overflow)) *MockBus_Subscribe_Call {
+func (_c *MockBus_Subscribe_Call) Run(run func(size int)) *MockBus_Subscribe_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 int
 		if args[0] != nil {
 			arg0 = args[0].(int)
 		}
-		var arg1 eventbus.Overflow
-		if args[1] != nil {
-			arg1 = args[1].(eventbus.Overflow)
-		}
 		run(
 			arg0,
-			arg1,
 		)
 	})
 	return _c
@@ -99,7 +93,7 @@ func (_c *MockBus_Subscribe_Call) Return(subscription *eventbus.Subscription) *M
 	return _c
 }
 
-func (_c *MockBus_Subscribe_Call) RunAndReturn(run func(size int, policy eventbus.Overflow) *eventbus.Subscription) *MockBus_Subscribe_Call {
+func (_c *MockBus_Subscribe_Call) RunAndReturn(run func(size int) *eventbus.Subscription) *MockBus_Subscribe_Call {
 	_c.Call.Return(run)
 	return _c
 }

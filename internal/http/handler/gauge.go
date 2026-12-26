@@ -75,14 +75,12 @@ func (h *Gauge) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, service.ErrRangeTooLong):
 		h.fail(w, http.StatusBadRequest, "range_too_long", "the range is too long", nil)
 	default:
-		h.log.Error().Err(err).Msg("gauge")
+		logError(h.log, err).Err(err).Msg("gauge")
 		h.fail(w, http.StatusInternalServerError, "internal", "the gauge data is not available",
 			nil)
 	}
 }
 
 func (h *Gauge) fail(w http.ResponseWriter, status int, code, msg string, d []errorDetail) {
-	writeJSON(w, status, errorBody{
-		Error: http.StatusText(status), Code: code, Message: msg, Details: d,
-	}, h.log)
+	fail(w, apiError{status, code, msg, d}, h.log)
 }

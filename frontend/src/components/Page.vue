@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+import { useSiteStore } from '@/stores/site'
 import HealthButton from '@/health/HealthButton.vue'
 import type { QualityNote } from '@/health/model'
 
@@ -8,6 +10,8 @@ defineProps<{
   range?: { from: string; to: string }
   note?: QualityNote
 }>()
+const { t } = useI18n()
+const site = useSiteStore()
 </script>
 
 <template>
@@ -18,6 +22,7 @@ defineProps<{
       <h1 class="text-[30px] leading-tight font-bold md:text-xl md:font-semibold">{{ title }}</h1>
       <HealthButton :range="range" :note="note" />
     </header>
+    <p v-if="site.error" class="text-sm text-fault" role="alert">{{ t(site.error) }}</p>
     <slot />
   </div>
 </template>

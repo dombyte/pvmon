@@ -68,10 +68,10 @@ func (b *busRegistry) set(addr string, tr collector.Transport) {
 	b.m[addr] = tr
 }
 
-func (b *busRegistry) drop(addr string) {
+func (b *busRegistry) clear() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.m, addr)
+	clear(b.m)
 }
 
 func (b *busRegistry) get(addr string) collector.Transport {

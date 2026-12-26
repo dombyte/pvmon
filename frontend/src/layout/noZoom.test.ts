@@ -34,4 +34,16 @@ describe('preventZoom', () => {
     doc.dispatchEvent(gesture)
     expect(gesture.defaultPrevented).toBe(true)
   })
+
+  it('does not take a swipe for the second tap', () => {
+    const doc = document.implementation.createHTMLDocument()
+    preventZoom(doc)
+    const button = doc.createElement('button')
+    doc.body.append(button)
+    tap(button, 1000)
+    const down = new Event('touchstart', { bubbles: true }) as TouchEvent
+    Object.defineProperty(down, 'changedTouches', { value: [{ clientX: 200, clientY: 10 }] })
+    button.dispatchEvent(down)
+    expect(tap(button, 1100).defaultPrevented).toBe(false)
+  })
 })

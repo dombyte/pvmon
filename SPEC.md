@@ -152,7 +152,7 @@ Configuration has two layers with one schema. The first layer is `config.yaml` (
 | `log.file` | empty | empty = stdout only |
 | `log.max_size` | `50MB` | size at which the file rotates |
 | `log.max_backups` | 5 | number of rotated files to keep |
-| `log.max_age` | 30d | maximum age of rotated files |
+| `log.max_age` | 30d | maximum age of rotated files (1d or more; 0 = no limit) |
 | `log.rotate_at` | none | optional list of daily times, for example `["00:00"]` |
 | `log.compression` | `gzip` | `gzip`, `zstd` or `none` |
 
@@ -246,7 +246,7 @@ blocks:                           # one block per meter the device can provide
       power: { addr: 33263, type: i32, unit: W, invert: true }   # device: + = export
 status:
   operating: { addr: 33095, type: u16, map: solis_status }
-  faults:    { addr: [33116, 33117, 33118, 33119, 33120], type: bitfield, map: solis_faults }
+  faults:    { addr: [33116, 33117, 33118], type: bitfield, map: solis_faults }
 maps:
   solis_status:
     0x0003: { level: ok,    text: { en: Generating, de: Einspeisung } }
@@ -255,7 +255,9 @@ maps:
 
 The addresses in this example are illustrative. The real table is in `profiles/solis/s6-hybrid.yaml`. It comes from the solis register map and from the register table of solis. HTTP profiles use `path` (JSONPath subset: `$.a.b[0].c`) instead of `addr`. They also use `endpoints: [{ id, url, interval? }]`.
 
-**Types:** `u16`, `i16`, `u32`, `i32`, `u64`, `f32`, `f64`, `bitfield`, `string`. JSON types: `number`, `bool`, `string`.
+**Types:** `u16`, `i16`, `u32`, `i32`, `u64`, `f32`, `f64`, `bitfield`, `string`. JSON types: `number`, `bool`, `string`, `list`, `enum`, `u16`, `i16`, `u32`, `i32`.
+
+Register addresses are 0..65535. Only a `bitfield` can have a list of addresses, at most 3. A status cannot have the type `string`, and `nonempty` needs the type `list`. A `product` cannot use a product.
 
 **Transforms:** `scale`, `offset`, `invert`, `sign_from`, `sum: [paths]`, `derive`.
 
@@ -287,7 +289,7 @@ The profiles and their fixtures are in `profiles/`.
 - You MAY switch a profile with `range` to `direct` for a device in the config. You MUST NOT switch a profile with `direct` to `range`. This is a validation error, because the ranges of such a profile are not verified.
 - A Modbus exception "illegal data address" on a range is logged once with the hint `read: direct`.
 - Every request has the connection timeout (default 2s). A poll has an overall budget of interval − 100 ms.
-- Recovery on a Modbus connection that was already open: a gateway can drop a request, or a socket can be half-open. In this case pvmon closes the connection and retries the request once at once on a fresh connection. The retry happens inside the same poll. Only a fresh connection that fails starts the backoff.
+- Recovery on a Modbus connection that was already open: a gateway can drop a request, or a socket can be half-open. In this case pvmon closes the connection and retries the request once at once on a fresh connection. The retry happens inside the same poll. Only a fresh connection that fails starts the backoff. If the address cannot be opened, all devices on the connection wait. If a read fails, only that unit ID waits.
 - HTTP tolerates one failed request before the backoff starts.
 - The backoff doubles from 1 s to a maximum of 30 s. It resets on the first success.
 
@@ -304,11 +306,11 @@ The profiles and their fixtures are in `profiles/`.
 - Pvmon loads the file at start and on every config change. It validates the file like a built-in profile. Only the devices that name the file use it. There is no implicit override directory.
 - A local file can have a `profile` ID that equals a built-in ID. Then the file replaces the built-in profile for these devices only. Pvmon logs this once at `info`. The devices view shows the profile as "local file" with its path.
 - An unreadable or invalid local file is a startup error (file layer) or a rejected UI change (HTTP 422). Pvmon never falls back silently to the built-in profile.
-- Channel keys are stable. A rename needs `renamed_from`, so that the stored series continue. A profile update never changes stored data.
+- Channel keys are stable. A renamed channel starts a new series. A profile update never changes stored data.
 - `pvmon profile validate <file>` checks the schema, address collisions, ranges and maps, including all languages.
 - `pvmon profile plan <file>` proposes ranges from the channel addresses (≤ 125 registers, small gaps bridged). The author verifies the ranges on a device.
 - `pvmon profile probe --device <id>` does one read and prints the normalised values.
-- `pvmon dump --device <id> [--count N --interval D]` records a fixture. For Modbus it records all ranges or channel addresses as raw words. For HTTP it records the response bodies. Pvmon removes MAC addresses before it writes. Profiles read no serial numbers.
+- `pvmon dump --device <id> [--count N --interval D]` records a fixture. For Modbus it records all ranges or channel addresses as raw words. For HTTP it records the response bodies. Pvmon removes MAC addresses and runs of 12 hex digits in strings before it writes. Profiles read no serial numbers. An interrupted dump writes the samples it has.
 - Every built-in profile MUST ship with a fixture and golden values. CI decodes the fixture and compares. A profile without a real dump carries `verified: false`. The devices view then shows "Profile untested – please contribute a dump".
 
 ### 4.6 v1 profiles
@@ -365,7 +367,7 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 - A reset is a data event. Time never triggers it, because device clocks drift and often have no NTP and no DST.
 - A drop of a member beyond its resolution is pending. It must persist for 15 min. Meanwhile pvmon holds the members of the group, and the device counter buffers the energy.
 - Then every member of the `reset_group` (all counters of the device reset together) books its value since the reset plus any held pre-reset rise. The booking is spread from the poll before the drop. Nothing is lost or counted twice. The new base of a member is dated to its last change, so the next step covers all the time since then. For a member that still reads 0, that is the poll before the drop. Otherwise it is the poll that first read the new value. After a gap, the base is dated to the release.
-- After a gap, pvmon places the reset at its expected instant. A restart that already saw the drop counts as a gap. The expected instant is the wall-clock time of the last confirmed reset. Before the first reset it is the `rollover`. It is never before the last reading before the drop. The rest of the old day stays open and never becomes 0.
+- After a gap, pvmon places the reset at its expected instant. A restart that already saw the drop counts as a gap. The expected instant is the wall-clock time of the last confirmed reset (after a gap: the instant where pvmon placed it). Before the first reset it is the `rollover`. It is never before the last reading before the drop. The rest of the old day stays open and never becomes 0.
 - Held polls book nothing. Their slots stay open until the release books them.
 - A member can show the reset but keep its value. Pvmon logs this member as stuck, and it continues normally.
 - A drop that vanishes earlier is a glitch. A drop vanishes when the value returns to its old level in one reading. After a reset the counter climbs from the low value in steps that `max_power` can explain: the drop stays, also when the climb reaches or passes the old value within the 15 min. Such a member books its value since the reset. A register that reads low and then climbs back in steps counts as a reset.
@@ -590,8 +592,8 @@ CREATE TABLE carry (
 ) WITHOUT ROWID;
 
 CREATE TABLE derived_cache (
-  key TEXT PRIMARY KEY,                  -- 'site/consumption|month|2026-10'
-  config_rev INTEGER NOT NULL,
+  key TEXT PRIMARY KEY,                  -- 'Europe/Berlin|pv/energy_out|month|2026-10'
+  config_rev INTEGER NOT NULL,          -- 0: a configuration change keeps the rows valid
   value TEXT NOT NULL                    -- JSON: value, complete, estimated, missing_days
 ) WITHOUT ROWID;
 
@@ -633,9 +635,11 @@ CREATE TABLE audit_log (
 
 - Pvmon caches only closed periods, at day, month and year level. It builds months from cached days and years from cached months, plus the spans that only the month or year holds (5.4). It computes today, the current month and the current year fresh (the current day has at most 96 rows for each series, plus the cached closed days).
 - A period that ends before the first stored slot has no data and nothing missing. Pvmon answers it without SQL and never caches it.
+- A site quantity leaves out a meter for periods before the first data of its series: a meter that is added later counts 0 there and does not hide the older history. Its own series stays empty. The grid meter is always required.
 - A write to a past slot (gap fill, import, data correction) deletes the cache keys of the day, month, year and lifetime that contain it. The deletion happens in the same transaction as the write.
 - The cache keeps a generation that every invalidation bumps. A cache write is dropped when its computation started under an older generation. A value that was computed before a past-slot write is therefore not stored after it.
-- A change of the site configuration increments `config_rev`. Pvmon recomputes stale entries lazily on read.
+- A row is the sum of one stored series; site formulas apply after the cache. A configuration change therefore keeps the rows valid.
+- The key starts with the time zone, so another `TZ` computes its periods again.
 - After midnight, a background job warms the cache for the closed day, month and year.
 - `pvmon backfill` drops the cache and warms it again.
 
@@ -667,7 +671,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 ### 7.6 Backups and migrations
 
-- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. Each backup is verified with `PRAGMA integrity_check`. Pvmon deletes unverified backups.
+- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. Each backup is verified with `PRAGMA integrity_check`. Pvmon writes a backup under a temporary name and deletes it when the verification fails. Only the running server deletes old backups; backups before a migration or a CLI job stay until then.
 - A backup is the DB only. It is named `pvmon-<UTC YYYYMMDD-hhmmss.mmm>.db`. It never contains `secret.key`, so a person who gets a backup cannot decrypt the stored secrets. The user saves the key separately.
 - Migrations are versioned. They always run after a verified backup. Pvmon refuses a database that is newer than the binary.
 
@@ -826,7 +830,7 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET /api/v1/status?start=&end=` | read | generic level of every device over time (status page) |
 | `GET /api/v1/profiles` | admin | available profiles |
 | `GET /api/v1/config`, `GET\|PUT\|DELETE /api/v1/config/{kind}/{id}`, `GET\|PUT /api/v1/config/settings` | admin | UI configuration; file-owned objects return `locked: true` and reject writes with 409 |
-| `PUT /api/v1/config` | admin | several object changes `{objects: [{kind, id, body}]}` as one revision (a `null` body deletes); validated as a whole, so the setup wizard saves a site that is only valid together |
+| `PUT /api/v1/config` | admin | several object changes `{config_rev, objects: [{kind, id, body}]}` as one revision (a `null` body deletes; an outdated `config_rev` is a conflict; unknown fields are refused); validated as a whole, so the setup wizard saves a site that is only valid together |
 | `POST /api/v1/config/probe` | admin | `{objects, device}`: read every meter block of a device once with the draft changes applied (nothing is stored), return normalised values; Modbus reads go through the connection of the running collector, only an address without a collector gets its own connection for the probe; an unreachable device is a 200 with `error` |
 | `GET /api/v1/config/export` | admin | effective configuration as YAML, secrets masked |
 | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | open / session | session handling |
@@ -897,7 +901,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - `PUT /api/v1/users/{id}/password` `{password}` answers 204 and ends the sessions of that user. Deleting the last user gives 409.
 - `GET /api/v1/tokens` answers `{ "tokens": [ { "id", "name", "scope", "created_at", "expires_at", "last_used" } ] }`.
 - `POST /api/v1/tokens` `{name, expires_days}` answers 201 with the same fields plus `token` (`pvm_<id>_<secret>`). The token is shown only here. `expires_days` 0 or absent means no expiry.
-- `GET /api/v1/audit?from=&to=` takes dates (`to` is inclusive; the default is the last 30 days). It answers `{ "entries": [ { "id", "at", "actor", "action", "detail" } ] }`, newest first, at most 1000. `actor` is `user:<name>`, `token:<id>` or `cli`. `detail` is a JSON object without secrets.
+- `GET /api/v1/audit?from=&to=` takes dates (`to` is inclusive; the default is the last 30 days; `to` before `from` is `invalid_range`). It answers `{ "entries": [ { "id", "at", "actor", "action", "detail" } ] }`, newest first, at most 1000. `actor` is `user:<name>`, `token:<id>` or `cli`. `detail` is a JSON object without secrets.
 
 **Configuration.** `kind` is `connection`, `device` or `meter`. The bodies are the objects in file form (section 3).
 
@@ -976,6 +980,7 @@ All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "
 - `value` is a number (2 decimals) or a text. `approx: true` marks an estimate (SoC averaged without capacities).
 - The server pushes only changed, subscribed keys, diffed per client. It coalesces pushes (about 75 ms) into one frame. `removed` lists subscribed keys that became missing.
 - Unknown keys never drop the connection. The server answers them with `unknown_keys`. It answers a frame that is not a valid message with `invalid_message`. It answers a subscribe or unsubscribe with more than 256 keys with `too_many_keys`.
+- An `unknown_keys` answer repeats at most 128 bytes of a key. The server closes a connection after 1 hour, so that the client connects and authenticates again.
 - The server disconnects a client that cannot keep up with its frames.
 - The client sends a ping every 20 s and on tab focus. It reconnects if no frame arrives within 5 s.
 - Same-origin check: the Origin host must equal the Host header. With `public_read: false` the upgrade needs a session cookie or `?token=`.
@@ -1045,7 +1050,7 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
 | Page | Content | Driven by |
 | --- | --- | --- |
 | Overview | Desktop: two rows of two columns (1.6 : 1) from 1280 px. Row 1: the energy flow (with the total power under its title) and the list "Today" (every series of the site, a thin bar under each ratio). Row 2: the 14-day PV vs consumption trend and the energy table (month / year / total). A House row when the site has loadpoints. One column below 1280 px. Phone: "Power now" balance bars, period tabs (today / month / year / total) over the energy list, last 7 days list | capabilities |
-| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. Date from the calendar picker. Day summary (per meter when split) with self-sufficiency and self-consumption. Each power chart has its own card, with the day summary beside them from 1024 px. A switch changes between Power (the charts above) and Energy. Energy shows tiles (PV, consumption, self-sufficiency, self-consumption), running totals over the day, the sources of the consumption per hour (≈), where the consumption came from and where the PV went (≈, the method of the report, 12), and the figures of the day: 15-minute peaks of PV and consumption, SoC range, full battery cycles (only when every battery has a capacity) and the lowest load before 06:00. The running totals end at the first slot without data, with a note. The view switch is the first control, full width on phones. Series toggles above the cards on desktop, below the charts on phones | series catalogue |
+| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. The running slot has no power value from the counters and does not count for the lowest load. Date from the calendar picker. Day summary (per meter when split) with self-sufficiency and self-consumption. Each power chart has its own card, with the day summary beside them from 1024 px. A switch changes between Power (the charts above) and Energy. Energy shows tiles (PV, consumption, self-sufficiency, self-consumption), running totals over the day, the sources of the consumption per hour (≈), where the consumption came from and where the PV went (≈, the method of the report, 12), and the figures of the day: 15-minute peaks of PV and consumption, SoC range, full battery cycles (only when every battery has a capacity) and the lowest load before 06:00. The running totals end at the first slot without data, with a note. The view switch is the first control, full width on phones. Series toggles above the cards on desktop, below the charts on phones | series catalogue |
 | History | day / month / year bars per series with range picker (11.8) above the cards; series toggles at the top of the chart card. The energy chart has two columns per period: PV and consumption. With loadpoints, House and one part per category are stacked in place of the consumption bar. A period without house value shows the consumption bar. A second chart has the grid: import up, feed-in down and paler. A third chart has self-sufficiency (solid) and self-consumption (dashed, only with PV) per period. The range sum is beside the charts from 1280 px. When the bars do not fit and the chart scrolls, the value axes are on the right, where the scroll starts. The selected period is in a card below: tiles for PV, consumption and the ratios, a list for the other series. Both show the ratios | series catalogue, `data_since` |
 | Reports | one control bar: preset select, date range picker, comparison select with the compared days, PDF/CSV download (blob, errors shown in the page). Phones: a period button (the preset, or the range) and an "Export" button, each opens a sheet; the sheet lists the presets as rows with a check mark. Under the buttons, one line shows the range and the comparison. Below 400 px the Export button shows only its icon. With a comparison, each key figure shows a solid bar (this period), a hatched bar (compared period), the old value and the change. When no day has data in both periods, one note replaces the bars. A legend names both periods. The energy flows are two cards side by side from 1024 px, each with one stacked bar and a row per part. The period table is folded until opened; phones fold the tables too. The missing and estimated days of the report are in the data quality popover | capabilities |
 | Devices | A table from tablet width, a list on phones, with state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile, grouped (AC, DC/strings, battery, temperature), and the netting check for grid meters. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
@@ -1073,13 +1078,13 @@ defineWidget({
 - House is `site/house_rest`. `backup` meters have no node of their own. They show in the House breakdown, as part of it, wherever the loadpoints are wired.
 - Slots are fixed: PV top, Grid left, Battery bottom. The consumer column is on the right in fixed order (House, Wallbox, Heat pump, Heater, Other), at most 5 rows. The column closes up when nodes are missing.
 - A pure function `layout(capabilities, width) → nodes, edges` computes the geometry. Consumers hang off a vertical bus right of the hub, so edges never cross. The SVG scales with the card (`viewBox`) and never scrolls.
-- A node is a rounded rectangle (radius 16). It has an icon in a tinted circle, a label, and a value with tabular numbers and fixed digits. Labels truncate with an ellipsis and show the full text in a tooltip. The battery node label includes the SoC.
+- A node is a rounded rectangle (radius 16). It has an icon in a tinted circle, a label, and a value with tabular numbers and fixed digits. Labels truncate with an ellipsis and show the full text in a tooltip. The battery node label includes the SoC and "charging" or "discharging". Grid and battery values show no sign, because their labels name the direction. Other nodes keep the sign.
 - Edges are 3 px wide with animated dashes (CSS keyframes) in flow direction. They are static at 0 W. There is no animation with `prefers-reduced-motion`. Missing data greys the node.
 - A click on a node opens a popover with the breakdown per meter (for example both wallboxes or both PV strings).
 
 ### 11.6 Phone "Power now"
 
-- The card header has the title, with the total power under it once. The total is the sum of the sources. If a battery exists, the header also has the **SoC** (a battery filled to the capacity-weighted SoC, amber below 30 %, red below 15 %, and the value). A tap on it opens the battery breakdown. The SoC appears nowhere else on the phone overview.
+- The card header has the title, with the total power under it once. The total is the sum of the sources; it is missing while a source has no value. If a battery exists, the header also has the **SoC** (a battery filled to the capacity-weighted SoC, amber below 30 %, red below 15 %, and the value). A tap on it opens the battery breakdown. The SoC appears nowhere else on the phone overview.
 - The card has two rows. **"From"** shows the sources (PV, battery discharging, grid import). **"To"** shows the sinks (loadpoint categories, house, battery charging, grid export). Rows have no own totals.
 - Each row is **one shared bar**, 28 px high and as wide as the card. The bar is rounded only at its outer ends (radius 8, `overflow: hidden`). Segments are flat role colours separated by 2 px gaps. They have no borders and no gradients.
 - The segment width is its share of the row total in percent (`flex-grow = share × 100`). Both rows therefore always span 100 %. This holds for any number of segments and any power, including totals below 1 kW and single-segment rows.
@@ -1172,8 +1177,9 @@ defineWidget({
   - First installs and `dev` builds take over at once.
 - Offline behaviour:
   - Built files come from the cache.
-  - API `GET`s are network-first (6 s). The worker keeps the last good answer (at most 300) and marks it with its fetch time. The UI then shows "Offline: data from …".
-  - The worker never keeps `/api/v1/version`, `/health`, `/ws`, `/docs`, downloads (`format=`) and every non-`GET` request.
+  - API `GET`s are network-first. With a kept answer, the worker waits 6 s for the network. The worker keeps the last good answer (at most 300) and marks it with its fetch time. The UI then shows "Offline: data from …".
+  - The worker never keeps `/api/v1/version`, `/health`, `/ws`, `/docs`, downloads (`format=`), admin answers (`audit`, `config`, `profiles`, `tokens`, `users`) and every non-`GET` request.
+  - When a session ends, the UI deletes the kept answers.
   - The server sends `sw.js` and the manifest with `no-cache`.
 - Update check:
   - The client polls `/api/v1/version` every 5 minutes and on tab focus.
@@ -1263,7 +1269,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
 
 ## 13. CLI commands
 
-All commands use the same configuration and the same database. Some commands are marked "stopped". These commands refuse to run while the server holds its shared lock (`flock` next to the DB). They always create and verify a backup first. If no backup exists, they write nothing and exit with code 1.
+All commands use the same configuration and the same database. Some commands are marked "stopped". The server holds an exclusive lock (`flock` next to the DB), so only one server can use a database. These commands refuse to run while it does. They always create and verify a backup first. If no backup exists, they write nothing and exit with code 1.
 
 | Command | Purpose | Server |
 | --- | --- | --- |

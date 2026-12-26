@@ -85,11 +85,7 @@ packages:
     interfaces:
       Store:
       Sealer:
-  github.com/dombyte/pvmon/internal/transport/http:
-    interfaces:
-      Reader:
   github.com/dombyte/pvmon/internal/transport/modbus:
     interfaces:
       Client:
       Opener:
-      Reader:

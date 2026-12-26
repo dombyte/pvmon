@@ -83,8 +83,9 @@ func bucketAgg(b storage.EnergyBucket, key string) Agg {
 	if b.Flags&(storage.FlagGap|storage.FlagUnplaced) != 0 {
 		a.Missing = []string{key}
 	}
-	if b.Flags&storage.FlagUnplaced != 0 {
-		// Part of what flowed here is in a span: the bucket alone understates.
+	if b.Flags&(storage.FlagUnplaced|storage.FlagImported) != 0 {
+		// Part of what flowed here is in a span, or it holds an imported day: neither is the
+		// energy of this slot.
 		a.Wh, a.Data = 0, false
 	}
 	return a

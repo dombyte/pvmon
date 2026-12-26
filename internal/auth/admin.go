@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -145,6 +144,9 @@ func tokenInfo(t storage.APIToken) TokenInfo {
 	}
 }
 
+// MaxTokenTTL bounds the lifetime of a token that expires.
+const MaxTokenTTL = 100 * 365 * 24 * time.Hour
+
 // CreateToken creates an admin token; expires 0 = never.
 func (s *Service) CreateToken(ctx context.Context, by Principal, name string,
 	expires time.Duration,
@@ -153,8 +155,8 @@ func (s *Service) CreateToken(ctx context.Context, by Principal, name string,
 	if err != nil {
 		return NewToken{}, err
 	}
-	if expires < 0 {
-		return NewToken{}, fmt.Errorf("%w: expiry must not be negative", ErrInvalid)
+	if expires < 0 || expires > MaxTokenTTL {
+		return NewToken{}, fmt.Errorf("%w: expiry must be 0 to 36500 days", ErrInvalid)
 	}
 	id, secret, err := newAPIToken(s.d.Rand)
 	if err != nil {
@@ -213,11 +215,4 @@ func detailJSON(s string) json.RawMessage {
 		return nil
 	}
 	return b
-}
-
-// IsClientError reports whether err is the caller's fault (validation, policy, not found).
-func IsClientError(err error) bool {
-	var pe *PasswordError
-	return errors.As(err, &pe) || errors.Is(err, ErrInvalid) || errors.Is(err, ErrNotFound) ||
-		errors.Is(err, ErrNameTaken) || errors.Is(err, ErrLastUser)
 }

@@ -1,30 +1,14 @@
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import type { Me, SiteModel } from '../src/api/types'
 import { mockServer } from './mock'
+import { shoot } from './shoot'
 
 // The setup wizard (spec 11.14 steps 2–6), light and dark, and axe.
 const site = JSON.parse(
   readFileSync(new URL('../../internal/app/testdata/site-r4.json', import.meta.url), 'utf8'),
 ) as SiteModel
 const admin: Me = { user: { id: 1, name: 'admin', via: 'session' }, setup_required: false, public_read: true }
-
-async function shoot(page: Page, name: string): Promise<void> {
-  await page.evaluate(() => document.fonts.ready)
-  const size = page.viewportSize() ?? { width: 0, height: 0 }
-  const overflow = await page
-    .locator('main')
-    .first()
-    .evaluate((m) => m.scrollHeight - m.clientHeight)
-  await page.setViewportSize({ width: size.width, height: size.height + Math.max(0, overflow) })
-  await expect(page).toHaveScreenshot(name)
-  const axe = await new AxeBuilder({ page }).analyze()
-  const found = axe.violations.flatMap((v) =>
-    v.nodes.map((n) => `${v.id}: ${n.html} ${n.failureSummary ?? ''}`),
-  )
-  expect(found).toEqual([])
-}
 
 /** The first two steps for the inverter, up to a test read. */
 async function addInverter(page: Page, host = '10.0.0.20'): Promise<void> {

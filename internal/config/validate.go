@@ -59,10 +59,10 @@ type Rule func(cfg *Config) Problems
 var IDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 const (
-	maxPort        = 65535
-	minInterval    = time.Second
-	minReqTimeout  = time.Second
-	minObjectLimit = 0
+	maxPort       = 65535
+	minInterval   = time.Second
+	minReqTimeout = time.Second
+	minLogAge     = 24 * time.Hour // the rotation counts whole days
 )
 
 // Validate runs the structural checks and every rule and reports all problems at once.
@@ -95,12 +95,7 @@ func collect(checks ...check) Problems {
 }
 
 func oneOf(v string, allowed ...string) bool {
-	for _, a := range allowed {
-		if v == a {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(allowed, v)
 }
 
 func validateSettings(c *Config) Problems {
@@ -123,7 +118,11 @@ func validateSettings(c *Config) Problems {
 		check{c.Status.OfflineAfter.D() <= 0, "status.offline_after", "must be > 0"},
 		check{c.Site.Interval.D() < minInterval, "site.interval", "must be >= 1s"},
 		check{c.Log.MaxSize <= 0, "log.max_size", "must be > 0"},
-		check{c.Log.MaxBackups < minObjectLimit, "log.max_backups", "must be >= 0"},
+		check{c.Log.MaxBackups < 0, "log.max_backups", "must be >= 0"},
+		check{
+			c.Log.MaxAge.D() != 0 && c.Log.MaxAge.D() < minLogAge, "log.max_age",
+			"must be >= 1d, or 0 for no limit",
+		},
 		check{
 			!oneOf(c.Log.Compression, "gzip", "zstd", "none"), "log.compression",
 			"must be gzip, zstd or none",

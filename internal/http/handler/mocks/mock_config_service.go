@@ -489,8 +489,8 @@ func (_c *MockConfigService_PutObject_Call) RunAndReturn(run func(ctx context.Co
 }
 
 // PutObjects provides a mock function for the type MockConfigService
-func (_mock *MockConfigService) PutObjects(ctx context.Context, by string, cs []configstore.Change) (configstore.Overview, error) {
-	ret := _mock.Called(ctx, by, cs)
+func (_mock *MockConfigService) PutObjects(ctx context.Context, by string, base *int64, cs []configstore.Change) (configstore.Overview, error) {
+	ret := _mock.Called(ctx, by, base, cs)
 
 	if len(ret) == 0 {
 		panic("no return value specified for PutObjects")
@@ -498,16 +498,16 @@ func (_mock *MockConfigService) PutObjects(ctx context.Context, by string, cs []
 
 	var r0 configstore.Overview
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []configstore.Change) (configstore.Overview, error)); ok {
-		return returnFunc(ctx, by, cs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *int64, []configstore.Change) (configstore.Overview, error)); ok {
+		return returnFunc(ctx, by, base, cs)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, []configstore.Change) configstore.Overview); ok {
-		r0 = returnFunc(ctx, by, cs)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, *int64, []configstore.Change) configstore.Overview); ok {
+		r0 = returnFunc(ctx, by, base, cs)
 	} else {
 		r0 = ret.Get(0).(configstore.Overview)
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, []configstore.Change) error); ok {
-		r1 = returnFunc(ctx, by, cs)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, *int64, []configstore.Change) error); ok {
+		r1 = returnFunc(ctx, by, base, cs)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -522,12 +522,13 @@ type MockConfigService_PutObjects_Call struct {
 // PutObjects is a helper method to define mock.On call
 //   - ctx context.Context
 //   - by string
+//   - base *int64
 //   - cs []configstore.Change
-func (_e *MockConfigService_Expecter) PutObjects(ctx any, by any, cs any) *MockConfigService_PutObjects_Call {
-	return &MockConfigService_PutObjects_Call{Call: _e.mock.On("PutObjects", ctx, by, cs)}
+func (_e *MockConfigService_Expecter) PutObjects(ctx any, by any, base any, cs any) *MockConfigService_PutObjects_Call {
+	return &MockConfigService_PutObjects_Call{Call: _e.mock.On("PutObjects", ctx, by, base, cs)}
 }
 
-func (_c *MockConfigService_PutObjects_Call) Run(run func(ctx context.Context, by string, cs []configstore.Change)) *MockConfigService_PutObjects_Call {
+func (_c *MockConfigService_PutObjects_Call) Run(run func(ctx context.Context, by string, base *int64, cs []configstore.Change)) *MockConfigService_PutObjects_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -537,14 +538,19 @@ func (_c *MockConfigService_PutObjects_Call) Run(run func(ctx context.Context, b
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
-		var arg2 []configstore.Change
+		var arg2 *int64
 		if args[2] != nil {
-			arg2 = args[2].([]configstore.Change)
+			arg2 = args[2].(*int64)
+		}
+		var arg3 []configstore.Change
+		if args[3] != nil {
+			arg3 = args[3].([]configstore.Change)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
+			arg3,
 		)
 	})
 	return _c
@@ -555,7 +561,7 @@ func (_c *MockConfigService_PutObjects_Call) Return(overview configstore.Overvie
 	return _c
 }
 
-func (_c *MockConfigService_PutObjects_Call) RunAndReturn(run func(ctx context.Context, by string, cs []configstore.Change) (configstore.Overview, error)) *MockConfigService_PutObjects_Call {
+func (_c *MockConfigService_PutObjects_Call) RunAndReturn(run func(ctx context.Context, by string, base *int64, cs []configstore.Change) (configstore.Overview, error)) *MockConfigService_PutObjects_Call {
 	_c.Call.Return(run)
 	return _c
 }

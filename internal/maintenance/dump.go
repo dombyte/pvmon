@@ -33,20 +33,27 @@ type DumpJob struct {
 	Log     zerolog.Logger
 }
 
-var macAddress = regexp.MustCompile(`(?i)\b([0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b`)
+var (
+	// A MAC with separators, or 12 hex digits in a row (MACs and inverter serials).
+	macAddress = regexp.MustCompile(`(?i)\b(([0-9a-f]{2}[:-]){5}[0-9a-f]{2}|[0-9a-f]{12})\b`)
+	// Only strings are redacted: zeros in place of a number would break the JSON.
+	jsonString = regexp.MustCompile(`"(\\.|[^"\\])*"`)
+)
 
 // Dump records opts.Count polls of a device and writes them as a profile.Fixture. Failed
-// polls are recorded with their error. MAC addresses are removed.
+// polls are recorded with their error. MAC addresses and serials are removed. A dump that
+// is interrupted writes the samples it has.
 func Dump(ctx context.Context, job DumpJob, opts DumpOptions, w io.Writer) error {
 	src, p, clock, log := job.Source, job.Profile, job.Clock, job.Log
 	fx := profile.Fixture{
 		Profile: p.ID, Version: p.Version, Source: "dump",
 		Interval: opts.Interval.String(), Created: clock.Now().UTC(),
 	}
+	var interrupted error
 	for i := range opts.Count {
 		if i > 0 {
-			if err := util.Sleep(ctx, clock, opts.Interval); err != nil {
-				return fmt.Errorf("maintenance: dump interrupted: %w", err)
+			if interrupted = util.Sleep(ctx, clock, opts.Interval); interrupted != nil {
+				break // keep what was recorded
 			}
 		}
 		s := poll(ctx, src)
@@ -59,6 +66,9 @@ func Dump(ctx context.Context, job DumpJob, opts DumpOptions, w io.Writer) error
 	if err := enc.Encode(fx); err != nil {
 		return fmt.Errorf("maintenance: write dump: %w", err)
 	}
+	if interrupted != nil {
+		return fmt.Errorf("maintenance: dump interrupted: %w", interrupted)
+	}
 	return nil
 }
 
@@ -70,12 +80,13 @@ func poll(ctx context.Context, src SampleSource) profile.Sample {
 	return s
 }
 
-// redact removes every MAC address from the JSON bodies of all samples.
+// redact removes every MAC address and serial from the JSON bodies of all samples.
 func redact(fx *profile.Fixture) {
 	for i := range fx.Samples {
 		for id, body := range fx.Samples[i].JSON {
-			fx.Samples[i].JSON[id] = json.RawMessage(
-				macAddress.ReplaceAllString(string(body), "00:00:00:00:00:00"))
+			fx.Samples[i].JSON[id] = jsonString.ReplaceAllFunc(body, func(v []byte) []byte {
+				return macAddress.ReplaceAll(v, []byte("000000000000"))
+			})
 		}
 	}
 }

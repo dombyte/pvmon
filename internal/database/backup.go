@@ -16,6 +16,7 @@ import (
 const (
 	backupPrefix = "pvmon-"
 	backupExt    = ".db"
+	partExt      = ".part" // a backup that is not finished
 	// Older versions copied secret.key next to each backup; Prune removes those copies.
 	keyExt = ".secret.key"
 	// stampLayout has milliseconds so two CLI jobs in the same second get distinct files;
@@ -23,7 +24,6 @@ const (
 	stampLayout  = "20060102-150405.000"
 	legacyLayout = "20060102-150405"
 	dirMode      = 0o750
-	fileMode     = 0o600
 )
 
 // ErrBackupInvalid means integrity_check of a new backup failed; the file was deleted.
@@ -32,7 +32,7 @@ var ErrBackupInvalid = errors.New("database: backup failed integrity check")
 // BackupSettings locates the backups.
 type BackupSettings struct {
 	Dir        string // backup directory
-	MaxBackups int
+	MaxBackups int    // 0 = do not prune
 }
 
 // Backup writes a verified online backup (VACUUM INTO + integrity_check) and prunes old
@@ -43,13 +43,36 @@ func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (s
 		return "", fmt.Errorf("database: backup dir: %w", err)
 	}
 	path := filepath.Join(s.Dir, backupPrefix+now.UTC().Format(stampLayout)+backupExt)
-	if _, err := db.ExecContext(ctx, `VACUUM INTO ?`, path); err != nil {
-		return "", fmt.Errorf("database: vacuum into %s: %w", path, err)
+	if err := vacuumInto(ctx, db, path); err != nil {
+		return "", err
 	}
-	if err := Verify(ctx, path); err != nil {
-		return "", errors.Join(err, removeBackup(path))
+	if s.MaxBackups == 0 {
+		return path, nil // a CLI job or migration: it does not know the UI's limit
 	}
 	return path, Prune(s.Dir, s.MaxBackups)
+}
+
+// vacuumInto writes and verifies path under a temporary name, so that an interrupted or
+// failed backup never looks like a backup (to Newest and Prune).
+func vacuumInto(ctx context.Context, db *sql.DB, path string) error {
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("database: vacuum into %s: %w", path, os.ErrExist)
+	}
+	tmp := path + partExt
+	if err := removeBackup(tmp); err != nil {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, `VACUUM INTO ?`, tmp); err != nil {
+		return errors.Join(fmt.Errorf("database: vacuum into %s: %w", path, err),
+			removeBackup(tmp))
+	}
+	if err := Verify(ctx, tmp); err != nil {
+		return errors.Join(err, removeBackup(tmp))
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return fmt.Errorf("database: backup: %w", err)
+	}
+	return nil
 }
 
 // Verify runs PRAGMA integrity_check on a database file.

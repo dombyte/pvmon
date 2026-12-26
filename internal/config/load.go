@@ -32,6 +32,9 @@ type Source struct {
 	Environ  []string       // KEY=VALUE pairs, normally os.Environ()
 	Getenv   func(string) (string, bool)
 	ReadFile func(string) ([]byte, error)
+	// SettingsOnly leaves the objects (connections, devices, meters) unchecked: they may
+	// be valid only together with the UI layer, which is not loaded yet.
+	SettingsOnly bool
 }
 
 // Result is a loaded and validated configuration.
@@ -71,7 +74,7 @@ func Load(src Source, rules ...Rule) (*Result, error) {
 	}
 	full := withDefaults(layers)
 	var problems Problems
-	problems = append(problems, checkFileSecrets(src.File, keys.file, layers)...)
+	problems = append(problems, checkFileSecrets(src.File, keys.fileLayer)...)
 	problems = append(problems, checkTyped(full)...)
 	problems = append(problems, checkSecrets(full, src)...)
 	if len(problems) > 0 {
@@ -80,6 +83,9 @@ func Load(src Source, rules ...Rule) (*Result, error) {
 	cfg := &Config{}
 	if err := decode(full, cfg, src); err != nil {
 		return nil, err
+	}
+	if src.SettingsOnly {
+		cfg.Connections, cfg.Devices, cfg.Meters = nil, nil, nil
 	}
 	if err := Validate(cfg, rules...); err != nil {
 		return nil, err
@@ -106,7 +112,10 @@ func configDir(path string) string {
 }
 
 // layerKeys are the keys set by the file and the env layer.
-type layerKeys struct{ file, env []string }
+type layerKeys struct {
+	file, env []string
+	fileLayer *koanf.Koanf // the file layer alone
+}
 
 // loadLayers merges DB, file and env into one koanf. An object defined in the file belongs
 // entirely to the file (spec 3): the DB layer's object with the same ID is dropped.
@@ -128,7 +137,7 @@ func loadLayers(src Source) (*koanf.Koanf, layerKeys, error) {
 	if err != nil {
 		return nil, keys, err
 	}
-	keys.env = ke.Keys()
+	keys.env, keys.fileLayer = ke.Keys(), kf
 	_ = k.Merge(kf) //nolint:errcheck // merge of maps never fails
 	_ = k.Merge(ke) //nolint:errcheck // merge of maps never fails
 	return k, keys, nil
@@ -175,12 +184,21 @@ func loadFileLayer(src Source) (*koanf.Koanf, error) {
 		if err := kf.Load(confmap.Provider(m, delim), nil); err != nil {
 			return nil, fmt.Errorf("config: load data: %w", err)
 		}
-		return kf, nil
-	}
-	if err := kf.Load(file.Provider(src.File), yaml.Parser()); err != nil {
+	} else if err := kf.Load(file.Provider(src.File), yaml.Parser()); err != nil {
 		return nil, fmt.Errorf("config: load %s: %w", src.File, err)
 	}
+	dropEmpty(kf)
 	return kf, nil
+}
+
+// dropEmpty removes keys without a value (a bare "meters:"): merged, they would replace
+// the whole section of the layer below.
+func dropEmpty(k *koanf.Koanf) {
+	for _, key := range k.Keys() {
+		if k.Get(key) == nil {
+			k.Delete(key)
+		}
+	}
 }
 
 func envKey(k, v string) (string, any) {
@@ -233,9 +251,9 @@ func objectIDs(k *koanf.Koanf, kind string) []string {
 }
 
 // checkFileSecrets rejects plain secrets in the file layer: they must be references.
-func checkFileSecrets(path string, fileKeys []string, k *koanf.Koanf) Problems {
+func checkFileSecrets(path string, k *koanf.Koanf) Problems {
 	var out Problems
-	for _, key := range fileKeys {
+	for _, key := range k.Keys() {
 		if !isSecretKey(key) {
 			continue
 		}
@@ -320,7 +338,9 @@ func decode(k *koanf.Koanf, cfg *Config, src Source) error {
 		TagName:          "koanf",
 	}
 	if err := k.UnmarshalWithConf("", cfg, koanf.UnmarshalConf{DecoderConfig: dc}); err != nil {
-		return fmt.Errorf("config: decode: %w", err)
+		// A wrong type is a fault of the configuration, not of pvmon.
+		p := Problem{Path: "config", Message: "decode: " + err.Error()}
+		return &ValidationError{Problems: Problems{p}}
 	}
 	return nil
 }

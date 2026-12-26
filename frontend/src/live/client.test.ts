@@ -70,6 +70,17 @@ describe('LiveClient', () => {
     c.stop()
   })
 
+  it('drops values with the connection and ignores keys nobody uses', () => {
+    const c = newClient()
+    c.subscribe(['a'])
+    last().open()
+    last().push({ type: 'snapshot', values: { a: { value: 1 }, b: { value: 2 } } })
+    expect(Object.keys(c.values)).toEqual(['a'])
+    last().close()
+    expect(Object.keys(c.values)).toEqual([])
+    c.stop()
+  })
+
   it('forwards device_state, status and site_changed', () => {
     const onDeviceState = vi.fn()
     const onStatus = vi.fn()

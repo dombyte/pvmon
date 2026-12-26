@@ -4,7 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -48,7 +49,7 @@ func (m *SolisMap) Resolve(s *site.Site) (map[string]storage.SeriesDef, error) {
 		problems = append(problems, "energy: no series mapped")
 	}
 	used := map[string]string{}
-	for _, key := range sortedKeys(m.Energy) {
+	for _, key := range slices.Sorted(maps.Keys(m.Energy)) {
 		target := m.Energy[key]
 		def, ok := defs[target]
 		switch {
@@ -94,7 +95,7 @@ func (m *SolisMap) statusProblems(s *site.Site) []string {
 		return []string{fmt.Sprintf("status.device: unknown device %q", m.Status.Device)}
 	}
 	var problems []string
-	for _, key := range sortedKeys(m.Status.Registers) {
+	for _, key := range slices.Sorted(maps.Keys(m.Status.Registers)) {
 		reg := m.Status.Registers[key]
 		if _, ok := dev.Profile.Status[reg]; !ok {
 			problems = append(problems, fmt.Sprintf(
@@ -102,13 +103,4 @@ func (m *SolisMap) statusProblems(s *site.Site) []string {
 		}
 	}
 	return problems
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }

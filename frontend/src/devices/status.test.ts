@@ -85,3 +85,11 @@ describe('day spans', () => {
     expect(d).toEqual([{ key: 'Normal', level: 'ok', ms: 23 * h }])
   })
 })
+
+describe('the repeated hour of the autumn change', () => {
+  it('orders changes by time, not by text', () => {
+    const later = { at: '2026-10-25T02:10:00+01:00', level: 'ok' as const }
+    const earlier = { at: '2026-10-25T02:50:00+02:00', level: 'fault' as const }
+    expect(newest([later, earlier])).toBe(later)
+  })
+})

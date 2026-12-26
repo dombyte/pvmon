@@ -187,3 +187,25 @@ func TestTimeoutOnOpenConnectionRetriesAtOnce(t *testing.T) {
 	_, err = read(c)
 	require.ErrorContains(t, err, "backoff")
 }
+
+func TestDeadUnitDoesNotBlockItsNeighbours(t *testing.T) {
+	t.Parallel()
+	opener := mocks.NewMockOpener(t)
+	c, _ := newConn(t, opener)
+	dead, alive := mocks.NewMockClient(t), mocks.NewMockClient(t)
+	opener.EXPECT().Open(mock.Anything, mock.Anything).Return(dead, nil).Once()
+	dead.EXPECT().ReadRegisters(mock.Anything, uint8(1), mock.Anything, mock.Anything,
+		mock.Anything).Return(nil, errors.New("i/o timeout")).Once()
+	dead.EXPECT().Close().Return(nil).Once()
+	_, err := read(c)
+	require.ErrorIs(t, err, modbus.ErrUnavailable)
+
+	opener.EXPECT().Open(mock.Anything, mock.Anything).Return(alive, nil).Once()
+	alive.EXPECT().ReadRegisters(mock.Anything, uint8(2), mock.Anything, mock.Anything,
+		mock.Anything).Return([]byte{0, 1, 0, 2}, nil).Once()
+	alive.EXPECT().Close().Return(nil).Maybe()
+	_, err = c.Read(context.Background(), 2, modbus.FuncHolding, 0, 2)
+	require.NoError(t, err)
+	_, err = read(c)
+	require.ErrorContains(t, err, "backoff", "unit 1 still waits")
+}

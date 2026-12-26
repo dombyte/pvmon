@@ -130,12 +130,29 @@ func (sv *Service) WithObject(base *Snapshot, k Key, body map[string]any, by str
 	for _, path := range sv.s.Secrets[k.Kind] {
 		probs = append(probs, keepSecret(body, old, exists, path)...)
 	}
+	for _, path := range dottedKeys(body, "") {
+		probs = append(probs, Problem{Path: path, Message: "a key must not contain a dot"})
+	}
 	if len(probs) > 0 {
 		return nil, &ValidationError{Problems: prefixed(k, probs)}
 	}
 	next := base.clone()
 	next.Objects[k] = Object{Body: body, UpdatedAt: sv.d.Clock.Now(), UpdatedBy: by}
 	return next, nil
+}
+
+// dottedKeys lists the keys that the dotted paths of the layers would read as nesting.
+func dottedKeys(m map[string]any, prefix string) []string {
+	var out []string
+	for k, v := range m {
+		if strings.Contains(k, ".") {
+			out = append(out, prefix+k)
+		}
+		if sub, ok := v.(map[string]any); ok {
+			out = append(out, dottedKeys(sub, prefix+k+".")...)
+		}
+	}
+	return out
 }
 
 func keepSecret(body map[string]any, old Object, exists bool, path string) []Problem {

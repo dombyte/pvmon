@@ -43,7 +43,7 @@ func runDump(e env) error {
 	if err != nil {
 		return err
 	}
-	l, err := loadConfig(a.config)
+	l, err := loadStoredConfig(e, a.config)
 	if err != nil {
 		return err
 	}

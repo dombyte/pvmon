@@ -140,7 +140,7 @@ func TestConfigAPI(t *testing.T) {
 	status, body = c.do(http.MethodPut, "/api/v1/config/meter/wallbox",
 		`{"device":"ev","source":"total","role":"consumer"}`)
 	require.Equal(t, http.StatusOK, status, body)
-	require.Eventually(t, c.healthHas("collector:http://10.0.0.32"), 5*time.Second,
+	require.Eventually(t, c.healthHas("collector:ev"), 5*time.Second,
 		10*time.Millisecond)
 
 	status, body = c.do(http.MethodGet, "/api/v1/config", "")
@@ -170,10 +170,20 @@ func TestConfigAPI(t *testing.T) {
 	status, _ = c.do(http.MethodDelete, "/api/v1/config/device/ev", "")
 	require.Equal(t, http.StatusNoContent, status)
 	require.Eventually(t, func() bool {
-		return !c.healthHas("collector:http://10.0.0.32")()
+		return !c.healthHas("collector:ev")()
 	}, 5*time.Second, 10*time.Millisecond)
 	status, _ = c.do(http.MethodDelete, "/api/v1/config/device/meter", "")
 	assert.Equal(t, http.StatusConflict, status)
+
+	status, body = c.do(http.MethodPut, "/api/v1/config", `{"config_rev":1,"objects":[]}`)
+	assert.Equal(t, http.StatusConflict, status, "outdated revision: "+body)
+	status, body = c.do(http.MethodPut, "/api/v1/config/device/ev",
+		strings.Replace(newDevice, "{", `{"unit":"abc",`, 1))
+	assert.Equal(t, http.StatusUnprocessableEntity, status, "wrong type: "+body)
+	status, body = c.do(http.MethodPut, "/api/v1/config/device/ev",
+		strings.Replace(newDevice, "{", `{"auth.password":"x",`, 1))
+	assert.Equal(t, http.StatusUnprocessableEntity, status, "dotted key: "+body)
+	assert.Contains(t, body, "must not contain a dot")
 
 	stop()
 }
@@ -314,12 +324,12 @@ func TestConfigEmptyConnection(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return strings.Contains(h.out.String(), "configuration applied")
 	}, 5*time.Second, 10*time.Millisecond)
-	assert.False(t, c.healthHas("10.0.0.77")())
+	assert.False(t, c.healthHas(`"collector:"`)(), "a collector without devices")
 
 	status, body = c.do(http.MethodPut, "/api/v1/config/device/spare1",
 		`{"connection":"spare","unit":1,"profile":"solis/s6-hybrid"}`)
 	require.Equal(t, http.StatusOK, status, body)
-	require.Eventually(t, c.healthHas("collector:tcp://10.0.0.77"), 5*time.Second,
+	require.Eventually(t, c.healthHas("collector:spare1"), 5*time.Second,
 		10*time.Millisecond)
 	status, body = c.do(http.MethodDelete, "/api/v1/config/device/spare1", "")
 	require.Equal(t, http.StatusNoContent, status, body)

@@ -130,9 +130,21 @@ export interface RangeSum {
 
 const fullPercent = 100
 
-/** (total − lost) / total in percent, clamped; null without a total. */
-function keptShare(total: number | null, lost: number | null): number | null {
-  if (!total || total <= 0 || lost === null) return null
+/**
+ * (total − lost) / total in percent, clamped, over the periods that have both; null
+ * without a total.
+ */
+function keptShare(points: PeriodPoint[], of: HistoryKey, loss: HistoryKey): number | null {
+  let total = 0
+  let lost = 0
+  for (const p of points) {
+    const t = p.values[of]
+    const l = p.values[loss]
+    if (t === null || l === null) continue
+    total += t
+    lost += l
+  }
+  if (total <= 0) return null
   return Math.min(fullPercent, Math.max(0, (fullPercent * (total - lost)) / total))
 }
 
@@ -145,11 +157,14 @@ export function rangeSum(points: PeriodPoint[], keys: HistoryKey[]): RangeSum {
       if (v !== null) values[k] = (values[k] ?? 0) + v
     }
   }
+  // A site without the other side has no such ratio.
+  const ratio = (of: HistoryKey, loss: HistoryKey) =>
+    keys.includes(of) && keys.includes(loss) ? keptShare(points, of, loss) : null
   const empty = points.filter((p) => keys.every((k) => p.values[k] === null)).length
   return {
     values,
-    selfSufficiency: keptShare(values.consumption, values.gridIn),
-    selfConsumption: keptShare(values.pv, values.gridOut),
+    selfSufficiency: ratio('consumption', 'gridIn'),
+    selfConsumption: ratio('pv', 'gridOut'),
     empty,
     total: points.length,
   }

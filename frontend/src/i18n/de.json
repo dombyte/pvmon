@@ -122,7 +122,6 @@
     "batteryOut": "Batterie entladen",
     "selfSufficiency": "Autarkie",
     "selfConsumption": "Eigenverbrauch",
-    "today": "{name} heute",
     "colToday": "Heute",
     "colMonth": "Monat",
     "colYear": "Jahr",
@@ -152,6 +151,7 @@
     "close": "Auswahl aufheben"
   },
   "history": {
+    "empty": "Ohne Daten: {n} von {total}",
     "granularity": "Zeiteinheit",
     "days": "Tage",
     "months": "Monate",
@@ -227,7 +227,6 @@
     "model": "Modell",
     "transport": "Anbindung",
     "interval": "Abfrage",
-    "seconds": "alle {n} s",
     "netting": "Saldierung",
     "noStatus": "Noch keine Statusmeldungen.",
     "state": {
@@ -546,6 +545,7 @@
     },
     "meters": {
       "intro": "Jeder Block eines Profils kann ein Zähler werden. Schalte ein, was du nutzt, und wähle die Rolle, wo das Profil eine Wahl erlaubt.",
+      "gridTaken": "Es gibt schon einen Netzzähler, und dieser Block kann keine andere Rolle haben.",
       "noBlocks": "Das Profil ist noch nicht bekannt: teste das Gerät zuerst.",
       "role": "Rolle",
       "label": "Bezeichnung",

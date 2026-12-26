@@ -98,7 +98,7 @@ func parseLocalDate(s string, l *time.Location) (time.Time, error) {
 	if s == "" {
 		return time.Time{}, errors.New("required")
 	}
-	if t, err := time.ParseInLocation(time.DateOnly, s, l); err == nil {
+	if t, err := util.ParseDay(s, l); err == nil {
 		return t, nil
 	}
 	t, err := time.Parse(time.RFC3339, s)
@@ -122,7 +122,7 @@ func (h *Energy) writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, service.ErrRangeTooLong):
 		h.fail(w, http.StatusBadRequest, "range_too_long", "the range is too long", nil)
 	default:
-		h.log.Error().Err(err).Msg("energy")
+		logError(h.log, err).Err(err).Msg("energy")
 		h.fail(w, http.StatusInternalServerError, "internal", "the energy data is not available",
 			nil)
 	}
@@ -138,9 +138,7 @@ func seriesErrorDetails(names []string) []errorDetail {
 }
 
 func (h *Energy) fail(w http.ResponseWriter, status int, code, msg string, d []errorDetail) {
-	writeJSON(w, status, errorBody{
-		Error: http.StatusText(status), Code: code, Message: msg, Details: d,
-	}, h.log)
+	fail(w, apiError{status, code, msg, d}, h.log)
 }
 
 // parseSeries splits, trims and deduplicates the comma separated names, keeping order.

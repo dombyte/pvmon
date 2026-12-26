@@ -20,15 +20,13 @@ import (
 func TestLocks(t *testing.T) {
 	t.Parallel()
 	db := filepath.Join(t.TempDir(), "pvmon.db")
-	server, err := AcquireShared(db)
+	server, err := AcquireExclusive(db)
 	require.NoError(t, err)
 	_, err = AcquireExclusive(db)
-	require.ErrorIs(t, err, ErrLocked)
+	require.ErrorIs(t, err, ErrLocked, "a second server or a job")
 	require.NoError(t, server.Release())
 	job, err := AcquireExclusive(db)
 	require.NoError(t, err)
-	_, err = AcquireShared(db)
-	require.ErrorIs(t, err, ErrLocked)
 	require.NoError(t, job.Release())
 	require.Error(t, job.Release(), "double release")
 	_, err = AcquireExclusive(filepath.Join(t.TempDir(), "missing", "x.db"))
@@ -64,7 +62,7 @@ func TestDumpHTTP(t *testing.T) {
 	require.NoError(t, err)
 	t0 := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
 	clock := clocktest.New(t0)
-	live := json.RawMessage(`{"p": 5, "id": "shellypro3em-a8032abc1234", "eth": "AA:BB:CC:DD:EE:FF"}`)
+	live := json.RawMessage(`{"p": 5, "id": "shellypro3em-a8032abc1234", "eth": "AA:BB:CC:DD:EE:FF", "serial": "114100000001", "n": 123456789012}`)
 	src := &fakeSource{
 		samples: []profile.Sample{
 			{At: t0, JSON: map[string]json.RawMessage{"live": live}},
@@ -90,7 +88,9 @@ func TestDumpHTTP(t *testing.T) {
 	require.Len(t, fx.Samples, 2)
 	body := string(fx.Samples[0].JSON["live"])
 	assert.NotContains(t, body, "AA:BB")
-	assert.Contains(t, body, "00:00:00:00:00:00")
+	assert.NotContains(t, body, "a8032abc1234")
+	assert.NotContains(t, body, "114100000001")
+	assert.Contains(t, body, "123456789012", "numbers stay numbers")
 	assert.Equal(t, "timeout", fx.Samples[1].Err)
 }
 
@@ -124,9 +124,11 @@ func TestDumpModbusAndCancel(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+	out.Reset()
 	src = &fakeSource{samples: make([]profile.Sample, 2), errs: make([]error, 2)}
 	err = Dump(ctx, job(src, p, clock), DumpOptions{Count: 2, Interval: time.Second}, &out)
 	require.ErrorIs(t, err, context.Canceled)
+	assert.Contains(t, out.String(), `"profile"`, "the recorded samples are written")
 	one := &fakeSource{samples: make([]profile.Sample, 1), errs: make([]error, 1)}
 	err = Dump(context.Background(), job(one, p, clock), DumpOptions{Count: 1}, failWriter{})
 	require.ErrorContains(t, err, "write dump")

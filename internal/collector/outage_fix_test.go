@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/dombyte/pvmon/internal/collector"
+	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
 )
 
@@ -45,4 +46,21 @@ func TestOutageEnergyStaysInOutage(t *testing.T) {
 	assert.InDelta(t, 2000, spans[0].Wh, 101)
 	assert.Equal(t, collector.Slot(minutes(60)), spans[0].First)
 	assert.Equal(t, collector.Slot(minutes(90)), spans[0].Last)
+}
+
+// A power-only meter has no counter that remembers when pvmon stopped.
+func TestPowerOnlyRestartLeavesAGap(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return map[int]uint16{100: 1}, nil
+	}}
+	srcs := map[string]collector.Source{"d1": src}
+	e.runStopped(t, e.build(t, s, srcs), moreStart.Add(30*time.Minute))
+	e.clock.Advance(time.Hour)
+	e.runStopped(t, e.build(t, s, srcs), moreStart.Add(2*time.Hour))
+	tot := e.total(t, "main", "energy_out", moreStart.Add(45*time.Minute),
+		moreStart.Add(time.Hour))
+	assert.NotZero(t, tot.Flags&storage.FlagGap)
 }

@@ -26,7 +26,7 @@ const site = useSiteStore()
 const { today, days } = useStatusDays()
 
 const refreshMs = 15_000
-const { data } = usePolled(
+const { data, error } = usePolled(
   () => (days.value[0] ? { id: props.device.id, start: days.value[0], end: today.value } : null),
   fetchStatus,
   refreshMs,
@@ -95,7 +95,7 @@ const select = (d: string) =>
 const logSize = 50
 const log = computed(() => {
   const mine = events.value.filter((e) => !hidden.value.has(e.register))
-  const sorted = [...mine].sort((a, b) => b.at.localeCompare(a.at))
+  const sorted = [...mine].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   if (day.value) return sorted.filter((e) => e.at.slice(0, 10) === day.value)
   return sorted.filter((e) => e.at.slice(0, 10) >= (days.value[0] ?? '')).slice(0, logSize)
 })
@@ -152,7 +152,8 @@ const dayLabel = computed(() =>
         {{ t('status.clearDay') }}
       </button>
     </div>
-    <p v-if="log.length === 0" class="mt-2 text-sm text-ink-2">
+    <p v-if="error" class="mt-2 text-sm text-fault" role="alert">{{ t(error) }}</p>
+    <p v-else-if="log.length === 0" class="mt-2 text-sm text-ink-2">
       {{ day ? t('status.noneDay') : t('devices.noStatus') }}
     </p>
     <ul class="mt-1 flex flex-col">

@@ -5,7 +5,6 @@ package eventbus
 
 import (
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -45,27 +44,13 @@ func (SiteChanged) event()   {}
 func (DeviceState) event()   {}
 func (StatusChanged) event() {}
 
-// Overflow decides what happens when a subscriber's buffer is full.
-type Overflow int
-
-// Overflow policies.
-const (
-	DropNewest Overflow = iota // keep what is queued, drop the new event
-	DropOldest                 // drop the oldest queued event to make room
-)
-
 // Subscription receives events on C until Unsubscribe; the bus closes C then.
 type Subscription struct {
-	ch      chan Event
-	policy  Overflow
-	dropped atomic.Uint64
+	ch chan Event
 }
 
 // C returns the receive channel.
 func (s *Subscription) C() <-chan Event { return s.ch }
-
-// Dropped returns the number of events lost to overflow.
-func (s *Subscription) Dropped() uint64 { return s.dropped.Load() }
 
 // Bus fans events out to subscribers.
 type Bus struct {
@@ -77,8 +62,8 @@ type Bus struct {
 func New() *Bus { return &Bus{subs: map[*Subscription]struct{}{}} }
 
 // Subscribe registers a subscriber with a buffer of size (at least 1).
-func (b *Bus) Subscribe(size int, policy Overflow) *Subscription {
-	s := &Subscription{ch: make(chan Event, max(size, 1)), policy: policy}
+func (b *Bus) Subscribe(size int) *Subscription {
+	s := &Subscription{ch: make(chan Event, max(size, 1))}
 	b.mu.Lock()
 	b.subs[s] = struct{}{}
 	b.mu.Unlock()
@@ -104,16 +89,13 @@ func (b *Bus) Publish(e Event) {
 	}
 }
 
-// offer runs under the bus lock, so no other sender touches s.ch concurrently.
+// offer drops the oldest queued event when the buffer is full. It runs under the bus
+// lock, so no other sender touches s.ch concurrently.
 func (s *Subscription) offer(e Event) {
 	select {
 	case s.ch <- e:
 		return
 	default:
-	}
-	s.dropped.Add(1)
-	if s.policy == DropNewest {
-		return
 	}
 	select {
 	case <-s.ch:

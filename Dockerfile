@@ -34,8 +34,6 @@ COPY --from=frontend /frontend/dist ./frontend/dist
 COPY --from=docs /docs/dist ./docs/dist
 RUN CGO_ENABLED=0 go build \
     -ldflags="-w -s -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${BUILD_DATE}" \
-    -a \
-    -installsuffix cgo \
     -o pvmon ./cmd
 
 

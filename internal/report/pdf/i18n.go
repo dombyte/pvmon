@@ -84,6 +84,14 @@ func (t tr) kwh(wh *float64) string {
 // kwhOf formats a known Wh value.
 func (t tr) kwhOf(wh float64) string { return t.kwh(&wh) }
 
+// kwhIf formats a Wh value, or "–" without data.
+func (t tr) kwhIf(data bool, wh float64) string {
+	if !data {
+		return noValue
+	}
+	return t.kwhOf(wh)
+}
+
 // pct formats a 0..1 share as "76,2 %"; "–" when missing.
 func (t tr) pct(share *float64) string {
 	if share == nil {

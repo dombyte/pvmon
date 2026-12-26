@@ -103,3 +103,27 @@ func TestNettingAcrossOutageBooksCounterNet(t *testing.T) {
 		"the other direction is unknown in the same slots")
 	assert.InDelta(t, 0, e.total(t, "grid", "energy_out", from, to).Wh, 0)
 }
+
+// TestNettingPowerKeepsEnergyAcrossInterruptions: with method 2 the polls after a short
+// restart and after failed polls have no previous power; their counter net is booked.
+func TestNettingPowerKeepsEnergyAcrossInterruptions(t *testing.T) {
+	t.Parallel()
+	const kw = 12000 // large, so a lost interval shows above the counter steps
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, nettingProfile(10), site.DeviceSpec{Unit: 1, Netting: "app"}, "grid")
+	n := 0
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		if n++; n%4 == 0 {
+			return nil, context.DeadlineExceeded
+		}
+		wh := now.Sub(moreStart).Hours() * kw
+		return gridWords(uint32(math.Floor(wh/10)*10)+500_000, 300_000, kw), nil
+	}}
+	devices := map[string]collector.Source{"d1": src}
+	e.runStopped(t, e.build(t, s, devices), moreStart.Add(20*time.Minute))
+	e.clock.Advance(4 * time.Minute) // restart below the outage limit
+	e.runStopped(t, e.build(t, s, devices), moreStart.Add(44*time.Minute))
+
+	from, to := moreStart.Add(-time.Hour), moreStart.Add(2*time.Hour)
+	assert.InDelta(t, kw*44.0/60, e.total(t, "grid", "energy_in", from, to).Wh, 100)
+}

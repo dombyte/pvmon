@@ -9,7 +9,7 @@ export interface SplitPart {
   label: string
   color: string
   icon: LucideIcon
-  kwh: number
+  kwh: number | null
   pct: number | null
 }
 
@@ -19,7 +19,7 @@ const lang = computed(() => locale.value as Lang)
 const kwhToWh = 1000
 const empty = computed(() => props.parts.every((p) => p.pct == null))
 const total = computed(() =>
-  empty.value ? null : props.parts.reduce((sum, p) => sum + p.kwh, 0) * kwhToWh,
+  empty.value ? null : props.parts.reduce((sum, p) => sum + (p.kwh ?? 0), 0) * kwhToWh,
 )
 const segments = computed(() =>
   empty.value
@@ -52,7 +52,7 @@ const segments = computed(() =>
           {{ p.label }}
         </span>
         <span class="shrink-0 tabular-nums">
-          <span class="text-ink-2">{{ formatEnergy(p.kwh * kwhToWh, lang) }} · </span>
+          <span class="text-ink-2">{{ formatEnergy(p.kwh === null ? null : p.kwh * kwhToWh, lang) }} · </span>
           <span class="font-semibold">{{ formatPercent(p.pct, lang, 1) }}</span>
         </span>
       </li>

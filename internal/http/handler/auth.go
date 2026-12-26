@@ -206,7 +206,7 @@ func mapAuthError(err error, log zerolog.Logger) apiError {
 			return apiError{m.status, m.code, m.msg, nil}
 		}
 	}
-	log.Error().Err(err).Msg("auth")
+	logError(log, err).Err(err).Msg("auth")
 	return apiError{http.StatusInternalServerError, "internal", "the request failed", nil}
 }
 

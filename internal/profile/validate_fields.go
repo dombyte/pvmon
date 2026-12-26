@@ -42,6 +42,11 @@ func (r *fieldRefs) add(path string, f *Field) {
 	}
 }
 
+const (
+	maxAddress = 0xFFFF
+	maxWords   = 3
+)
+
 // Modbus register types and their width in registers (string: Field.Length).
 func registerWidths() map[string]int {
 	const one, two, four = 1, 2, 4
@@ -97,7 +102,12 @@ func validateRegisterField(r *ReadOptions, f fieldRef, used map[int]fieldRef, ps
 		w = f.field.Length
 		ps.addf(w < 1, f.path+".length", "required for strings")
 	}
+	// A status code is one float64 and one int64: more than 3 registers lose bits.
+	ps.addf(len(f.field.Addr) > 1 && (f.field.Type != "bitfield" || len(f.field.Addr) > maxWords),
+		f.path+".addr", "a list is for bitfields of at most %d registers", maxWords)
 	for _, a := range f.field.Addr {
+		ps.addf(a < 0 || a+max(w, 1)-1 > maxAddress, f.path+".addr",
+			"%d is not a register address (0..%d)", a, maxAddress)
 		ps.addf(r.Mode == ReadRange && !insideRange(r.Ranges, a, w), f.path+".addr",
 			"%d..%d not inside a read range", a, a+w-1)
 		checkCollision(f, a, w, used, ps)
@@ -158,7 +168,8 @@ func validateEndpoints(eps []Endpoint, ps *problems) map[string]bool {
 	for i, e := range eps {
 		path := fmt.Sprintf("http.endpoints.%d", i)
 		ps.addf(e.ID == "" || seen[e.ID], path+".id", "must be unique and not empty")
-		ps.addf(!strings.HasPrefix(e.URL, "/"), path+".url", "must start with /")
+		ps.addf(!strings.HasPrefix(e.URL, "/") || strings.HasPrefix(e.URL, "//"),
+			path+".url", "must start with / (not //)") // "//host" would name another host
 		seen[e.ID] = true
 	}
 	return seen

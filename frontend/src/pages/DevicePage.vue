@@ -125,7 +125,7 @@ watch(device, async (d) => {
           <dt class="text-ink-2">{{ t('devices.transport') }}</dt>
           <dd>{{ device.transport }}{{ device.read ? ` · ${device.read}` : '' }}</dd>
           <dt class="text-ink-2">{{ t('devices.interval') }}</dt>
-          <dd>{{ t('devices.seconds', { n: device.interval_s }) }}</dd>
+          <dd>{{ t('devices.every', { n: device.interval_s }) }}</dd>
           <template v-if="device.last_poll">
             <dt class="text-ink-2">{{ t('devices.lastPoll') }}</dt>
             <dd>

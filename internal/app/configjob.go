@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"syscall"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/database"
@@ -17,7 +18,7 @@ import (
 // read-only so it works while the server runs. Without a database file l is returned.
 func LoadStored(ctx context.Context, l *Loaded, clock util.Clock) (*Loaded, error) {
 	path := l.Result.Config.Storage.Path
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return l, nil
 	}
 	db, err := database.OpenReadOnly(ctx, path)

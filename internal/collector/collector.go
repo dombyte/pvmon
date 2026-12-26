@@ -16,14 +16,16 @@ import (
 	"github.com/dombyte/pvmon/internal/livecache"
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
+	"github.com/dombyte/pvmon/internal/transport/modbus"
 	"github.com/dombyte/pvmon/internal/util"
 )
 
 // FlushInterval is the upsert interval of open buckets (spec 5.1).
 const FlushInterval = time.Minute
 
-// stopFlushTimeout bounds the final flush in Stop.
-const stopFlushTimeout = 10 * time.Second
+// flushTimeout bounds one flush: below health.StopTimeout, which the final flush in Stop
+// must not use up.
+const flushTimeout = 5 * time.Second
 
 // LiveCache receives live values.
 type LiveCache interface {
@@ -63,17 +65,18 @@ type Deps struct {
 
 // Collector polls the devices of one connection (health.Component).
 type Collector struct {
-	s     Settings
-	d     Deps
-	cache LiveCache
-	acc   *Accumulator
-	devs  []*deviceRun
+	unsaved []storage.StatusEvent // status changes not stored yet; loop-owned
+	s       Settings
+	d       Deps
+	cache   LiveCache
+	acc     *Accumulator
+	devs    []*deviceRun
 
 	cancel    context.CancelFunc
 	startCtx  context.Context
 	wg        sync.WaitGroup
 	stopOnce  sync.Once
-	beat      atomic.Int64
+	beat      health.Beat
 	state     atomic.Int32
 	nextFlush time.Time
 }
@@ -101,7 +104,7 @@ func New(s Settings, d Deps) (*Collector, error) {
 
 // Start restores state and starts the polling loop.
 func (c *Collector) Start(ctx context.Context) error {
-	c.beat.Store(c.d.Clock.Now().UnixNano())
+	c.beat.Set(c.d.Clock.Now())
 	if err := c.setup(ctx); err != nil {
 		return err
 	}
@@ -162,9 +165,10 @@ func rollover(d *site.Device) time.Duration {
 	return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute
 }
 
-// flushTime is the next flush: in FlushInterval or at the next slot end.
+// flushTime is the next flush: in FlushInterval or at the next slot end. It keeps the
+// monotonic reading of now, so a backward clock step does not postpone it.
 func flushTime(now time.Time) time.Time {
-	return minTime(now.Add(FlushInterval), SlotStart(Slot(now)+1))
+	return now.Add(min(FlushInterval, SlotStart(Slot(now)+1).Sub(now)))
 }
 
 // Stop ends the loop, flushes open buckets and stops the transport. It is idempotent.
@@ -176,7 +180,7 @@ func (c *Collector) Stop() error {
 		}
 		c.cancel()
 		c.wg.Wait()
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.startCtx), stopFlushTimeout)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.startCtx), flushTimeout)
 		defer cancel()
 		now := c.d.Clock.Now()
 		err = c.flush(ctx, now)
@@ -190,19 +194,32 @@ func (c *Collector) Stop() error {
 func (c *Collector) State() health.State { return health.State(c.state.Load()) }
 
 // LastBeat implements health.Component.
-func (c *Collector) LastBeat() time.Time { return time.Unix(0, c.beat.Load()) }
+func (c *Collector) LastBeat() time.Time { return c.beat.Last() }
 
 func (c *Collector) run(ctx context.Context) {
 	defer c.wg.Done()
+	var last time.Time
 	for {
 		now := c.d.Clock.Now()
-		c.beat.Store(now.UnixNano())
+		c.logClockStep(last, now)
+		last = now
+		c.beat.Set(now)
 		r := c.nextDevice()
 		wake := minTime(r.next, c.nextFlush)
 		if err := util.Sleep(ctx, c.d.Clock, wake.Sub(now)); err != nil {
 			return
 		}
 		c.step(ctx, r)
+	}
+}
+
+// logClockStep reports a jump of the wall clock against the monotonic clock (spec 5.2).
+func (c *Collector) logClockStep(last, now time.Time) {
+	if last.IsZero() {
+		return
+	}
+	if step := now.Round(0).Sub(last.Round(0)) - now.Sub(last); step.Abs() > GapAfter {
+		c.d.Log.Warn().Dur("step", step).Msg("system clock jumped")
 	}
 }
 
@@ -226,9 +243,12 @@ func (c *Collector) step(ctx context.Context, r *deviceRun) {
 		r.next = maxTime(start.Add(r.dev.Interval), c.d.Clock.Now())
 	}
 	if now = c.d.Clock.Now(); !now.Before(c.nextFlush) {
-		if err := c.flush(ctx, now); err != nil {
+		fctx, cancel := context.WithTimeout(ctx, flushTimeout)
+		if err := c.flush(fctx, now); err != nil {
 			c.d.Log.Warn().Err(err).Msg("flush failed, retrying")
 		}
+		c.saveStatus(fctx, nil)
+		cancel()
 		c.nextFlush = flushTime(now)
 	}
 	c.updateState()
@@ -242,13 +262,10 @@ func (c *Collector) afterPoll(ctx context.Context, r *deviceRun, res pollResult,
 		log.Debug().Err(err).Msg("poll failed")
 	}
 	for _, msg := range res.logs {
-		if !r.logged[msg] {
-			r.logged[msg] = true
-			log.Info().Msg(msg)
-		}
+		log.Info().Msg(msg) // each is reported once per occurrence
 	}
 	events := res.statusEvents
-	if e, ok := c.reportDevice(r, now); ok {
+	if e, ok := c.reportDevice(r, now, err); ok {
 		events = append(events, e)
 	}
 	c.storeStatus(ctx, r, events, log)
@@ -258,12 +275,7 @@ func (c *Collector) afterPoll(ctx context.Context, r *deviceRun, res pollResult,
 func (c *Collector) storeStatus(ctx context.Context, r *deviceRun,
 	events []storage.StatusEvent, log zerolog.Logger,
 ) {
-	if len(events) == 0 {
-		return
-	}
-	if err := c.d.Store.AddStatus(ctx, events); err != nil {
-		log.Warn().Err(err).Msg("store status")
-	}
+	c.saveStatus(ctx, events)
 	for _, e := range events {
 		if e.Register == storage.ConnectionRegister {
 			continue // published as DeviceState
@@ -285,27 +297,55 @@ func (c *Collector) storeStopped(ctx context.Context, now time.Time) {
 			events = append(events, e)
 		}
 	}
-	if len(events) == 0 {
+	c.saveStatus(ctx, events)
+}
+
+// maxUnsaved bounds the status changes kept while the database refuses writes.
+const maxUnsaved = 1000
+
+// saveStatus stores events and those an earlier call could not store: a status is
+// written only when it changes, so a lost one would stay wrong.
+func (c *Collector) saveStatus(ctx context.Context, events []storage.StatusEvent) {
+	c.unsaved = append(c.unsaved, events...)
+	c.unsaved = c.unsaved[max(0, len(c.unsaved)-maxUnsaved):]
+	if len(c.unsaved) == 0 {
 		return
 	}
-	if err := c.d.Store.AddStatus(ctx, events); err != nil {
-		c.d.Log.Warn().Err(err).Msg("store stopped")
+	if err := c.d.Store.AddStatus(ctx, c.unsaved); err != nil {
+		c.d.Log.Warn().Err(err).Msg("store status")
+		return
 	}
+	c.unsaved = nil
 }
 
 // reportDevice reports online / offline (no success for 3 intervals) on change and
 // returns the connection event to store when it differs from the stored one.
-func (c *Collector) reportDevice(r *deviceRun, now time.Time) (storage.StatusEvent, bool) {
+func (c *Collector) reportDevice(r *deviceRun, now time.Time, err error,
+) (storage.StatusEvent, bool) {
 	state, code := health.DeviceOnline, storage.ConnectionOnline
 	if r.failed && (r.lastOK.IsZero() || now.Sub(r.lastOK) > staleAfter(r.dev.Interval)) {
 		state, code = health.DeviceOffline, storage.ConnectionOffline
 	}
 	if state != r.state {
 		r.state = state
+		c.logState(r, err)
 		c.d.Reporter.DeviceState(r.dev.ID, state)
 		c.d.Bus.Publish(eventbus.DeviceState{Device: r.dev.ID, State: state})
 	}
 	return r.connectionChange(code, now)
+}
+
+// logState reports a changed device state; the failed polls in between stay at debug.
+func (c *Collector) logState(r *deviceRun, err error) {
+	if r.state == health.DeviceOnline {
+		c.d.Log.Info().Str("device", r.dev.ID).Msg("device online")
+		return
+	}
+	e := c.d.Log.Warn().Str("device", r.dev.ID).Err(err)
+	if errors.Is(err, modbus.ErrIllegalAddress) {
+		e = e.Str("hint", "the device refused a register; try read: direct for this device")
+	}
+	e.Msg("device offline")
 }
 
 func (c *Collector) updateState() {

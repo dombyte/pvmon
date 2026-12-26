@@ -8,7 +8,6 @@ import (
 // Delta is the energy a counter or integrator books for one poll.
 type Delta struct {
 	Wh        float64
-	Gap       bool      // the poll followed a gap; spread over the gap's buckets
 	ResetSeen bool      // a daily reset was booked
 	Held      bool      // the reading was held (glitch guard or waiting for the reset group)
 	Event     string    // one-time events for the log: replaced, jump, overflow
@@ -117,7 +116,7 @@ func (l *Lifetime) update(v float64, at time.Time, gap bool) Delta {
 		return l.hold(v, at)
 	}
 	l.base, l.held = &reading{v, at}, nil
-	return Delta{Wh: d, Gap: gap, Event: event}
+	return Delta{Wh: d, Event: event}
 }
 
 // decrease handles an unchanged or lower reading. Jitter within the resolution keeps the

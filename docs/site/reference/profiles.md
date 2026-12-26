@@ -56,7 +56,7 @@ blocks:
 
 | Item | Values |
 | --- | --- |
-| Modbus types | `u16`, `i16`, `u32`, `i32`, `u64`, `f32`, `f64`, `bitfield`, `string` |
+| Modbus types | `u16`, `i16`, `u32`, `i32`, `u64`, `f32`, `f64`, `bitfield`, `string`; addresses 0..65535, a list (at most 3) only for `bitfield` |
 | JSON types | `number`, `bool`, `string` |
 | Transforms | `scale`, `offset`, `invert`, `sign_from`, `sum`, `product`, `derive` |
 | Counter kinds | `lifetime`, `daily_reset`, `none` |
@@ -76,7 +76,6 @@ blocks:
 | role `phase` | Block of one phase. It cannot be a site meter |
 | status `list`, `bool`, `nonzero` | Status of HTTP devices |
 | `label` | Name of a status entry in `de` and `en` |
-| `renamed_from` | Keeps the history of a channel with a new name |
 
 ## Rules
 

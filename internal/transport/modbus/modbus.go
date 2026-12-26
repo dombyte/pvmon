@@ -61,8 +61,3 @@ type Client interface {
 type Opener interface {
 	Open(ctx context.Context, s Settings) (Client, error)
 }
-
-// Reader is what consumers use: read count registers from start of a unit.
-type Reader interface {
-	Read(ctx context.Context, unit uint8, fn Function, start, count uint16) ([]uint16, error)
-}

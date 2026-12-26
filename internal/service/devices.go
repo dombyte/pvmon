@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/health"
@@ -112,7 +114,7 @@ func NewDevices(s *site.Site, snap SnapshotSource, status StatusReader, loc *tim
 func (s *Devices) List() []DeviceInfo {
 	snap := s.snap.Snapshot()
 	out := make([]DeviceInfo, 0, len(s.site.Devices))
-	for _, id := range sortedKeys(s.site.Devices) {
+	for _, id := range slices.Sorted(maps.Keys(s.site.Devices)) {
 		out = append(out, s.info(s.site.Devices[id], snap))
 	}
 	return out
@@ -125,8 +127,9 @@ func (s *Devices) info(d *site.Device, snap health.Snapshot) DeviceInfo {
 	}
 	p := d.Profile
 	return DeviceInfo{
-		ID: d.ID, Profile: p.ID, Vendor: p.Vendor, Models: p.Models, Transport: p.Transport,
-		Verified: p.Verified, State: state, IntervalS: d.Interval.Seconds(),
+		ID: d.ID, Profile: p.ID, Vendor: p.Vendor, Models: append([]string{}, p.Models...),
+		Transport: p.Transport,
+		Verified:  p.Verified, State: state, IntervalS: d.Interval.Seconds(),
 		Meters: append([]string{}, d.Meters...), LastPoll: lastPoll(snap.Polls, d.ID, s.loc),
 	}
 }
@@ -148,6 +151,7 @@ func (s *Devices) Get(id string) (DeviceDetail, error) {
 	out := DeviceDetail{
 		DeviceInfo: s.info(d, s.snap.Snapshot()), Read: d.Read,
 		Status: statusRegisters(d.Profile.Profile),
+		Blocks: []DeviceBlock{}, // a device without meters: [] in JSON, not null
 	}
 	for _, mid := range d.Meters {
 		m := s.site.Meters[mid]
@@ -161,7 +165,7 @@ func (s *Devices) Get(id string) (DeviceDetail, error) {
 
 func deviceBlock(m *site.Meter) DeviceBlock {
 	b := DeviceBlock{Meter: m.ID, Label: m.Label, Role: m.Role, Block: m.Source}
-	for _, name := range sortedKeys(m.Block.Channels) {
+	for _, name := range slices.Sorted(maps.Keys(m.Block.Channels)) {
 		b.Channels = append(b.Channels, DeviceChannel{
 			Name: name, Key: m.ID + "/" + name, Unit: m.Block.Channels[name].Unit,
 		})

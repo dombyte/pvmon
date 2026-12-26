@@ -2,6 +2,7 @@ package collector
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -161,7 +162,7 @@ func sharePeers(p *profile.Profile, of string) []ref {
 
 // historised reports whether a channel is stored: by default or via devices.<id>.history.
 func historised(d *site.Device, name string, c profile.Channel) bool {
-	return c.Historised(name) || contains(d.History, name)
+	return c.Historised(name) || slices.Contains(d.History, name)
 }
 
 // counterSpec is one counter channel of a block.
@@ -170,15 +171,6 @@ type counterSpec struct {
 	ref    ref
 	ch     profile.Channel
 	stored bool
-}
-
-func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 func planCounter(pl *devicePlan, d *site.Device, cs counterSpec) {

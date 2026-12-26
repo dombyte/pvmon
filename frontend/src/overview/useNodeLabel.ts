@@ -16,9 +16,12 @@ export function useNodeLabel() {
         if (p < 0) return t('flow.detail', { name, detail: t('flow.export') })
         return name
       case 'battery': {
-        if (soc === undefined) return name
-        const pct = formatPercent(soc, locale.value as Lang)
-        return t('flow.detail', { name, detail: socApprox ? `≈${pct}` : pct })
+        const pct = soc === undefined ? '' : formatPercent(soc, locale.value as Lang)
+        const level = pct && t('flow.detail', { name, detail: socApprox ? `≈${pct}` : pct })
+        // In words: without motion the edge dots do not show the direction.
+        if (p === 0) return level || name
+        const detail = t(p > 0 ? 'flow.discharging' : 'flow.charging')
+        return t('flow.detail', { name: level || name, detail })
       }
       default:
         return name

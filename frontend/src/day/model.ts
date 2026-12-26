@@ -93,21 +93,27 @@ function energyLookup(series: Record<string, EnergySeries>): Lookup {
   }
 }
 
-/** Difference a − b of two powers; null only when both are missing (a site without one). */
-function net(a: number | null, b: number | null): number | null {
-  if (a === null && b === null) return null
-  return (a ?? 0) - (b ?? 0)
-}
+/** Whether the slot that starts at `at` is still filling. */
+export const running = (at: string, now: number) => now < Date.parse(at) + 3_600_000 / slotsPerHour
 
 /** The slots of the day, in the order the energy answer lists them (92, 96 or 100). */
 export function daySlots(
   energy: Record<string, EnergySeries>,
   gauge: Record<string, GaugeSeries>,
   req: DayRequest,
+  now = Date.now(),
 ): DaySlot[] {
   const first = req.energy[0]
   const periods = first ? (energy[first]?.values.map((v) => v.period) ?? []) : []
-  const e = energyLookup(energy)
+  const filled = energyLookup(energy)
+  // The running slot holds only a part of its energy: as a power it would read too low.
+  const e: Lookup = (name, at) => (running(at, now) ? null : filled(name, at))
+  // plus − minus; null when a side that the site has is missing.
+  const net = (plus: string, minus: string, at: string) => {
+    const sides = [plus, minus].filter((n) => req.energy.includes(n))
+    if (!sides.length || sides.some((n) => e(n, at) === null)) return null
+    return (e(plus, at) ?? 0) - (e(minus, at) ?? 0)
+  }
   const g = (name: string) => new Map((gauge[name]?.points ?? []).map((p) => [p.at, p]))
   const pvG = g('site/pv')
   const socG = g('site/soc')
@@ -129,8 +135,8 @@ export function daySlots(
       ...req.categories.map((c) => [c, e(`site/loadpoints/${c}`, at)]),
       ...req.meters.map((m) => [`m:${m.id}`, pick(meterG.get(m.id)!, at, 'avg')]),
     ]),
-    grid: net(e('site/grid_in', at), e('site/grid_out', at)),
-    battery: net(e('site/battery_out', at), e('site/battery_in', at)),
+    grid: net('site/grid_in', 'site/grid_out', at),
+    battery: net('site/battery_out', 'site/battery_in', at),
     soc: pick(socG, at, 'avg'),
   }))
 }

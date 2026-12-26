@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"time"
 
@@ -113,7 +115,7 @@ func (s *Site) dataSince(ctx context.Context) (*string, error) {
 
 func (s *Site) meters() []MeterModel {
 	out := make([]MeterModel, 0, len(s.site.Meters))
-	for _, id := range sortedKeys(s.site.Meters) {
+	for _, id := range slices.Sorted(maps.Keys(s.site.Meters)) {
 		m := s.site.Meters[id]
 		mm := MeterModel{
 			ID: id, Role: m.Role, Label: m.Label, Device: m.Device,
@@ -143,7 +145,7 @@ func meterSeries(m *site.Meter) []string {
 func (s *Site) devices() []DeviceModel {
 	states := s.snap.Snapshot().Devices
 	out := make([]DeviceModel, 0, len(s.site.Devices))
-	for _, id := range sortedKeys(s.site.Devices) {
+	for _, id := range slices.Sorted(maps.Keys(s.site.Devices)) {
 		d := s.site.Devices[id]
 		state, ok := states[id]
 		if !ok {
@@ -154,13 +156,4 @@ func (s *Site) devices() []DeviceModel {
 		})
 	}
 	return out
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

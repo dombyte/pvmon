@@ -44,7 +44,7 @@ export function statusDays(today: LocalDate, n: number): LocalDate[] {
  * API answer: changes in the range plus the state active at its start, in any order.
  */
 export function dayLevels(changes: LevelAt[], days: LocalDate[]): (StatusLevel | null)[] {
-  const sorted = [...changes].sort((a, b) => a.at.localeCompare(b.at))
+  const sorted = [...changes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
   let i = 0
   let current: StatusLevel | null = null
   return days.map((day) => {
@@ -72,7 +72,7 @@ export function registerDays(
 /** The newest change (null when nothing is stored). */
 export function newest<T extends LevelAt>(changes: T[]): T | null {
   let out: T | null = null
-  for (const c of changes) if (!out || c.at > out.at) out = c
+  for (const c of changes) if (!out || Date.parse(c.at) > Date.parse(out.at)) out = c
   return out
 }
 

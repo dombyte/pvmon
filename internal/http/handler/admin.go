@@ -117,6 +117,8 @@ func (h *Auth) Tokens(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, tokensBody{Tokens: ts}, h.log)
 }
 
+const maxTokenDays = int(auth.MaxTokenTTL / (hoursPerDay * time.Hour))
+
 // tokenRequest is the body of POST /api/v1/tokens; ExpiresDays 0 = never.
 type tokenRequest struct {
 	Name        string `json:"name"`
@@ -129,7 +131,9 @@ func (h *Auth) CreateToken(w http.ResponseWriter, r *http.Request) {
 	if !h.decode(w, r, &req) {
 		return
 	}
-	exp := time.Duration(req.ExpiresDays) * hoursPerDay * time.Hour
+	// Bounded so that the duration cannot overflow; the service refuses what is too long.
+	days := max(-1, min(req.ExpiresDays, maxTokenDays+1))
+	exp := time.Duration(days) * hoursPerDay * time.Hour
 	t, err := h.svc.CreateToken(r.Context(), h.actor(r), req.Name, exp)
 	if err != nil {
 		h.writeError(w, err)
@@ -158,6 +162,10 @@ func (h *Auth) Audit(w http.ResponseWriter, r *http.Request) {
 	from, to, details := h.auditRange(r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 	if len(details) > 0 {
 		h.fail(w, apiError{http.StatusBadRequest, "invalid_param", "invalid range", details})
+		return
+	}
+	if to.Before(from) {
+		h.fail(w, apiError{http.StatusBadRequest, "invalid_range", "to is before from", nil})
 		return
 	}
 	es, err := h.svc.Audit(r.Context(), from, to)

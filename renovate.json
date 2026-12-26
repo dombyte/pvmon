@@ -88,7 +88,7 @@
       "groupName": "Docker Compose"
     },
     {
-      "description": "The example compose files use the solis image at :latest on purpose",
+      "description": "The example compose files use the pvmon image at :latest on purpose",
       "matchManagers": [
         "docker-compose"
       ],
@@ -145,6 +145,18 @@
       "depNameTemplate": "golangci/golangci-lint",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "semver-coerced"
+    },
+    {
+      "description": "goreleaser version of the release workflow",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/release\\.yml$/"
+      ],
+      "matchStrings": [
+        "distribution: goreleaser\\s+version:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"
+      ],
+      "depNameTemplate": "goreleaser/goreleaser",
+      "datasourceTemplate": "github-releases"
     },
     {
       "description": "Playwright image in the Makefile (make e2e); the workflow's container image is tracked by the github-actions manager",

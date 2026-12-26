@@ -78,13 +78,6 @@ export const useVersionStore = defineStore('version', () => {
     window.addEventListener('focus', onVisible)
   }
 
-  function stop(): void {
-    if (timer !== undefined) clearInterval(timer)
-    timer = undefined
-    document.removeEventListener('visibilitychange', onVisible)
-    window.removeEventListener('focus', onVisible)
-  }
-
   return {
     serverVersion,
     outdated,
@@ -96,6 +89,5 @@ export const useVersionStore = defineStore('version', () => {
     update,
     dismiss,
     start,
-    stop,
   }
 })

@@ -47,6 +47,74 @@ func (_m *MockReader) EXPECT() *MockReader_Expecter {
 	return &MockReader_Expecter{mock: &_m.Mock}
 }
 
+// ActiveFrom provides a mock function for the type MockReader
+func (_mock *MockReader) ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error) {
+	ret := _mock.Called(ctx, ids)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ActiveFrom")
+	}
+
+	var r0 map[int64]int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []int64) (map[int64]int64, error)); ok {
+		return returnFunc(ctx, ids)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []int64) map[int64]int64); ok {
+		r0 = returnFunc(ctx, ids)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[int64]int64)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []int64) error); ok {
+		r1 = returnFunc(ctx, ids)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReader_ActiveFrom_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ActiveFrom'
+type MockReader_ActiveFrom_Call struct {
+	*mock.Call
+}
+
+// ActiveFrom is a helper method to define mock.On call
+//   - ctx context.Context
+//   - ids []int64
+func (_e *MockReader_Expecter) ActiveFrom(ctx any, ids any) *MockReader_ActiveFrom_Call {
+	return &MockReader_ActiveFrom_Call{Call: _e.mock.On("ActiveFrom", ctx, ids)}
+}
+
+func (_c *MockReader_ActiveFrom_Call) Run(run func(ctx context.Context, ids []int64)) *MockReader_ActiveFrom_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 []int64
+		if args[1] != nil {
+			arg1 = args[1].([]int64)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReader_ActiveFrom_Call) Return(int64ToInt64 map[int64]int64, err error) *MockReader_ActiveFrom_Call {
+	_c.Call.Return(int64ToInt64, err)
+	return _c
+}
+
+func (_c *MockReader_ActiveFrom_Call) RunAndReturn(run func(ctx context.Context, ids []int64) (map[int64]int64, error)) *MockReader_ActiveFrom_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Carry provides a mock function for the type MockReader
 func (_mock *MockReader) Carry(ctx context.Context, ids []int64) (map[int64]float64, error) {
 	ret := _mock.Called(ctx, ids)

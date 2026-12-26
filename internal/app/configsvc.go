@@ -187,7 +187,9 @@ func (r *runtime) commit(ctx context.Context, next *configstore.Snapshot, by str
 	if err != nil || rev == r.snap.Rev {
 		return err //nolint:wrapcheck // configstore errors carry their prefix
 	}
-	snap, err := r.cs.Load(ctx)
+	// The change is stored: a client that leaves now must not leave r.snap behind, or
+	// every later save is a conflict.
+	snap, err := r.cs.Load(context.WithoutCancel(ctx))
 	if err != nil {
 		return err //nolint:wrapcheck // configstore errors carry their prefix
 	}
@@ -217,17 +219,23 @@ func (r *runtime) validated(next *configstore.Snapshot) (*Loaded, error) {
 
 // PutObjects implements handler.ConfigService: several object changes as one revision, so
 // the setup wizard can save a site that is only valid as a whole.
-func (r *runtime) PutObjects(ctx context.Context, by string, cs []configstore.Change,
+func (r *runtime) PutObjects(ctx context.Context, by string, base *int64,
+	cs []configstore.Change,
 ) (configstore.Overview, error) {
-	if err := r.putObjects(ctx, by, cs); err != nil {
+	if err := r.putObjects(ctx, by, base, cs); err != nil {
 		return configstore.Overview{}, err
 	}
 	return r.Overview(ctx)
 }
 
-func (r *runtime) putObjects(ctx context.Context, by string, cs []configstore.Change) error {
+func (r *runtime) putObjects(ctx context.Context, by string, base *int64,
+	cs []configstore.Change,
+) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if base != nil && *base != r.snap.Rev {
+		return configstore.ErrConflict
+	}
 	next, err := r.withChanges(r.snap, cs, by)
 	if err != nil {
 		return err

@@ -47,7 +47,8 @@ function dayAt(ev: MouseEvent): string | undefined {
   return props.days[Math.min(Math.max(i, 0), props.days.length - 1)]
 }
 function tap(ev: MouseEvent): void {
-  const day = dayAt(ev)
+  // Enter and Space click without a pointer: they open the selected or the last day.
+  const day = ev.detail === 0 ? (props.selected || props.days.at(-1)) : dayAt(ev)
   if (!day) return
   if (props.link) void router.push(props.link(day))
   else emit('select', day)
@@ -116,7 +117,7 @@ const first = computed(() =>
       <Transition name="pop">
         <div
           v-if="card"
-          class="glass-solid pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-64 rounded-control px-3 py-2 text-xs"
+          class="glass pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-64 rounded-control px-3 py-2 text-xs"
           :style="{ left: card.left, transform: `translateX(${card.shift})` }"
           aria-hidden="true"
         >

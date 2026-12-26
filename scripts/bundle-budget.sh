@@ -10,4 +10,5 @@ for f in assets/index-*.js assets/index-*.css; do
     TOTAL=$((TOTAL + $(gzip -9 -c "$f" | wc -c)))
 done
 echo "initial bundle: ${TOTAL} bytes gzip (budget ${LIMIT})"
-[ "$TOTAL" -le "$LIMIT" ]
+# Nothing measured means the entry chunk was not found, not a small bundle.
+[ "$TOTAL" -gt 0 ] && [ "$TOTAL" -le "$LIMIT" ]

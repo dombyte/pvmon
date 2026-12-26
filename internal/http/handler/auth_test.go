@@ -309,6 +309,18 @@ func TestCreateToken(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
+// Days that overflow a duration must reach the service as too long, not as negative.
+func TestCreateTokenHugeExpiry(t *testing.T) {
+	t.Parallel()
+	h, svc := authHandler(t, false)
+	over := mock.MatchedBy(func(d time.Duration) bool { return d > auth.MaxTokenTTL })
+	svc.EXPECT().CreateToken(mock.Anything, admin(), "x", over).
+		Return(auth.NewToken{}, auth.ErrInvalid).Once()
+	rec := call(h.CreateToken, http.MethodPost,
+		`{"name":"x","expires_days":9000000000000}`, asAdmin)
+	assert.Equal(t, http.StatusBadRequest, rec.Code)
+}
+
 func TestRevokeToken(t *testing.T) {
 	t.Parallel()
 	h, svc := authHandler(t, false)
@@ -365,6 +377,12 @@ func TestAuditErrors(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
 	assert.Contains(t, rec.Body.String(), `"from"`)
 	assert.Contains(t, rec.Body.String(), `"to"`)
+
+	rec = call(h.Audit, http.MethodGet, "", func(r *http.Request) *http.Request {
+		r.URL.RawQuery = "from=2026-11-10&to=2026-11-01"
+		return r
+	})
+	assert.Contains(t, rec.Body.String(), "invalid_range")
 
 	svc.EXPECT().Audit(mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, errors.New("x")).Once()

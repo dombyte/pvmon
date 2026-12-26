@@ -30,7 +30,10 @@ type Conn struct {
 
 	// owned by the worker goroutine
 	client  Client
-	backoff util.Backoff
+	backoff util.Backoff // the address cannot be opened
+	// units back off alone after a failed read on a fresh connection: a dead unit must
+	// not block its neighbours on the bus.
+	units map[uint8]*util.Backoff
 }
 
 type request struct {
@@ -64,6 +67,7 @@ func New(s Settings, clock util.Clock, opener Opener, log zerolog.Logger) (*Conn
 		log:   log.With().Str("component", "modbus").Str("address", s.Address).Logger(),
 		queue: make(chan *request, queueSize), done: make(chan struct{}),
 		backoff: util.Backoff{Min: BackoffMin, Max: BackoffMax},
+		units:   map[uint8]*util.Backoff{},
 	}, nil
 }
 
@@ -125,11 +129,12 @@ func (c *Conn) run() {
 // serve answers one request. A transport error on a connection that was already open
 // (a gateway dropping one request, a half-open socket after a quiet period) gets one
 // immediate retry on a fresh connection: most hiccups recover inside the same poll instead
-// of failing it and waiting out a backoff. Only a fresh connection that fails backs off.
+// of failing it and waiting out a backoff. Only a fresh connection that fails backs off:
+// the address when it cannot be opened, else the unit that did not answer.
 func (c *Conn) serve(req *request) ([]uint16, error) {
-	if c.inBackoff() {
+	if next, waiting := c.inBackoff(req.unit); waiting {
 		return nil, fmt.Errorf("%w: backoff until %s", ErrUnavailable,
-			c.backoff.Next().Format(time.TimeOnly))
+			next.Format(time.TimeOnly))
 	}
 	words, retry, err := c.attempt(req)
 	if retry && req.ctx.Err() == nil {
@@ -151,19 +156,26 @@ func (c *Conn) attempt(req *request) ([]uint16, bool, error) {
 	}
 	b, err := c.client.ReadRegisters(ctx, req.unit, req.fn, req.start, req.count)
 	if err != nil {
-		err = c.classify(err, reused)
-		return nil, reused && errors.Is(err, ErrUnavailable), err
+		return nil, c.lost(req.unit, err, reused), c.classify(err)
 	}
 	if len(b) != bytesPerRegister*int(req.count) {
 		return nil, false, fmt.Errorf("%w: got %d bytes for %d registers", ErrException, len(b),
 			req.count)
 	}
-	c.backoff.Reset()
+	delete(c.units, req.unit)
 	return toWords(b), false, nil
 }
 
-func (c *Conn) inBackoff() bool {
-	return c.client == nil && !c.backoff.Ready(c.clock.Now())
+// inBackoff reports whether unit must wait, and until when.
+func (c *Conn) inBackoff(unit uint8) (time.Time, bool) {
+	now := c.clock.Now()
+	if c.client == nil && !c.backoff.Ready(now) {
+		return c.backoff.Next(), true
+	}
+	if b := c.units[unit]; b != nil && !b.Ready(now) {
+		return b.Next(), true
+	}
+	return time.Time{}, false
 }
 
 func (c *Conn) open(ctx context.Context) error {
@@ -173,13 +185,25 @@ func (c *Conn) open(ctx context.Context) error {
 		return fmt.Errorf("%w: open: %w", ErrUnavailable, err)
 	}
 	c.client = cl
+	c.backoff.Reset()
 	return nil
 }
 
-// classify maps an error: exceptions keep the connection, everything else drops it. A
-// reused connection is dropped without backoff (the caller retries at once); a fresh one
-// that fails backs off.
-func (c *Conn) classify(err error, reused bool) error {
+// lost records a transport error (no Modbus exception): a fresh connection backs the unit
+// off, a reused one is worth a retry.
+func (c *Conn) lost(unit uint8, err error, reused bool) bool {
+	var mbErr *gridx.Error
+	if errors.As(err, &mbErr) {
+		return false
+	}
+	if !reused {
+		c.failUnit(unit)
+	}
+	return reused
+}
+
+// classify maps an error: exceptions keep the connection, everything else drops it.
+func (c *Conn) classify(err error) error {
 	var mbErr *gridx.Error
 	if errors.As(err, &mbErr) {
 		if mbErr.ExceptionCode == gridx.ExceptionCodeIllegalDataAddress {
@@ -188,9 +212,6 @@ func (c *Conn) classify(err error, reused bool) error {
 		return fmt.Errorf("%w: %w", ErrException, err)
 	}
 	c.closeClient()
-	if !reused {
-		c.fail()
-	}
 	return fmt.Errorf("%w: %w", ErrUnavailable, err)
 }
 
@@ -198,6 +219,16 @@ func (c *Conn) classify(err error, reused bool) error {
 func (c *Conn) fail() {
 	d := c.backoff.Fail(c.clock.Now())
 	c.log.Debug().Dur("backoff", d).Msg("connection failed, backing off")
+}
+
+func (c *Conn) failUnit(unit uint8) {
+	b := c.units[unit]
+	if b == nil {
+		b = &util.Backoff{Min: BackoffMin, Max: BackoffMax}
+		c.units[unit] = b
+	}
+	d := b.Fail(c.clock.Now())
+	c.log.Debug().Uint8("unit", unit).Dur("backoff", d).Msg("read failed, backing off")
 }
 
 func (c *Conn) closeClient() {
