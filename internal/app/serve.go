@@ -73,7 +73,7 @@ func Serve(ctx context.Context, o ServeOptions) error {
 	for _, w := range o.Loaded.Result.Warnings {
 		log.Warn().Msg(w)
 	}
-	lock, err := lockShared(cfg.Storage.Path)
+	lock, err := lockServer(cfg.Storage.Path)
 	if err != nil {
 		return err
 	}
@@ -118,11 +118,11 @@ func closeLog(l *logging.Logger) {
 	_ = l.Close() // nothing is left to log a failure to
 }
 
-func lockShared(dbPath string) (*maintenance.Lock, error) {
+func lockServer(dbPath string) (*maintenance.Lock, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), dirMode); err != nil {
 		return nil, fmt.Errorf("app: data directory: %w", err)
 	}
-	lock, err := maintenance.AcquireShared(dbPath)
+	lock, err := maintenance.AcquireExclusive(dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
@@ -165,7 +165,7 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	if err != nil {
 		return err
 	}
-	rt := newRuntime(runtimeDeps{o: o, sup: sup, d: d, db: db, cs: cs, snap: snap}, log)
+	rt := newRuntime(runtimeDeps{o: o, sup: sup, d: d, cs: cs, snap: snap}, log)
 	rt.register()
 	return runServer(root, o, rt, log)
 }

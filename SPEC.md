@@ -1263,7 +1263,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
 
 ## 13. CLI commands
 
-All commands use the same configuration and the same database. Some commands are marked "stopped". These commands refuse to run while the server holds its shared lock (`flock` next to the DB). They always create and verify a backup first. If no backup exists, they write nothing and exit with code 1.
+All commands use the same configuration and the same database. Some commands are marked "stopped". The server holds an exclusive lock (`flock` next to the DB), so only one server can use a database. These commands refuse to run while it does. They always create and verify a backup first. If no backup exists, they write nothing and exit with code 1.
 
 | Command | Purpose | Server |
 | --- | --- | --- |

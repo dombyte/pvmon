@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -38,7 +37,6 @@ type runtime struct {
 	o   ServeOptions // Loaded is the configuration at start; cur is the current one
 	sup *health.Supervisor
 	d   liveDeps
-	db  *sql.DB
 	cs  *configstore.Service
 	log zerolog.Logger
 
@@ -105,14 +103,13 @@ type runtimeDeps struct {
 	o    ServeOptions
 	sup  *health.Supervisor
 	d    liveDeps
-	db   *sql.DB
 	cs   *configstore.Service
 	snap *configstore.Snapshot
 }
 
 func newRuntime(rd runtimeDeps, log zerolog.Logger) *runtime {
 	r := &runtime{
-		o: rd.o, sup: rd.sup, d: rd.d, db: rd.db, cs: rd.cs, snap: rd.snap, log: log,
+		o: rd.o, sup: rd.sup, d: rd.d, cs: rd.cs, snap: rd.snap, log: log,
 	}
 	r.cur.Store(rd.o.Loaded)
 	return r
