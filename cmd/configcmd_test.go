@@ -78,5 +78,5 @@ func TestLoadSimulationStoragePath(t *testing.T) {
 	l, err := loadSimulation("", cfg)
 	require.NoError(t, err)
 	assert.Equal(t, "simulate.db", filepath.Base(l.Result.Config.Storage.Path))
-	assert.Equal(t, "data", filepath.Base(filepath.Dir(l.Result.Config.Storage.Path)))
+	assert.Equal(t, "simulate", filepath.Base(filepath.Dir(l.Result.Config.Storage.Path)))
 }
