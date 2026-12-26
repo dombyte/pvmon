@@ -83,4 +83,18 @@ describe('day model', () => {
     const [a] = daySlots({ c: energy('site/consumption', [300]) }, g, { ...req, energy: ['c'] })
     expect(a?.loadpoints).toMatchObject({ 'm:wb1': 11000, 'm:wb2': null })
   })
+
+  it('shows no counter power for the running slot, nor a net with a missing side', () => {
+    const req = dayRequest(site(['site/consumption', 'site/grid_in', 'site/grid_out']))
+    const e = Object.fromEntries(
+      [
+        energy('site/consumption', [300, 20]),
+        energy('site/grid_in', [100, 5]),
+        energy('site/grid_out', [null, 0]),
+      ].map((s) => [s.name, s]),
+    )
+    const [done, open] = daySlots(e, {}, req, Date.parse(at('12:20')))
+    expect(done).toMatchObject({ consumption: 1200, grid: null })
+    expect(open).toMatchObject({ consumption: null, grid: null })
+  })
 })

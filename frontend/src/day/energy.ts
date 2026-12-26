@@ -2,6 +2,7 @@
 // where the PV went and the figures of the day. Pure.
 import type { EnergySeries, GaugeSeries, SiteModel } from '@/api/types'
 import { numberOf } from '@/energy/rows'
+import { running } from './model'
 
 const slotsPerHour = 4
 /** Night base load: the lowest slot before this server time. */
@@ -28,6 +29,8 @@ export type EnergySlot = {
   time: string
   /** A series of the site is missing or incomplete here, as the report counts it (spec 12). */
   gap: boolean
+  /** Still filling: its energy counts, but is too low to read as a power. */
+  running: boolean
 } & Record<keyof Totals | 'house', number | null>
 
 const seriesOf: Record<keyof Totals | 'house', string> = {
@@ -42,7 +45,10 @@ const seriesOf: Record<keyof Totals | 'house', string> = {
 type Field = keyof typeof seriesOf
 const fields = Object.keys(seriesOf) as Field[]
 
-export function energySlots(series: Record<string, EnergySeries>): EnergySlot[] {
+export function energySlots(
+  series: Record<string, EnergySeries>,
+  now = Date.now(),
+): EnergySlot[] {
   const periods = series['site/consumption']?.values.map((v) => v.period) ?? []
   const maps = fields.map(
     (f) => [f, new Map(series[seriesOf[f]]?.values.map((v) => [v.period, v]))] as const,
@@ -50,6 +56,7 @@ export function energySlots(series: Record<string, EnergySeries>): EnergySlot[] 
   const all = Object.values(series).map((s) => new Map(s.values.map((v) => [v.period, v])))
   return periods.map((at) => ({
     time: at.slice(11, 16),
+    running: running(at, now),
     gap: all.some((m) => {
       const v = m.get(at)
       return !v?.complete || numberOf(v) === null
@@ -181,7 +188,7 @@ export function dayFacts(
   const points = soc?.points ?? []
   const cap = capacity(site)
   const night = slots
-    .filter((s) => s.time < nightEnd)
+    .filter((s) => s.time < nightEnd && !s.running)
     .map((s) => s.house ?? s.consumption)
     .filter((v): v is number => v !== null && v >= 0)
   return {

@@ -13,7 +13,8 @@ export interface Row {
   items: Item[]
   /** Segments to draw: items with power > 0, share in percent of the row total. */
   segments: { kind: NodeKind; share: number }[]
-  total: number
+  /** Undefined when an item has no value: the sum would leave it out. */
+  total: number | undefined
 }
 
 const percent = 100
@@ -26,7 +27,8 @@ function row(items: Item[]): Row {
           .filter((i) => (i.power ?? 0) > 0)
           .map((i) => ({ kind: i.kind, share: ((i.power ?? 0) / total) * percent }))
       : []
-  return { items, segments, total }
+  const known = items.every((i) => i.power !== undefined)
+  return { items, segments, total: known ? total : undefined }
 }
 
 /**

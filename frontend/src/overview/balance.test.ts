@@ -48,6 +48,10 @@ describe('balance', () => {
     expect(kinds(z.to)).not.toContain('wallbox')
     expect(z.from.items.map((i) => i.kind)).toContain('pv')
   })
+  it('gives no total while a source is missing', () => {
+    expect(balance(state(day)).from.total).toBe(3000)
+    expect(balance(state({ 'site/pv.power': 1000 })).from.total).toBeUndefined()
+  })
   it('missing power gives no segment', () => {
     const b = balance(state({ 'site/pv.power': 1000, 'site/house_rest.power': 1000 }))
     expect(kinds(b.from)).toEqual(['pv'])
@@ -57,7 +61,7 @@ describe('balance', () => {
   it('all missing: no segments, total 0', () => {
     const b = balance(state({}))
     expect(b.from.segments).toEqual([])
-    expect(b.to.total).toBe(0)
+    expect(b.to.total).toBeUndefined()
   })
   it.each([
     ['many', day],
@@ -67,7 +71,7 @@ describe('balance', () => {
   ])('shares sum to 100 (%s)', (_n, m) => {
     const b = balance(state(m))
     for (const r of [b.from, b.to]) {
-      if (r.total > 0) expect(Math.abs(sum(r) - 100)).toBeLessThan(1e-9)
+      if (r.items.some((i) => (i.power ?? 0) > 0)) expect(Math.abs(sum(r) - 100)).toBeLessThan(1e-9)
       else expect(r.segments).toEqual([])
     }
   })
