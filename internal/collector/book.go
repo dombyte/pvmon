@@ -311,7 +311,9 @@ func (r *deviceRun) bookNetting(b *booking) {
 	if method == nettingCounters && !b.gap {
 		r.bookCancelled(b, np, min(b.deltas[np.imp].Wh, b.deltas[np.exp].Wh))
 	}
+	r.drift.raw += b.deltas[np.imp].Wh - b.deltas[np.exp].Wh
 	if ok {
+		r.drift.booked += net
 		from := r.bookNet(b, np, net)
 		r.markEstimated(b, np.imp, from, np.in, np.out)
 	}

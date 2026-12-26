@@ -41,6 +41,7 @@ type deviceRun struct {
 	netInt  Integrator
 	netHeld float64 // Wh of method 1 net below nettingDeadband, not booked yet
 	netMode string
+	drift   drift
 	status  map[string]int64 // last stored code per status register
 	conn    int64            // last stored connection code, -1 none
 	lastOK  time.Time
