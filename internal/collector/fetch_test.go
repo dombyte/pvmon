@@ -278,3 +278,34 @@ func TestSampleTimeIsWallClockOnly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, s.At.Round(0), s.At, "no monotonic reading")
 }
+
+const valueIDYAML = `
+schema: 1
+profile: test/warp
+version: 1
+vendor: T
+transport: http
+http:
+  endpoints:
+    - { id: ids, url: /ids, interval: 1h }
+    - { id: values, url: /values }
+blocks:
+  total:
+    role: consumer
+    channels:
+      power: { endpoint: values, value_id: { ids: ids, id: 1 }, unit: W }
+`
+
+func TestHTTPRereadsIDsOnLengthMismatch(t *testing.T) {
+	t.Parallel()
+	r := mocks.NewMockHTTPReader(t)
+	r.EXPECT().Get(mock.Anything, "/ids").Return([]byte(`[1]`), nil).Once()
+	r.EXPECT().Get(mock.Anything, "/values").Return([]byte(`[5,6]`), nil).Twice()
+	r.EXPECT().Get(mock.Anything, "/ids").Return([]byte(`[1,2]`), nil).Once()
+	f, err := collector.NewHTTPFetcher(device(t, valueIDYAML, ""), clocktest.New(start), r)
+	require.NoError(t, err)
+	for range 2 {
+		_, err = f.Fetch(context.Background())
+		require.NoError(t, err)
+	}
+}

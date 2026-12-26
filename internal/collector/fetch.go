@@ -87,12 +87,35 @@ func (f *Fetcher) fetch(ctx context.Context, n profile.Needs, all bool) (profile
 		s.Words, err = f.fetchModbus(ctx, n)
 	} else {
 		s.JSON, err = f.fetchHTTP(ctx, s.At, n, all)
+		if f.idsStale(s.JSON) {
+			f.Invalidate()
+		}
 	}
 	return s, err
 }
 
 // Invalidate drops cached slow endpoints, e.g. after an ID/value length mismatch.
 func (f *Fetcher) Invalidate() { clear(f.slow) }
+
+// idsStale reports whether a cached ID list no longer matches its values (a WARP meter
+// gained or lost a value): the next poll then reads the IDs again (spec 4.2).
+func (f *Fetcher) idsStale(docs map[string]json.RawMessage) bool {
+	length := func(endpoint string) int {
+		var list []json.RawMessage
+		if json.Unmarshal(docs[endpoint], &list) != nil {
+			return 0 // not a list
+		}
+		return len(list)
+	}
+	for _, b := range f.dev.Profile.Blocks {
+		for _, c := range b.Channels {
+			if c.ValueID != nil && length(c.ValueID.IDs) != length(c.Endpoint) {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 func (f *Fetcher) fetchModbus(ctx context.Context, n profile.Needs) (map[int]uint16, error) {
 	p := f.dev.Profile
