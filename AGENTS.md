@@ -536,9 +536,8 @@ Gaps between this document and the repository:
   - Missing: the setup has no netting check (SPEC.md section 11.14, step 5).
 - **derive.** The midnight warm-up and the retention with carry (SPEC.md sections 7.3 and 7.4) are missing.
 - **CLI.** `data exclude` and `data swap` (SPEC.md section 13) are not built.
-- **Audit.** `import-solis` writes no audit entry yet (SPEC.md section 10). The audit log is not purged yet (retention, SPEC.md section 7.4).
+- **Audit.** The audit log is not purged yet (retention, SPEC.md section 7.4).
 - **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
-- **Notifications.** The browser notifications of SPEC.md section 11.12 are not built.
 - **Netting `app`.** The daily drift check of coarse counters against the device totals (SPEC.md section 6) is not implemented.
 - **Device health.** `stale` (SPEC.md section 8.2) is not detected yet.
 

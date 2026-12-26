@@ -4,6 +4,7 @@ import App from './App.vue'
 import { createAppI18n } from './i18n'
 import { LiveClient, liveURL } from './live/client'
 import { liveKey } from './live/useSubscription'
+import { createNotifier, notificationsSupported, showNotification } from './live/notify'
 import { unauthorized } from './api/client'
 import { createAppRouter, recheckSession } from './router'
 import { usePreferencesStore } from './stores/preferences'
@@ -28,9 +29,25 @@ watch(
 )
 
 const site = useSiteStore()
+const notifier = createNotifier(
+  () =>
+    prefs.notifications &&
+    !document.hasFocus() &&
+    notificationsSupported() &&
+    Notification.permission === 'granted',
+  ({ tag, device, register }) => {
+    const body = register ? i18n.global.t('notify.fault', { register }) : i18n.global.t('notify.stale')
+    // A refused notification changes nothing: the badge and the status page show the fault.
+    showNotification(device, { body, tag }).catch(() => undefined)
+  },
+)
 const live = new LiveClient({
   url: liveURL(window.location),
-  onDeviceState: (device, state) => site.setDeviceState(device, state),
+  onDeviceState: (device, state) => {
+    site.setDeviceState(device, state)
+    notifier.deviceState(device, state)
+  },
+  onStatus: notifier.status,
   onSiteChanged: () => void site.load(),
 })
 

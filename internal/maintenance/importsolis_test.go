@@ -129,6 +129,8 @@ func TestImportSolis(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "2026-04-01", rep.Cutoff)
+	assert.Equal(t, "import_solis", got.Audit.Action)
+	assert.Equal(t, "cli", got.Audit.Actor)
 	assert.Equal(t, []string{"household_energy"}, rep.Unmapped)
 	assert.Equal(t, []maintenance.SeriesReport{
 		{

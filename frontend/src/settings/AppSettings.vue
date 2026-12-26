@@ -7,6 +7,7 @@ import Card from '@/components/Card.vue'
 import LanguageSelect from '@/components/LanguageSelect.vue'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 import { builtVersion, useVersionStore, type CheckResult } from '@/stores/version'
+import { notificationsSupported } from '@/live/notify'
 import { useLogout } from '@/settings/useLogout'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useSessionStore } from '@/stores/session'
@@ -17,6 +18,19 @@ const session = useSessionStore()
 const logout = useLogout()
 const prefs = usePreferencesStore()
 const result = ref<CheckResult | null>(null)
+const canNotify = notificationsSupported()
+// The browser can revoke the permission at any time: the box is only ticked while it holds.
+const permission = ref(canNotify ? Notification.permission : 'default')
+async function setNotifications(e: Event): Promise<void> {
+  const box = e.target as HTMLInputElement
+  if (!box.checked) {
+    prefs.notifications = false
+    return
+  }
+  const answer = await Notification.requestPermission()
+  prefs.notifications = box.checked = answer === 'granted'
+  permission.value = answer
+}
 async function checkNow(): Promise<void> {
   result.value = await version.checkNow()
 }
@@ -38,6 +52,21 @@ const resultText = (r: Exclude<CheckResult, 'available'>) =>
         <ThemeToggle />
       </span>
     </div>
+    <label
+      v-if="canNotify"
+      class="flex min-h-13 items-center justify-between gap-3 border-t border-line"
+    >
+      <span>{{ t('settings.app.notifications') }}</span>
+      <input
+        type="checkbox"
+        class="size-5 accent-accent"
+        :checked="prefs.notifications && permission === 'granted'"
+        @change="setNotifications"
+      />
+    </label>
+    <p v-if="permission === 'denied'" class="pb-2 text-sm text-ink-2" role="status">
+      {{ t('settings.app.notificationsBlocked') }}
+    </p>
     <div class="flex min-h-13 items-center justify-between gap-3 border-t border-line">
       <span>{{ t('sidebar.version', { version: builtVersion }) }}</span>
       <button

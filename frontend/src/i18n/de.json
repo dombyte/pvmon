@@ -32,6 +32,10 @@
     "dark": "Dunkel",
     "toggle": "Darstellung wechseln (aktuell: {current})"
   },
+  "notify": {
+    "fault": "Störung: {register}",
+    "stale": "Die Werte stehen still."
+  },
   "language": {
     "label": "Sprache",
     "de": "Deutsch",
@@ -484,6 +488,8 @@
       "remove": "Gerät entfernen"
     },
     "app": {
+      "notifications": "Benachrichtigung bei Störungen",
+      "notificationsBlocked": "Der Browser blockiert Benachrichtigungen für diese Seite.",
       "language": "Sprache",
       "theme": "Darstellung",
       "account": "Konto"

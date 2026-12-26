@@ -32,6 +32,10 @@
     "dark": "Dark",
     "toggle": "Switch theme (now: {current})"
   },
+  "notify": {
+    "fault": "Fault: {register}",
+    "stale": "The values are frozen."
+  },
   "language": {
     "label": "Language",
     "de": "Deutsch",
@@ -484,6 +488,8 @@
       "remove": "Remove device"
     },
     "app": {
+      "notifications": "Fault notifications",
+      "notificationsBlocked": "The browser blocks notifications for this site.",
       "language": "Language",
       "theme": "Theme",
       "account": "Account"

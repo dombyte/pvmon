@@ -27,6 +27,7 @@ func TestImport(t *testing.T) {
 	bat := SeriesDef{SeriesKey: SeriesKey{"battery", "energy_in"}, Kind: 2, Origin: 1, Unit: "Wh"}
 	require.NoError(t, im.Import(ctx, ImportBatch{
 		Source: "solis:solis.db",
+		Audit:  AuditEntry{At: 1, Actor: "cli", Action: "import_solis"},
 		Series: []ImportSeries{
 			{Def: pv, Carry: 1500, Buckets: []EnergyBucket{
 				{Slot: 300, Wh: 2000, Flags: flags}, {Slot: 200, Wh: 1000, Flags: flags},
@@ -68,6 +69,10 @@ func TestImport(t *testing.T) {
 	var n int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM status_event`).Scan(&n))
 	assert.Equal(t, 1, n)
+	log, err := s.Auth().AuditLog(ctx, 0, 10, 10)
+	require.NoError(t, err)
+	require.Len(t, log, 1, "the import is audited in its transaction")
+	assert.Equal(t, "import_solis", log[0].Action)
 
 	err = im.Import(ctx, ImportBatch{Source: "again"})
 	require.ErrorIs(t, err, ErrAlreadyImported)
