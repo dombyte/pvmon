@@ -22,8 +22,9 @@ import (
 // FlushInterval is the upsert interval of open buckets (spec 5.1).
 const FlushInterval = time.Minute
 
-// stopFlushTimeout bounds the final flush in Stop.
-const stopFlushTimeout = 10 * time.Second
+// flushTimeout bounds one flush: below health.StopTimeout, which the final flush in Stop
+// must not use up.
+const flushTimeout = 5 * time.Second
 
 // LiveCache receives live values.
 type LiveCache interface {
@@ -177,7 +178,7 @@ func (c *Collector) Stop() error {
 		}
 		c.cancel()
 		c.wg.Wait()
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.startCtx), stopFlushTimeout)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.startCtx), flushTimeout)
 		defer cancel()
 		now := c.d.Clock.Now()
 		err = c.flush(ctx, now)
@@ -240,9 +241,11 @@ func (c *Collector) step(ctx context.Context, r *deviceRun) {
 		r.next = maxTime(start.Add(r.dev.Interval), c.d.Clock.Now())
 	}
 	if now = c.d.Clock.Now(); !now.Before(c.nextFlush) {
-		if err := c.flush(ctx, now); err != nil {
+		fctx, cancel := context.WithTimeout(ctx, flushTimeout)
+		if err := c.flush(fctx, now); err != nil {
 			c.d.Log.Warn().Err(err).Msg("flush failed, retrying")
 		}
+		cancel()
 		c.nextFlush = flushTime(now)
 	}
 	c.updateState()

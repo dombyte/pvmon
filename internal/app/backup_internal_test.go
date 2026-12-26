@@ -25,7 +25,7 @@ func TestBackupJob(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 	clock := clocktest.New(time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC))
-	j := &backupJob{db: db, s: database.BackupSettings{
+	j := &backupJob{dbPath: filepath.Join(dir, "pvmon.db"), s: database.BackupSettings{
 		Dir:        filepath.Join(dir, "b"),
 		MaxBackups: 2,
 	}, interval: 24 * time.Hour, clock: clock, log: zerolog.Nop()}
@@ -50,4 +50,30 @@ func TestJobBackupsDoNotPrune(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, jobBackupSettings(l).MaxBackups)
 	assert.Equal(t, 1, backupSettings(l).MaxBackups)
+}
+
+// The backup must not wait for the server's single connection.
+func TestBackupRunsBesideTheSharedConnection(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pvmon.db")
+	db, err := database.Open(ctx, path)
+	require.NoError(t, err)
+	defer db.Close()
+	require.NoError(t, database.Migrate(ctx, db, nil, time.Unix(0, 0)))
+	tx, err := db.BeginTx(ctx, nil) // holds the only connection, like a flush
+	require.NoError(t, err)
+	defer func() { require.NoError(t, tx.Rollback()) }()
+
+	j := &backupJob{
+		dbPath: path, s: database.BackupSettings{Dir: filepath.Join(dir, "b"), MaxBackups: 2},
+		interval: time.Hour, clock: clocktest.New(time.Unix(1_700_000_000, 0)),
+		log: zerolog.Nop(),
+	}
+	j.maybeBackup(ctx)
+	list, err := database.List(filepath.Join(dir, "b"))
+	require.NoError(t, err)
+	assert.Len(t, list, 1)
 }

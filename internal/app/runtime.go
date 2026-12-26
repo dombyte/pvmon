@@ -206,8 +206,9 @@ func (r *runtime) setSitecalc(l *Loaded) {
 func (r *runtime) setBackup(l *Loaded) {
 	r.sup.Set("backup", func() (health.Component, error) {
 		return &backupJob{
-			db: r.db, s: backupSettings(l), interval: l.Result.Config.Storage.BackupInterval.D(),
-			clock: r.o.Clock, log: r.log.With().Str("component", "backup").Logger(),
+			dbPath: l.Result.Config.Storage.Path, s: backupSettings(l),
+			interval: l.Result.Config.Storage.BackupInterval.D(),
+			clock:    r.o.Clock, log: r.log.With().Str("component", "backup").Logger(),
 		}, nil
 	}, backupCheck*graceIntervals)
 }

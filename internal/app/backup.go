@@ -2,7 +2,8 @@ package app
 
 import (
 	"context"
-	"database/sql"
+	"errors"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -20,7 +21,7 @@ const backupCheck = time.Hour
 // backupJob makes a verified online backup every interval, counted from the newest
 // existing backup (spec 7.6). It is a supervised component.
 type backupJob struct {
-	db       *sql.DB
+	dbPath   string
 	s        database.BackupSettings
 	interval time.Duration
 	clock    util.Clock
@@ -61,13 +62,23 @@ func (b *backupJob) maybeBackup(ctx context.Context) {
 	if err == nil && now.Sub(newest) < b.interval {
 		return
 	}
-	path, err := database.Backup(ctx, b.db, b.s, now)
+	path, err := b.backup(ctx, now)
 	b.failed.Store(err != nil)
 	if err != nil {
 		b.log.Error().Err(err).Msg("backup failed")
 		return
 	}
 	b.log.Info().Str("path", path).Msg("backup written")
+}
+
+// backup uses its own connection: on the shared one, every collector waits for the VACUUM.
+func (b *backupJob) backup(ctx context.Context, now time.Time) (string, error) {
+	db, err := database.Open(ctx, b.dbPath)
+	if err != nil {
+		return "", fmt.Errorf("app: %w", err)
+	}
+	path, err := database.Backup(ctx, db, b.s, now)
+	return path, errors.Join(err, db.Close())
 }
 
 func (b *backupJob) Stop() error {
