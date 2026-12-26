@@ -289,7 +289,7 @@ The profiles and their fixtures are in `profiles/`.
 - You MAY switch a profile with `range` to `direct` for a device in the config. You MUST NOT switch a profile with `direct` to `range`. This is a validation error, because the ranges of such a profile are not verified.
 - A Modbus exception "illegal data address" on a range is logged once with the hint `read: direct`.
 - Every request has the connection timeout (default 2s). A poll has an overall budget of interval − 100 ms.
-- Recovery on a Modbus connection that was already open: a gateway can drop a request, or a socket can be half-open. In this case pvmon closes the connection and retries the request once at once on a fresh connection. The retry happens inside the same poll. Only a fresh connection that fails starts the backoff.
+- Recovery on a Modbus connection that was already open: a gateway can drop a request, or a socket can be half-open. In this case pvmon closes the connection and retries the request once at once on a fresh connection. The retry happens inside the same poll. Only a fresh connection that fails starts the backoff. If the address cannot be opened, all devices on the connection wait. If a read fails, only that unit ID waits.
 - HTTP tolerates one failed request before the backoff starts.
 - The backoff doubles from 1 s to a maximum of 30 s. It resets on the first success.
 
