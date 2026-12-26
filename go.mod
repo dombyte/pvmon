@@ -17,7 +17,7 @@ tool (
 
 require (
 	github.com/DeRuina/timberjack v1.4.11
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/go-viper/mapstructure/v2 v2.6.0
 	github.com/grid-x/modbus v1.5.1
 	github.com/knadh/koanf/parsers/yaml v1.1.1
