@@ -1,10 +1,13 @@
 package derive
 
 import (
+	"maps"
+	"slices"
 	"sort"
 
 	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
+	"github.com/dombyte/pvmon/internal/util"
 )
 
 // Site quantity names that are not in the live set (spec 2).
@@ -28,6 +31,45 @@ type Formula struct {
 
 // Ratio reports whether f yields a percentage.
 func (f Formula) Ratio() bool { return len(f.Den) > 0 }
+
+// combined reports whether f is made of more than one stored series.
+func (f Formula) combined() bool { return len(f.Terms)+len(f.Den) > 1 }
+
+// start is where a stored series begins.
+type start struct {
+	slot int64
+	day  string // its local date
+}
+
+// existing restricts a site quantity to the meters that existed in p (spec 5.4): a meter
+// added later counts 0 before its first data, so it does not hide the older history. A
+// meter's own series stays as it is.
+func (f Formula) existing(starts map[string]start, p Period, aggs map[string]Agg,
+) (Formula, map[string]Agg) {
+	if !f.combined() {
+		return f, aggs
+	}
+	aggs = maps.Clone(aggs)
+	for name, a := range aggs {
+		if st, ok := starts[name]; ok {
+			a.Missing = slices.DeleteFunc(slices.Clone(a.Missing),
+				func(day string) bool { return day < st.day })
+			aggs[name] = a
+		}
+	}
+	absent := func(t Term) bool {
+		st, ok := starts[t.Series]
+		return ok && p.To <= st.slot
+	}
+	out := Formula{
+		Terms: slices.DeleteFunc(slices.Clone(f.Terms), absent),
+		Den:   slices.DeleteFunc(slices.Clone(f.Den), absent),
+	}
+	if f.Ratio() && !out.Ratio() {
+		return Formula{}, aggs // a ratio without a denominator is no data, not a sum
+	}
+	return out, aggs
+}
 
 // Catalogue returns every energy name a client may request: the visible stored energy
 // series and the site quantities, as formulas over stored series.
@@ -140,7 +182,7 @@ func (f Formula) Evaluate(aggs map[string]Agg) Value {
 		quality = num.Combine(0, den)
 		ok = quality.Data && den.Wh > 0
 		if ok {
-			v = percent * num.Wh / den.Wh
+			v = util.Clamp(percent*num.Wh/den.Wh, 0, percent)
 		}
 	} else {
 		v = num.Wh

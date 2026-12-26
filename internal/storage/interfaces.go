@@ -154,6 +154,8 @@ type ReadStore interface {
 	EnergyBuckets(ctx context.Context, seriesID, from, to int64) ([]EnergyBucket, error)
 	GaugeBuckets(ctx context.Context, seriesID, from, to int64) ([]GaugeBucket, error)
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
+	// ActiveFrom returns the slot each series begins at.
+	ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error)
 	// FirstSlot returns the earliest slot with any stored bucket; ok is false without data.
 	FirstSlot(ctx context.Context) (slot int64, ok bool, err error)
 	// SumEnergyMany sums several series over slots [from, to) in one grouped query.

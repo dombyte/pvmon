@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
 	"time"
 
+	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
 	"github.com/dombyte/pvmon/internal/util"
@@ -19,6 +21,7 @@ import (
 // Reader is the part of the read store derive needs.
 type Reader interface {
 	SeriesID(ctx context.Context, key storage.SeriesKey) (int64, error)
+	ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error)
 	SumEnergyMany(ctx context.Context, ids []int64, from, to, closedBefore int64,
 	) (map[int64]storage.EnergySum, error)
 	EnergyBuckets(ctx context.Context, seriesID, from, to int64) ([]storage.EnergyBucket, error)
@@ -63,6 +66,7 @@ const cacheRev = 0
 
 // Service answers energy requests from buckets and the derived cache.
 type Service struct {
+	site   *site.Site
 	cat    map[string]Formula
 	gauges map[string]GaugeFormula
 	read   Reader
@@ -80,8 +84,8 @@ func New(s *site.Site, read Reader, cache Cache, clock util.Clock, loc *time.Loc
 		return nil, err
 	}
 	return &Service{
-		cat: Catalogue(s), gauges: GaugeCatalogue(s), read: read, cache: cache, clock: clock,
-		loc: loc,
+		site: s, cat: Catalogue(s), gauges: GaugeCatalogue(s),
+		read: read, cache: cache, clock: clock, loc: loc,
 	}, nil
 }
 
@@ -114,13 +118,48 @@ func (s *Service) Energy(ctx context.Context, names []string, level Level, from,
 	if err != nil {
 		return nil, err
 	}
+	starts, err := s.starts(ctx, formulas, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]Result, len(names))
 	for i, n := range names {
-		out[i] = Result{Name: n, Ratio: formulas[i].Ratio()}
-		for j, p := range periods {
-			out[i].Values = append(out[i].Values,
-				PeriodValue{Period: p.Key, Value: formulas[i].Evaluate(perPeriod[j])})
+		out[i] = result(n, formulas[i], starts, periods, perPeriod)
+	}
+	return out, nil
+}
+
+func result(name string, f Formula, starts map[string]start, periods []Period,
+	perPeriod []map[string]Agg,
+) Result {
+	out := Result{Name: name, Ratio: f.Ratio()}
+	for i, p := range periods {
+		in, aggs := f.existing(starts, p, perPeriod[i])
+		out.Values = append(out.Values, PeriodValue{Period: p.Key, Value: in.Evaluate(aggs)})
+	}
+	return out
+}
+
+// starts is where the series of site quantities begin. The grid meter is left out: no
+// site quantity is meaningful without it, so it is always required.
+func (s *Service) starts(ctx context.Context, fs []Formula, ids map[string]int64,
+) (map[string]start, error) {
+	if !slices.ContainsFunc(fs, Formula.combined) {
+		return nil, nil
+	}
+	list := slices.Collect(maps.Values(ids))
+	from, err := s.read.ActiveFrom(ctx, list)
+	if err != nil {
+		return nil, fmt.Errorf("derive: %w", err)
+	}
+	out := map[string]start{}
+	for name, id := range ids {
+		meter, _, _ := strings.Cut(name, "/")
+		if m, ok := s.site.Meters[meter]; ok && m.Role == profile.RoleGrid {
+			continue
 		}
+		day := time.Unix(from[id]*slotSeconds, 0).In(s.loc).Format(time.DateOnly)
+		out[name] = start{slot: from[id], day: day}
 	}
 	return out, nil
 }

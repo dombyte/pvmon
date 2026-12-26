@@ -633,6 +633,7 @@ CREATE TABLE audit_log (
 
 - Pvmon caches only closed periods, at day, month and year level. It builds months from cached days and years from cached months, plus the spans that only the month or year holds (5.4). It computes today, the current month and the current year fresh (the current day has at most 96 rows for each series, plus the cached closed days).
 - A period that ends before the first stored slot has no data and nothing missing. Pvmon answers it without SQL and never caches it.
+- A site quantity leaves out a meter for periods before the first data of its series: a meter that is added later counts 0 there and does not hide the older history. Its own series stays empty. The grid meter is always required.
 - A write to a past slot (gap fill, import, data correction) deletes the cache keys of the day, month, year and lifetime that contain it. The deletion happens in the same transaction as the write.
 - The cache keeps a generation that every invalidation bumps. A cache write is dropped when its computation started under an older generation. A value that was computed before a past-slot write is therefore not stored after it.
 - A row is the sum of one stored series; site formulas apply after the cache. A configuration change therefore keeps the rows valid.
