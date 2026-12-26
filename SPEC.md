@@ -308,7 +308,7 @@ The profiles and their fixtures are in `profiles/`.
 - `pvmon profile validate <file>` checks the schema, address collisions, ranges and maps, including all languages.
 - `pvmon profile plan <file>` proposes ranges from the channel addresses (≤ 125 registers, small gaps bridged). The author verifies the ranges on a device.
 - `pvmon profile probe --device <id>` does one read and prints the normalised values.
-- `pvmon dump --device <id> [--count N --interval D]` records a fixture. For Modbus it records all ranges or channel addresses as raw words. For HTTP it records the response bodies. Pvmon removes MAC addresses before it writes. Profiles read no serial numbers.
+- `pvmon dump --device <id> [--count N --interval D]` records a fixture. For Modbus it records all ranges or channel addresses as raw words. For HTTP it records the response bodies. Pvmon removes MAC addresses and runs of 12 hex digits in strings before it writes. Profiles read no serial numbers. An interrupted dump writes the samples it has.
 - Every built-in profile MUST ship with a fixture and golden values. CI decodes the fixture and compares. A profile without a real dump carries `verified: false`. The devices view then shows "Profile untested – please contribute a dump".
 
 ### 4.6 v1 profiles
