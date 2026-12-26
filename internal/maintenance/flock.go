@@ -1,5 +1,5 @@
 // Package maintenance holds the CLI jobs that run with the server stopped: the lock next
-// to the database, dumps, backups, backfill, import and data correction (spec 13).
+// to the database, dumps, backups, import and data correction (spec 13).
 package maintenance
 
 import (

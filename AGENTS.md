@@ -106,7 +106,7 @@ internal/
   service/           read services for HTTP (site, energy, gauge, devices, report, health)
   ws/                subscription protocol, per-client diff, same-origin upgrader
   http/{handler,middleware,router,server}/
-  maintenance/       CLI jobs: flock, backup, backfill, vacuum, import-solis, data correction
+  maintenance/       CLI jobs: flock, backup, import-solis, data correction
   simulate/          household model + fake sources for `pvmon simulate` (encoded via profiles)
   export/            interface only (future MQTT, webhooks); no implementation in v1
   logging/           zerolog constructor + optional timberjack file (no global logger)
@@ -239,7 +239,7 @@ Shutdown is single-phase with one hard deadline of 30 s. `log.Fatal` and `os.Exi
 
 - Wrap errors with `%w` and a package prefix (`storage: upsert bucket %d: %w`).
 - Use sentinels for branching. Use `…Error` types when callers need data.
-- Never swallow an error. `_ = f()` needs a `//nolint` with a reason.
+- Never swallow an error. `_ = f()` needs a `//nolint` with a reason. For `_ = x.Close()` a comment with the reason is sufficient, because `errcheck` does not flag `Close`.
 - Log an error once, where the code handles it.
 - No panic.
 
@@ -333,6 +333,15 @@ Rules for tests:
 - Storage tests cover write-domain guards, cache invalidation on past writes, retention with carry and migrations.
 - HTTP tests use `httptest` and the mockery service mocks.
 - Frontend: Vitest covers `layout()` (all capability combinations, desktop and phone width), widget `requires`, balance bars and formatters. Playwright covers screenshots and axe per page.
+
+Manual checks need private data. CI does not run them:
+
+- **Gate 1** (replay of a real recording against the solis database):
+  1. Record a dump that starts before one midnight and ends after the next: `pvmon dump --device wr1 --count <n> --interval 10s -o solis.fixture.json`.
+  2. Create the expected values from the solis database: `scripts/gate1-expected.sh <solis.db> <day> > expected.json`.
+  3. Put both files in one directory.
+  4. Run `PVMON_GATE1_DIR=<dir> go test -run Gate1 ./internal/collector`.
+- **Gate 3:** run `import-solis` on a real solis database. Compare each month, year and lifetime total.
 
 **Gates:**
 
@@ -515,49 +524,33 @@ Gate 2 is checked by these tests:
 - the netting tests in `internal/collector`
 - the overview e2e test (`make e2e`)
 
-Gate 3 was checked by hand against a real solis database. Gate 1 was checked by hand against a real recording. Section 12.2 lists what is missing.
+Gate 3 was checked by hand against a real solis database. Gate 1 was checked by hand against a real recording. Section 9 gives the manual checks and section 12.2 lists what is missing.
 
 ### 12.2 Known gaps
 
 Gaps between this document and the repository:
 
-- **Gate 1 has no automated check in CI.** Anyone with a recording can repeat it.
-  1. Record a dump that starts before one midnight and ends after the next: `pvmon dump --device wr1 --count <n> --interval 10s -o solis.fixture.json`.
-  2. Create the expected values from the solis database: `scripts/gate1-expected.sh <solis.db> <day> > expected.json`.
-  3. Put both files in one directory.
-  4. Run `PVMON_GATE1_DIR=<dir> go test -run Gate1 ./internal/collector`.
-- **Gate 3 has no automated check against a real solis DB.** A manual run of `import-solis` on a real database with 164 days matched every month, the year and the lifetime of the six mapped series exactly. The fixture test covers DST, carry and mismatches.
 - **Built-in fixtures are documentation-based.** Real dumps of Shelly Pro 3EM, go-e and WARP3 (one sample each) decode plausibly. They do not replace the fixtures yet. The go-e and the WARP were not charging during the dump. The power units of `nrg[11]` and of value ID 74 are not verified.
 - **Frontend.**
-  - Built: shell, overview (flow, "Power now", today list, energy table, 14-day trend, last-7-days list), day view, history (wide ranges scroll), devices with detail and status.
-  - Built: reports (preview, PDF and CSV download), login, first-start setup, settings (app settings, users, API tokens, audit log, configuration overview with export).
-  - Built: adding a device under Settings (SPEC.md section 11.14: profile, connection with probe and unit ID search, meters and hierarchy, live balance check, saving as one revision) and the device list that edits stored devices.
-  - Playwright screenshots and axe cover every built page.
-  - Missing: the device detail has no netting check yet.
   - Missing: no "reverse direction" per meter. pvmon has no config key to flip the sign of a meter.
-  - Missing: no netting check (step 5). That check needs the daily drift check below.
-- **derive.** It answers `/api/v1/energy` with the derived cache, but it is not a supervised component yet. The midnight warm-up and the retention with carry (sections 7.3 and 7.4) are missing.
-- **CLI.** These commands exist: `serve`, `version`, `profile validate`, `dump`, `simulate`, `import-solis`, `user`, `token` and `config validate|export`. These commands from SPEC.md section 13 are not built: `profile plan|probe`, `backfill`, `restore`, `data exclude|swap|reassign` and `vacuum`. `vacuum` comes with the retention. The retention itself never runs `VACUUM` (SPEC.md section 7.4).
+  - Missing: the setup has no netting check (SPEC.md section 11.14, step 5).
+- **derive.** The midnight warm-up and the retention with carry (SPEC.md sections 7.3 and 7.4) are missing.
+- **CLI.** `data exclude` and `data swap` (SPEC.md section 13) are not built.
 - **Audit.** `import-solis` writes no audit entry yet (SPEC.md section 10). The audit log is not purged yet (retention, SPEC.md section 7.4).
-- **Old databases.** Databases written before the `daily_reset` gap fix (pvmon stopped over midnight) keep 0 Wh slots in the night that look measured. They also keep the energy of the night after the restart. Only `data exclude` (not built) can correct them.
-- **Old gap flags.** Databases written before counter gaps became `estimated` keep `gap` on those buckets. Their days stay incomplete until a `backfill` (not built) rewrites them.
-- **Old estimates.** Databases written before outages were told apart from slow cycles flag `estimated` after every failed poll and restart. Their coarse counter steps are spread evenly, and they keep 0 Wh slots before the first poll of a daily counter. A `backfill` (not built) can reshape them from `b15_gauge`.
+- **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
+- **Notifications.** The browser notifications of SPEC.md section 11.12 are not built.
+- **Netting `app`.** The daily drift check of coarse counters against the device totals (SPEC.md section 6) is not implemented.
+- **Device health.** `stale` (SPEC.md section 8.2) is not detected yet.
+
+Known limits. These are accepted:
+
+- **Old databases.** Data that pvmon wrote before v0.5 can be approximate or incomplete around restarts, outages and daily resets. pvmon does not repair it.
 - **Reset in the middle of a slot.** When pvmon did not see the poll before the drop (the reset is placed in an outage or an earlier run, or pvmon restarted before the confirmation), the first slot of a reset booking is split by time only (`shortcut:` in `collector.Shape.after`). When the power changes around the reset, energy can move to the next slot. The total is exact.
 - **Restarts in short windows.** A pending daily reset and the held net of netting method 1 are not persisted. A restart before the reset is confirmed, after the new day passed the old value, loses the old value. A restart loses less than 2 Wh of held net.
-- **Old outage spreads.** Databases written before outages became spans keep the energy of outages, restarts and counters without power spread over its slots. No `backfill` (not built) rewrites them.
-- **Bridged time across a slot boundary.** pvmon bridges up to the limit of SPEC.md section 5.3. Up to the energy of that time can then be in the adjacent slot. After a restart, pvmon has no earlier power reading. All the energy of the restart then goes into the slots measured after it. At 5 min, this is about 250 Wh at 3 kW. The totals are exact. The behaviour stays for now. These options were discussed:
-  - A: Make a span of each unmeasured stretch that crosses a slot boundary. No interruption then moves energy. The slots become gaps.
-  - B: Keep the bridge and persist the last power reading. A restart then splits the energy between the two sides.
-  - C (recommended): B, but bridge across a boundary only up to a set energy, for example 50 Wh. Make a span of a larger amount.
-- **Span queries.** `Spans` reads every span of a series before the end of the range. A counter without power adds many spans, so this query grows with its history.
-- **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
-- **Old reset bases.** Databases written before a reset base was dated to the last change spread the first steps after a reset from the confirmation. The day totals are exact.
+- **Bridged time across a slot boundary.** pvmon bridges up to the limit of SPEC.md section 5.3. Up to the energy of that time can then be in the adjacent slot. After a restart, pvmon has no earlier power reading. All the energy of the restart then goes into the slots measured after it. At 5 min, this is about 250 Wh at 3 kW. The totals are exact.
 - **Fast climb after a reset.** A new day that reaches the old value in one reading counts as a glitch.
-- **Notifications.** The browser notifications of SPEC.md section 11.12 are not built.
-- **Reports.** The data-quality section does not list device changes in the period, because no device history is stored.
-- **Netting `app`.** The daily drift check of coarse counters against the device totals (section 6) is not implemented. Device health `stale` (SPEC.md section 8.2) is not detected yet.
-- **docs/.** The contract test compares routes and paths only. It does not compare the response schemas with the handlers. `docs/openapi.yaml` and the pages in `docs/site` have no generator. Change them together with the behaviour.
-- **Lint.** `errcheck` and `gosec` in `.golangci.yml` do not flag `Close` and file paths. For this reason, `_ = x.Close()` carries a comment instead of the `//nolint` that section 7 asks for.
+- **Span queries.** `Spans` reads every span of a series before the end of the range. A counter without power adds many spans, so this query grows with its history. A test query over 400 000 spans took 7 ms with the SQLite of the development system, not with the embedded driver. An index on `(series_id, last)` removes the growth if it is necessary.
+- **OpenAPI.** The contract test compares routes and paths only. It does not compare the response schemas with the handlers. `docs/openapi.yaml` and the pages in `docs/site` have no generator. Change them together with the behaviour.
 
 ### 12.3 Deviations
 

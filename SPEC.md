@@ -308,8 +308,6 @@ The profiles and their fixtures are in `profiles/`.
 - An unreadable or invalid local file is a startup error (file layer) or a rejected UI change (HTTP 422). Pvmon never falls back silently to the built-in profile.
 - Channel keys are stable. A renamed channel starts a new series. A profile update never changes stored data.
 - `pvmon profile validate <file>` checks the schema, address collisions, ranges and maps, including all languages.
-- `pvmon profile plan <file>` proposes ranges from the channel addresses (≤ 125 registers, small gaps bridged). The author verifies the ranges on a device.
-- `pvmon profile probe --device <id>` does one read and prints the normalised values.
 - `pvmon dump --device <id> [--count N --interval D]` records a fixture. For Modbus it records all ranges or channel addresses as raw words. For HTTP it records the response bodies. Pvmon removes MAC addresses and runs of 12 hex digits in strings before it writes. Profiles read no serial numbers. An interrupted dump writes the samples it has.
 - Every built-in profile MUST ship with a fixture and golden values. CI decodes the fixture and compares. A profile without a real dump carries `verified: false`. The devices view then shows "Profile untested – please contribute a dump".
 
@@ -493,7 +491,7 @@ default:
 
 When the last successful poll is more than the limit back (5.3), only the net across that time is known. Pvmon books it as a span in its direction, and the other direction gets a span of 0 Wh (5.3, 5.4). Pvmon never books raw counter values. `site/grid_net` is the same in both modes.
 
-**Detect which mode a meter needs.** The devices view shows this check. It never changes the setting.
+**Detect which mode a meter needs.** The setup shows this check. It never changes the setting.
 
 | Observation | Meter | Setting |
 | --- | --- | --- |
@@ -641,13 +639,12 @@ CREATE TABLE audit_log (
 - A row is the sum of one stored series; site formulas apply after the cache. A configuration change therefore keeps the rows valid.
 - The key starts with the time zone, so another `TZ` computes its periods again.
 - After midnight, a background job warms the cache for the closed day, month and year.
-- `pvmon backfill` drops the cache and warms it again.
 
 ### 7.4 Retention
 
 `storage.retention` deletes whole local days from buckets, spans, status events, audit log and cache. Before it deletes, pvmon adds the purged energy to `carry`. It does this for each raw series and for each derived site quantity, in the same transaction. Lifetime totals therefore stay app-lifetime. `meta.purged_before` records the boundary.
 
-Retention never runs `VACUUM`. New buckets reuse the freed pages, so the file stays about the same size. To shrink the file, run the CLI job `pvmon vacuum` (13). Sessions expire by their own lifetime.
+Retention never runs `VACUUM`. New buckets reuse the freed pages, so the file stays about the same size. Sessions expire by their own lifetime.
 
 ### 7.5 Write domains
 
@@ -825,7 +822,7 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET /api/v1/gauge?series=a,b&from=&to=` | read | 15-minute avg/min/max/cover |
 | `GET /api/v1/quality?from=&to=` | read | data quality: `slots` expected per series, and per stored energy series `measured`, `estimated`, `missing`. Default range is today. Only closed slots since the first stored slot are expected. A slot with a gap, or with energy partly in a span, is missing |
 | `GET /api/v1/report?from=&to=&compare=last_year\|previous\|none&granularity=&format=json\|csv\|pdf&lang=de\|en` | read | report (section 12) |
-| `GET /api/v1/devices`, `GET /api/v1/devices/{id}` | read | devices, state, live channels, profile info, netting check |
+| `GET /api/v1/devices`, `GET /api/v1/devices/{id}` | read | devices, state, live channels, profile info |
 | `GET /api/v1/devices/{id}/status?start=&end=` | read | status changes (newest 1000; with a range, plus the change active at its start) |
 | `GET /api/v1/status?start=&end=` | read | generic level of every device over time (status page) |
 | `GET /api/v1/profiles` | admin | available profiles |
@@ -1003,7 +1000,7 @@ There is exactly one role: `admin`. Reading needs no login by default. Everythin
 | Audit | logins (success and failure), logout, config changes (diff without secrets), user and token changes, setup, imports. `storage.retention` controls retention |
 | Transport | The app serves HTTP. External access is allowed only behind a reverse proxy with TLS. The app sends HSTS when it is served via HTTPS. Trusted proxies are configured explicitly (`app.trusted_proxies`) |
 | Headers | `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` |
-| Devices | Table on wide screens, stacked rows otherwise: state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile (translated names) in one table, one column per meter and one row per channel; phones list them per meter. Channels without a value are listed in a folded section. Netting check for grid meters. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
+| Devices | Table on wide screens, stacked rows otherwise: state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile (translated names) in one table, one column per meter and one row per channel; phones list them per meter. Channels without a value are listed in a folded section. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
 | Privacy | No telemetry. No outgoing connections except to configured devices |
 
 **Limitation.** With `public_read: true`, anyone on the LAN can read energy data. The WebSocket origin check does not prevent DNS rebinding. Exposure to the internet requires an authenticating reverse proxy or `public_read: false`.
@@ -1053,7 +1050,7 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
 | Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. The running slot has no power value from the counters and does not count for the lowest load. Date from the calendar picker. Day summary (per meter when split) with self-sufficiency and self-consumption. Each power chart has its own card, with the day summary beside them from 1024 px. A switch changes between Power (the charts above) and Energy. Energy shows tiles (PV, consumption, self-sufficiency, self-consumption), running totals over the day, the sources of the consumption per hour (≈), where the consumption came from and where the PV went (≈, the method of the report, 12), and the figures of the day: 15-minute peaks of PV and consumption, SoC range, full battery cycles (only when every battery has a capacity) and the lowest load before 06:00. The running totals end at the first slot without data, with a note. The view switch is the first control, full width on phones. Series toggles above the cards on desktop, below the charts on phones | series catalogue |
 | History | day / month / year bars per series with range picker (11.8) above the cards; series toggles at the top of the chart card. The energy chart has two columns per period: PV and consumption. With loadpoints, House and one part per category are stacked in place of the consumption bar. A period without house value shows the consumption bar. A second chart has the grid: import up, feed-in down and paler. A third chart has self-sufficiency (solid) and self-consumption (dashed, only with PV) per period. The range sum is beside the charts from 1280 px. When the bars do not fit and the chart scrolls, the value axes are on the right, where the scroll starts. The selected period is in a card below: tiles for PV, consumption and the ratios, a list for the other series. Both show the ratios | series catalogue, `data_since` |
 | Reports | one control bar: preset select, date range picker, comparison select with the compared days, PDF/CSV download (blob, errors shown in the page). Phones: a period button (the preset, or the range) and an "Export" button, each opens a sheet; the sheet lists the presets as rows with a check mark. Under the buttons, one line shows the range and the comparison. Below 400 px the Export button shows only its icon. With a comparison, each key figure shows a solid bar (this period), a hatched bar (compared period), the old value and the change. When no day has data in both periods, one note replaces the bars. A legend names both periods. The energy flows are two cards side by side from 1024 px, each with one stacked bar and a row per part. The period table is folded until opened; phones fold the tables too. The missing and estimated days of the report are in the data quality popover | capabilities |
-| Devices | A table from tablet width, a list on phones, with state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile, grouped (AC, DC/strings, battery, temperature), and the netting check for grid meters. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
+| Devices | A table from tablet width, a list on phones, with state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile, grouped (AC, DC/strings, battery, temperature). Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
 | Status | One row per device with its generic level per day (worst of `fault` > `offline` > `notice` > `ok` > `none`), the current level with its start time, and the live connection state. Hover on a day (desktop) shows how long each level lasted that day (the device page does the same per register message). Desktop shows 30 or 90 days (per browser, shared with the device page); the compact layout shows 30. A day opens the device page on that day (`/devices/{id}?day=…#status`) | devices |
 | Settings | areas beside each other on desktop and as a list in the compact layout. "App" is open without a login when data is public, then without the list of areas: language, theme, version with update check, login and logout. The other five need an admin: plant (name, default poll interval, offline time, public read), devices and meters (one list, edit per device, add device 11.14), access (users with the password typed twice, API tokens), data and backup (retention, backups), audit log. Common values are buttons, "custom" takes any other | config API |
 
@@ -1243,7 +1240,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
 | Loadpoints | ≥ 1 consumer under the site | energy and PV share per category and per loadpoint; House (consumption − loadpoints, same days) with its PV share |
 | Load profile | always | mean consumption per 15-minute slot of day, peak = highest 15-minute mean |
 | Comparison | `compare` ≠ none | energy in kWh and %, ratios in points; only matched days are compared |
-| Data quality | always | missing days and gaps per meter, estimated shares, device changes in the period |
+| Data quality | always | missing days and gaps per meter, estimated shares |
 | How this report is calculated | always (PDF) | data used, standard figures, estimates, rules; kept in sync with the code |
 
 **Definitions:**
@@ -1278,16 +1275,12 @@ All commands use the same configuration and the same database. Some commands are
 | `pvmon user add <name>` / `user reset-password <name>` / `user list` | manage admins | stopped |
 | `pvmon token create --name n [--expires 90d]` / `token list` / `token revoke <id>` | API tokens | stopped |
 | `pvmon config validate` / `config export` | validate the file, env and stored UI layers / print them as YAML without defaults (secrets masked); reads the DB read-only | any |
-| `pvmon profile validate <file>` / `profile plan <file>` / `profile probe --device id` | profile authoring | probe: stopped (bus is exclusive) |
+| `pvmon profile validate <file>` | profile authoring | any |
 | `pvmon dump --device id [--count N --interval D] [-o file]` | record a fixture | stopped |
 | `pvmon simulate [--setup R1..R7]` | run with fake transports for UI development and demos | – |
-| `pvmon backfill` | drop and re-warm the derived cache | stopped |
-| `pvmon vacuum` | shrink the DB file after a large purge (shorter retention, removed series, migration): verified backup, `VACUUM`, `PRAGMA integrity_check` | stopped |
 | `pvmon import-solis --db path --map file` | import solis history before the own data of pvmon (section 7.8) | stopped |
 | `pvmon data exclude --series s --from t --to t` | mark buckets as invalid (gap) | stopped |
 | `pvmon data swap --meter m --from t --to t` | swap `energy_in`/`energy_out` (reversed CT) | stopped |
-| `pvmon data reassign --from-series a --to-series b --from t --to t` | move buckets to the correct series | stopped |
-| `pvmon restore <backup>` | restore DB | stopped |
 
 In this document, "solis" means an earlier monitoring application for Solis inverters. Section 17 explains what pvmon takes over from it.
 

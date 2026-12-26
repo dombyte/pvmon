@@ -52,7 +52,7 @@ func (f *fixtureSource) Fetch(context.Context) (profile.Sample, error) {
 func TestGate1SolisRecording(t *testing.T) {
 	dir := os.Getenv("PVMON_GATE1_DIR")
 	if dir == "" {
-		t.Skip("PVMON_GATE1_DIR not set; record a day with pvmon dump (AGENTS.md section 12.2)")
+		t.Skip("PVMON_GATE1_DIR not set; record a day with pvmon dump (AGENTS.md section 9)")
 	}
 	var fx profile.Fixture
 	var want gate1Expected
