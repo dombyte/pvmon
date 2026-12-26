@@ -84,20 +84,19 @@ else
     print_result 1 "go mod tidy (go.mod/go.sum not tidy; run 'go mod tidy')"
 fi
 
-# 2c. Mock drift (mockery fails on an empty package list, so skip until one is listed)
+# 2c. Mock drift
 echo "Checking mocks..."
-if grep -q '^  github.com' .mockery.yaml; then
-    mocks() {
-        git ls-files -z --cached --others --exclude-standard -- '*/mocks/*.go' \
-            | sort -z | xargs -0 -r cat | cksum
-    }
-    BEFORE=$(mocks)
-    go tool mockery > /dev/null 2>&1
-    AFTER=$(mocks)
-    [ "$BEFORE" = "$AFTER" ]
+mocks() {
+    git ls-files -z --cached --others --exclude-standard -- '*/mocks/*.go' \
+        | sort -z | xargs -0 -r cat | cksum
+}
+BEFORE=$(mocks)
+if go tool mockery > "$TMPDIR_PC/mockery.log" 2>&1; then
+    [ "$BEFORE" = "$(mocks)" ]
     print_result $? "mock drift"
 else
-    echo "no interfaces in .mockery.yaml yet: skipped"
+    cat "$TMPDIR_PC/mockery.log"
+    print_result 1 "mockery"
 fi
 
 # 3. Unused exported code (golangci's unused only sees unexported identifiers)
@@ -149,18 +148,14 @@ else
 fi
 
 # 7. Frontend: typecheck, lint (incl. i18n keys), knip, unit tests, build and bundle budget.
-# Skipped only while frontend/ does not exist; needs `npm ci` in frontend/ beforehand.
-if [ -f frontend/package.json ]; then
-    echo "Checking frontend..."
-    (cd frontend && npm run typecheck && npm run lint && npm run knip && npm test \
-        && npm run build && ../scripts/bundle-budget.sh)
-    print_result $? "frontend (typecheck, lint, knip, test, build, bundle budget)"
-else
-    echo "frontend/ not present yet: frontend checks skipped"
-fi
+# Needs `npm ci` in frontend/ beforehand.
+echo "Checking frontend..."
+(cd frontend && npm run typecheck && npm run lint && npm run knip && npm test \
+    && npm run build && ../scripts/bundle-budget.sh)
+print_result $? "frontend (typecheck, lint, knip, test, build, bundle budget)"
 
 # 8. Frontend screenshots and axe in the CI Playwright image (needs docker or podman).
-if [ -f frontend/package.json ] && command -v docker >/dev/null 2>&1; then
+if command -v docker >/dev/null 2>&1; then
     echo "Checking frontend e2e..."
     make e2e
     print_result $? "frontend e2e (screenshots, axe, pwa)"
