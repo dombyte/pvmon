@@ -296,3 +296,9 @@ func TestFileSecretsIgnoreEnvOverride(t *testing.T) {
 	})
 	assert.Contains(t, problems(t, err)[0], "devices.warp.auth.password: secrets in")
 }
+
+func TestLogMaxAgeBelowOneDay(t *testing.T) {
+	t.Parallel()
+	_, err := Load(Source{Data: []byte("log: { max_age: 1h }\n"), Getenv: getenv(nil)})
+	require.ErrorContains(t, err, "log.max_age")
+}

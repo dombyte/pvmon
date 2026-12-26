@@ -73,6 +73,10 @@ func Serve(ctx context.Context, o ServeOptions) error {
 	for _, w := range o.Loaded.Result.Warnings {
 		log.Warn().Msg(w)
 	}
+	// An unknown zone silently means UTC: days and totals would be shifted.
+	if tz := os.Getenv("TZ"); tz != "" && o.Location.String() == "Local" {
+		log.Warn().Str("TZ", tz).Msg("unknown time zone, using UTC")
+	}
 	lock, err := lockServer(cfg.Storage.Path)
 	if err != nil {
 		return err

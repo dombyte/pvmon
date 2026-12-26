@@ -62,6 +62,7 @@ const (
 	maxPort        = 65535
 	minInterval    = time.Second
 	minReqTimeout  = time.Second
+	minLogAge      = 24 * time.Hour // the rotation counts whole days
 	minObjectLimit = 0
 )
 
@@ -124,6 +125,10 @@ func validateSettings(c *Config) Problems {
 		check{c.Site.Interval.D() < minInterval, "site.interval", "must be >= 1s"},
 		check{c.Log.MaxSize <= 0, "log.max_size", "must be > 0"},
 		check{c.Log.MaxBackups < minObjectLimit, "log.max_backups", "must be >= 0"},
+		check{
+			c.Log.MaxAge.D() != 0 && c.Log.MaxAge.D() < minLogAge, "log.max_age",
+			"must be >= 1d, or 0 for no limit",
+		},
 		check{
 			!oneOf(c.Log.Compression, "gzip", "zstd", "none"), "log.compression",
 			"must be gzip, zstd or none",

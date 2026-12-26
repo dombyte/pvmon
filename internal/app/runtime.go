@@ -153,19 +153,22 @@ func siteChanged(a, b *Loaded) bool {
 	ca, cb := a.Result.Config, b.Result.Config
 	return ca.Site.Interval != cb.Site.Interval ||
 		!reflect.DeepEqual(ca.Connections, cb.Connections) ||
-		!reflect.DeepEqual(ca.Devices, cb.Devices) || !reflect.DeepEqual(ca.Meters, cb.Meters)
+		!reflect.DeepEqual(ca.Devices, cb.Devices) || !reflect.DeepEqual(ca.Meters, cb.Meters) ||
+		!reflect.DeepEqual(a.Site.Devices, b.Site.Devices) // an edited local profile
 }
 
 // setCollectors rebuilds one collector per connection of next that has devices; devices
-// that left the site are forgotten by health.
+// that left the site are forgotten by health. All old collectors stop first: a device
+// that moved to another connection must not be polled by two of them.
 func (r *runtime) setCollectors(prev, next *Loaded) {
 	s := next.Site
-	r.dropCollectors(s)
+	r.dropCollectors()
 	if prev != nil {
 		r.forgetDevices(prev, next)
 	}
 	o := r.o
 	o.Loaded = next
+	logOverrides(s, r.log)
 	for addr, conn := range s.Connections {
 		if len(conn.Devices) == 0 {
 			continue // a collector without devices has nothing to poll
@@ -175,13 +178,21 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 	}
 }
 
-// dropCollectors removes the collectors of connections that are gone or have no device left.
-func (r *runtime) dropCollectors(s *site.Site) {
+// dropCollectors removes every collector.
+func (r *runtime) dropCollectors() {
 	for _, name := range r.sup.Names() {
-		addr, ok := strings.CutPrefix(name, collectorPrefix)
-		if c, keep := s.Connections[addr]; ok && (!keep || len(c.Devices) == 0) {
+		if addr, ok := strings.CutPrefix(name, collectorPrefix); ok {
 			r.sup.Remove(name)
 			r.buses.drop(addr)
+		}
+	}
+}
+
+func logOverrides(s *site.Site, log zerolog.Logger) {
+	for id, d := range s.Devices {
+		if d.Profile.Overrides {
+			log.Info().Str("device", id).Str("profile", d.Profile.Profile.ID).
+				Str("path", d.Profile.Path).Msg("local profile replaces the built-in one")
 		}
 	}
 }

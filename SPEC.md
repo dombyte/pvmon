@@ -152,7 +152,7 @@ Configuration has two layers with one schema. The first layer is `config.yaml` (
 | `log.file` | empty | empty = stdout only |
 | `log.max_size` | `50MB` | size at which the file rotates |
 | `log.max_backups` | 5 | number of rotated files to keep |
-| `log.max_age` | 30d | maximum age of rotated files |
+| `log.max_age` | 30d | maximum age of rotated files (1d or more; 0 = no limit) |
 | `log.rotate_at` | none | optional list of daily times, for example `["00:00"]` |
 | `log.compression` | `gzip` | `gzip`, `zstd` or `none` |
 
@@ -304,7 +304,7 @@ The profiles and their fixtures are in `profiles/`.
 - Pvmon loads the file at start and on every config change. It validates the file like a built-in profile. Only the devices that name the file use it. There is no implicit override directory.
 - A local file can have a `profile` ID that equals a built-in ID. Then the file replaces the built-in profile for these devices only. Pvmon logs this once at `info`. The devices view shows the profile as "local file" with its path.
 - An unreadable or invalid local file is a startup error (file layer) or a rejected UI change (HTTP 422). Pvmon never falls back silently to the built-in profile.
-- Channel keys are stable. A rename needs `renamed_from`, so that the stored series continue. A profile update never changes stored data.
+- Channel keys are stable. A renamed channel starts a new series. A profile update never changes stored data.
 - `pvmon profile validate <file>` checks the schema, address collisions, ranges and maps, including all languages.
 - `pvmon profile plan <file>` proposes ranges from the channel addresses (≤ 125 registers, small gaps bridged). The author verifies the ranges on a device.
 - `pvmon profile probe --device <id>` does one read and prints the normalised values.
