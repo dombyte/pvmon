@@ -57,6 +57,10 @@ type PeriodValue struct {
 	Value
 }
 
+// cacheRev is the revision every cache row is stored under. A row is the sum of one stored
+// series; formulas apply after the cache, so a configuration change keeps it valid.
+const cacheRev = 0
+
 // Service answers energy requests from buckets and the derived cache.
 type Service struct {
 	cat    map[string]Formula
@@ -65,7 +69,6 @@ type Service struct {
 	cache  Cache
 	clock  util.Clock
 	loc    *time.Location
-	rev    int64        // config_rev: cache entries of other revisions are stale
 	first  atomic.Int64 // first stored slot + 1; 0 = not known yet
 }
 
@@ -78,7 +81,7 @@ func New(s *site.Site, read Reader, cache Cache, clock util.Clock, loc *time.Loc
 	}
 	return &Service{
 		cat: Catalogue(s), gauges: GaugeCatalogue(s), read: read, cache: cache, clock: clock,
-		loc: loc, rev: s.Rev,
+		loc: loc,
 	}, nil
 }
 
@@ -217,6 +220,9 @@ func (s *Service) firstSlot(ctx context.Context) (int64, error) {
 // cache rows behind.
 func (s *Service) aggs(ctx context.Context, ids map[string]int64, level Level, p Period,
 ) (map[string]Agg, error) {
+	if p.From > Slot(s.clock.Now()) {
+		return map[string]Agg{}, nil // the future: nothing to read
+	}
 	if p.To > Slot(util.Midnight(s.clock.Now(), s.loc)) {
 		return s.compute(ctx, ids, level, p)
 	}
@@ -263,11 +269,11 @@ func (s *Service) cached(ctx context.Context, ids map[string]int64, level Level,
 	keys := map[string]string{}
 	list := make([]string, 0, len(ids))
 	for name := range ids {
-		k := cacheKey(name, level, p)
+		k := s.cacheKey(name, level, p)
 		keys[k] = name
 		list = append(list, k)
 	}
-	raw, err := s.cache.CacheGet(ctx, list, s.rev)
+	raw, err := s.cache.CacheGet(ctx, list, cacheRev)
 	if err != nil {
 		return nil, fmt.Errorf("derive: %w", err)
 	}
@@ -290,9 +296,9 @@ func (s *Service) store(ctx context.Context, level Level, p Period, gen int64,
 		if err != nil {
 			return fmt.Errorf("derive: encode %s: %w", name, err)
 		}
-		entries[cacheKey(name, level, p)] = string(b)
+		entries[s.cacheKey(name, level, p)] = string(b)
 	}
-	if err := s.cache.CachePut(ctx, s.rev, gen, entries); err != nil {
+	if err := s.cache.CachePut(ctx, cacheRev, gen, entries); err != nil {
 		return fmt.Errorf("derive: %w", err)
 	}
 	return nil
@@ -363,7 +369,8 @@ func (s *Service) day(ctx context.Context, ids map[string]int64, p Period,
 	return out, s.addSpans(ctx, ids, out, p, nil)
 }
 
-// cacheKey is "<series>|<level>|<period>" (spec 7.1), the form storage invalidates.
-func cacheKey(name string, level Level, p Period) string {
-	return name + "|" + string(level) + "|" + p.Key
+// cacheKey is "<time zone>|<series>|<level>|<period>" (spec 7.1), the form storage
+// invalidates. Another TZ has other period bounds.
+func (s *Service) cacheKey(name string, level Level, p Period) string {
+	return s.loc.String() + "|" + name + "|" + string(level) + "|" + p.Key
 }

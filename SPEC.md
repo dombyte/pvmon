@@ -590,8 +590,8 @@ CREATE TABLE carry (
 ) WITHOUT ROWID;
 
 CREATE TABLE derived_cache (
-  key TEXT PRIMARY KEY,                  -- 'site/consumption|month|2026-10'
-  config_rev INTEGER NOT NULL,
+  key TEXT PRIMARY KEY,                  -- 'Europe/Berlin|pv/energy_out|month|2026-10'
+  config_rev INTEGER NOT NULL,          -- 0: a configuration change keeps the rows valid
   value TEXT NOT NULL                    -- JSON: value, complete, estimated, missing_days
 ) WITHOUT ROWID;
 
@@ -635,7 +635,8 @@ CREATE TABLE audit_log (
 - A period that ends before the first stored slot has no data and nothing missing. Pvmon answers it without SQL and never caches it.
 - A write to a past slot (gap fill, import, data correction) deletes the cache keys of the day, month, year and lifetime that contain it. The deletion happens in the same transaction as the write.
 - The cache keeps a generation that every invalidation bumps. A cache write is dropped when its computation started under an older generation. A value that was computed before a past-slot write is therefore not stored after it.
-- A change of the site configuration increments `config_rev`. Pvmon recomputes stale entries lazily on read.
+- A row is the sum of one stored series; site formulas apply after the cache. A configuration change therefore keeps the rows valid.
+- The key starts with the time zone, so another `TZ` computes its periods again.
 - After midnight, a background job warms the cache for the closed day, month and year.
 - `pvmon backfill` drops the cache and warms it again.
 

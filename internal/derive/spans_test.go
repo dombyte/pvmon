@@ -60,7 +60,7 @@ func TestEnergyWithSpan(t *testing.T) {
 		assert.False(t, d.Complete, d.Period)
 	}
 	month := get(LevelMonth, night, night)[0]
-	assert.InDelta(t, 30*100+500, *month.Value.Value, 1e-9, "30 days and the span, once")
+	assert.InDelta(t, 19*100+500, *month.Value.Value, 1e-9, "19 days so far and the span, once")
 	assert.Subset(t, month.Missing, []string{"2026-11-10", "2026-11-11"})
 	slots := get(LevelBucket, night, night)
 	assert.Nil(t, slots[0].Value.Value, "no value, not the 7 Wh that were placed")
