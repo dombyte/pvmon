@@ -73,7 +73,7 @@ type Collector struct {
 	startCtx  context.Context
 	wg        sync.WaitGroup
 	stopOnce  sync.Once
-	beat      atomic.Int64
+	beat      health.Beat
 	state     atomic.Int32
 	nextFlush time.Time
 }
@@ -101,7 +101,7 @@ func New(s Settings, d Deps) (*Collector, error) {
 
 // Start restores state and starts the polling loop.
 func (c *Collector) Start(ctx context.Context) error {
-	c.beat.Store(c.d.Clock.Now().UnixNano())
+	c.beat.Set(c.d.Clock.Now())
 	if err := c.setup(ctx); err != nil {
 		return err
 	}
@@ -191,7 +191,7 @@ func (c *Collector) Stop() error {
 func (c *Collector) State() health.State { return health.State(c.state.Load()) }
 
 // LastBeat implements health.Component.
-func (c *Collector) LastBeat() time.Time { return time.Unix(0, c.beat.Load()) }
+func (c *Collector) LastBeat() time.Time { return c.beat.Last() }
 
 func (c *Collector) run(ctx context.Context) {
 	defer c.wg.Done()
@@ -200,7 +200,7 @@ func (c *Collector) run(ctx context.Context) {
 		now := c.d.Clock.Now()
 		c.logClockStep(last, now)
 		last = now
-		c.beat.Store(now.UnixNano())
+		c.beat.Set(now)
 		r := c.nextDevice()
 		wake := minTime(r.next, c.nextFlush)
 		if err := util.Sleep(ctx, c.d.Clock, wake.Sub(now)); err != nil {

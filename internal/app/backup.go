@@ -26,14 +26,14 @@ type backupJob struct {
 	clock    util.Clock
 	log      zerolog.Logger
 
-	beat   atomic.Int64
+	beat   health.Beat
 	failed atomic.Bool
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
 
 func (b *backupJob) Start(ctx context.Context) error {
-	b.beat.Store(b.clock.Now().UnixNano())
+	b.beat.Set(b.clock.Now())
 	ctx, b.cancel = context.WithCancel(ctx)
 	b.wg.Add(1)
 	go b.run(ctx)
@@ -45,7 +45,7 @@ func (b *backupJob) run(ctx context.Context) {
 	t := b.clock.NewTicker(backupCheck)
 	defer t.Stop()
 	for {
-		b.beat.Store(b.clock.Now().UnixNano())
+		b.beat.Set(b.clock.Now())
 		b.maybeBackup(ctx)
 		select {
 		case <-ctx.Done():
@@ -85,4 +85,4 @@ func (b *backupJob) State() health.State {
 	return health.Healthy
 }
 
-func (b *backupJob) LastBeat() time.Time { return time.Unix(0, b.beat.Load()) }
+func (b *backupJob) LastBeat() time.Time { return b.beat.Last() }

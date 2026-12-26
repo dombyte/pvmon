@@ -42,7 +42,7 @@ type Hub struct {
 	mu      sync.Mutex
 	clients map[*client]bool
 
-	beat   atomic.Int64
+	beat   health.Beat
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
@@ -63,7 +63,7 @@ func NewHub(s *site.Site, cache Cache, bus Bus, clock util.Clock, slot *util.Slo
 
 // Start runs the hub loop and publishes the hub for new connections.
 func (h *Hub) Start(ctx context.Context) error {
-	h.beat.Store(h.clock.Now().UnixNano())
+	h.beat.Set(h.clock.Now())
 	ctx, h.cancel = context.WithCancel(ctx)
 	sub := h.bus.Subscribe(busSize, eventbus.DropOldest)
 	h.wg.Add(1)
@@ -80,7 +80,7 @@ func (h *Hub) run(ctx context.Context, sub *eventbus.Subscription) {
 	check := h.clock.NewTicker(recheck)
 	defer check.Stop()
 	for {
-		h.beat.Store(h.clock.Now().UnixNano())
+		h.beat.Set(h.clock.Now())
 		select {
 		case <-ctx.Done():
 			return
@@ -165,4 +165,4 @@ func (h *Hub) Stop() error {
 func (h *Hub) State() health.State { return health.Healthy }
 
 // LastBeat returns the time of the last loop iteration.
-func (h *Hub) LastBeat() time.Time { return time.Unix(0, h.beat.Load()) }
+func (h *Hub) LastBeat() time.Time { return h.beat.Last() }

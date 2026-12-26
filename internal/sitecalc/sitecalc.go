@@ -7,7 +7,6 @@ import (
 	"context"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/eventbus"
@@ -44,7 +43,7 @@ type Calculator struct {
 	bus   Bus
 	clock util.Clock
 
-	beat   atomic.Int64
+	beat   health.Beat
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
@@ -60,7 +59,7 @@ func New(s *site.Site, cache Cache, bus Bus, clock util.Clock) (*Calculator, err
 
 // Start runs the loop until ctx ends or Stop.
 func (c *Calculator) Start(ctx context.Context) error {
-	c.beat.Store(c.clock.Now().UnixNano())
+	c.beat.Set(c.clock.Now())
 	ctx, c.cancel = context.WithCancel(ctx)
 	sub := c.bus.Subscribe(busSize, eventbus.DropOldest)
 	c.wg.Add(1)
@@ -77,7 +76,7 @@ func (c *Calculator) run(ctx context.Context, sub *eventbus.Subscription) {
 	debounce.Stop()
 	pending := false
 	for {
-		c.beat.Store(c.clock.Now().UnixNano())
+		c.beat.Set(c.clock.Now())
 		select {
 		case <-ctx.Done():
 			return
@@ -142,4 +141,4 @@ func (c *Calculator) Stop() error {
 func (c *Calculator) State() health.State { return health.Healthy }
 
 // LastBeat returns the time of the last loop iteration.
-func (c *Calculator) LastBeat() time.Time { return time.Unix(0, c.beat.Load()) }
+func (c *Calculator) LastBeat() time.Time { return c.beat.Last() }
