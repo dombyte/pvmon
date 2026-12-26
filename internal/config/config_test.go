@@ -261,3 +261,21 @@ func TestSecretMasking(t *testing.T) {
 	assert.True(t, IsSecretRef("${env:A}"))
 	assert.False(t, IsSecretRef("${vault:A}"))
 }
+
+// A section with every entry commented out must not wipe the UI layer.
+func TestEmptySectionKeepsLayerBelow(t *testing.T) {
+	t.Parallel()
+	res, err := Load(Source{
+		Data: []byte("meters:\n#  grid: {}\nsite:\n"),
+		DB: map[string]any{
+			"meters.grid.device": "a", "meters.grid.role": "grid", "site.name": "Home",
+			"meters.grid.source": "total", "devices.a.profile": "p", "devices.a.address": "tcp://a",
+			"devices.a.interval": "5s",
+		},
+		Getenv: getenv(nil),
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "grid", res.Config.Meters["grid"].Role)
+	assert.Equal(t, "Home", res.Config.Site.Name)
+	assert.False(t, res.Locked("meters"))
+}

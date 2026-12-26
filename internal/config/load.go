@@ -175,12 +175,21 @@ func loadFileLayer(src Source) (*koanf.Koanf, error) {
 		if err := kf.Load(confmap.Provider(m, delim), nil); err != nil {
 			return nil, fmt.Errorf("config: load data: %w", err)
 		}
-		return kf, nil
-	}
-	if err := kf.Load(file.Provider(src.File), yaml.Parser()); err != nil {
+	} else if err := kf.Load(file.Provider(src.File), yaml.Parser()); err != nil {
 		return nil, fmt.Errorf("config: load %s: %w", src.File, err)
 	}
+	dropEmpty(kf)
 	return kf, nil
+}
+
+// dropEmpty removes keys without a value (a bare "meters:"): merged, they would replace
+// the whole section of the layer below.
+func dropEmpty(k *koanf.Koanf) {
+	for _, key := range k.Keys() {
+		if k.Get(key) == nil {
+			k.Delete(key)
+		}
+	}
 }
 
 func envKey(k, v string) (string, any) {
