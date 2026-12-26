@@ -76,7 +76,6 @@ blocks:
 | role `phase` | Block of one phase. It cannot be a site meter |
 | status `list`, `bool`, `nonzero` | Status of HTTP devices |
 | `label` | Name of a status entry in `de` and `en` |
-| `renamed_from` | Keeps the history of a channel with a new name |
 
 ## Rules
 

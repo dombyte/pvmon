@@ -165,24 +165,23 @@ const (
 
 // Channel is one normalised quantity of a block.
 type Channel struct {
-	Field       `yaml:",inline"`
-	Sum         []string       `yaml:"sum"`
-	Product     []string       `yaml:"product"`
-	ValueID     *ValueID       `yaml:"value_id"`
-	Derive      string         `yaml:"derive"`
-	Of          string         `yaml:"of"`
-	By          string         `yaml:"by"`
-	Scale       *float64       `yaml:"scale"`
-	Offset      float64        `yaml:"offset"`
-	Invert      bool           `yaml:"invert"`
-	SignFrom    *SignFrom      `yaml:"sign_from"`
-	Unit        string         `yaml:"unit"`
-	Counter     string         `yaml:"counter"`
-	ResetGroup  string         `yaml:"reset_group"`
-	Resolution  float64        `yaml:"resolution"`
-	History     *bool          `yaml:"history"`
-	Values      map[int]string `yaml:"values"` // type enum: code → state name
-	RenamedFrom string         `yaml:"renamed_from"`
+	Field      `yaml:",inline"`
+	Sum        []string       `yaml:"sum"`
+	Product    []string       `yaml:"product"`
+	ValueID    *ValueID       `yaml:"value_id"`
+	Derive     string         `yaml:"derive"`
+	Of         string         `yaml:"of"`
+	By         string         `yaml:"by"`
+	Scale      *float64       `yaml:"scale"`
+	Offset     float64        `yaml:"offset"`
+	Invert     bool           `yaml:"invert"`
+	SignFrom   *SignFrom      `yaml:"sign_from"`
+	Unit       string         `yaml:"unit"`
+	Counter    string         `yaml:"counter"`
+	ResetGroup string         `yaml:"reset_group"`
+	Resolution float64        `yaml:"resolution"`
+	History    *bool          `yaml:"history"`
+	Values     map[int]string `yaml:"values"` // type enum: code → state name
 }
 
 // ScaleOr1 returns the scale, 1 when unset.

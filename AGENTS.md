@@ -488,7 +488,7 @@ By default, zerolog writes JSON to stdout. Docker or journald rotate it. When `l
 - Allowed types: `feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `build`, `ci`, `test`, `style`. Use `<type>(deps)` for dependency bumps.
 - Allowed scopes: `ui`, `api`, `ws`, `auth`, `health`, `collector`, `transport`, `profile`, `site`, `derive`, `storage`, `config`, `report`, `cli`, `docker`, `release`, `ci`, `deps`, `docs`.
 - For a profile change, use the scope `profile` and name the profile ID in the subject.
-- Add `!` when the change breaks upgrading users. Examples: a change to the REST or WS protocol, removed config keys, changed migration paths, profile channel renames without `renamed_from`, changed runtime requirements. A footer alone is not enough.
+- Add `!` when the change breaks upgrading users. Examples: a change to the REST or WS protocol, removed config keys, changed migration paths, profile channel renames, changed runtime requirements. A footer alone is not enough.
 
 ```
 feat(profile): add eastron/sdm630 with app netting default
