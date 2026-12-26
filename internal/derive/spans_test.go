@@ -45,6 +45,7 @@ func TestEnergyWithSpan(t *testing.T) {
 		Return([]storage.EnergyBucket{
 			{Slot: Slot(night), Flags: storage.FlagUnplaced, Wh: 7},
 			{Slot: Slot(night) + 4, Wh: 9},
+			{Slot: Slot(night) + 8, Wh: 30_000, Flags: storage.FlagImported},
 		}, nil)
 	svc, err := New(buildSite(t, false, false), rd, c, clocktest.New(now), loc)
 	require.NoError(t, err)
@@ -64,6 +65,7 @@ func TestEnergyWithSpan(t *testing.T) {
 	slots := get(LevelBucket, night, night)
 	assert.Nil(t, slots[0].Value.Value, "no value, not the 7 Wh that were placed")
 	assert.InDelta(t, 9, *slots[4].Value.Value, 1e-9)
+	assert.Nil(t, slots[8].Value.Value, "a whole imported day is not a 15-minute power")
 }
 
 func TestSpanAgg(t *testing.T) {
