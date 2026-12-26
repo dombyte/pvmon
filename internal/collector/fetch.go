@@ -79,7 +79,9 @@ func (f *Fetcher) FetchAll(ctx context.Context) (profile.Sample, error) {
 }
 
 func (f *Fetcher) fetch(ctx context.Context, n profile.Needs, all bool) (profile.Sample, error) {
-	s := profile.Sample{At: f.clock.Now()}
+	// Without the monotonic reading: every duration then follows the wall clock, as the
+	// slots do. A clock step is a gap, never energy (spec 5.2).
+	s := profile.Sample{At: f.clock.Now().Round(0)}
 	var err error
 	if f.modbus != nil {
 		s.Words, err = f.fetchModbus(ctx, n)

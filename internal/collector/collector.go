@@ -162,9 +162,10 @@ func rollover(d *site.Device) time.Duration {
 	return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute
 }
 
-// flushTime is the next flush: in FlushInterval or at the next slot end.
+// flushTime is the next flush: in FlushInterval or at the next slot end. It keeps the
+// monotonic reading of now, so a backward clock step does not postpone it.
 func flushTime(now time.Time) time.Time {
-	return minTime(now.Add(FlushInterval), SlotStart(Slot(now)+1))
+	return now.Add(min(FlushInterval, SlotStart(Slot(now)+1).Sub(now)))
 }
 
 // Stop ends the loop, flushes open buckets and stops the transport. It is idempotent.
@@ -194,8 +195,11 @@ func (c *Collector) LastBeat() time.Time { return time.Unix(0, c.beat.Load()) }
 
 func (c *Collector) run(ctx context.Context) {
 	defer c.wg.Done()
+	var last time.Time
 	for {
 		now := c.d.Clock.Now()
+		c.logClockStep(last, now)
+		last = now
 		c.beat.Store(now.UnixNano())
 		r := c.nextDevice()
 		wake := minTime(r.next, c.nextFlush)
@@ -203,6 +207,16 @@ func (c *Collector) run(ctx context.Context) {
 			return
 		}
 		c.step(ctx, r)
+	}
+}
+
+// logClockStep reports a jump of the wall clock against the monotonic clock (spec 5.2).
+func (c *Collector) logClockStep(last, now time.Time) {
+	if last.IsZero() {
+		return
+	}
+	if step := now.Round(0).Sub(last.Round(0)) - now.Sub(last); step.Abs() > GapAfter {
+		c.d.Log.Warn().Dur("step", step).Msg("system clock jumped")
 	}
 }
 

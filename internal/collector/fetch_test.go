@@ -17,6 +17,7 @@ import (
 	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/transport/modbus"
+	"github.com/dombyte/pvmon/internal/util"
 	"github.com/dombyte/pvmon/internal/util/clocktest"
 )
 
@@ -263,4 +264,17 @@ func TestHTTPErrors(t *testing.T) {
 			assert.Nil(t, s.JSON)
 		})
 	}
+}
+
+// The real clock carries a monotonic reading that ignores clock steps; slots do not.
+func TestSampleTimeIsWallClockOnly(t *testing.T) {
+	t.Parallel()
+	r := mocks.NewMockHTTPReader(t)
+	r.EXPECT().Get(mock.Anything, mock.Anything).Return([]byte(`{}`), nil)
+	f, err := collector.NewHTTPFetcher(device(t, httpYAML, ""), util.NewRealClock(), r)
+	require.NoError(t, err)
+
+	s, err := f.Fetch(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, s.At.Round(0), s.At, "no monotonic reading")
 }
