@@ -139,6 +139,7 @@ func TestInvalidatePastSlots(t *testing.T) {
 	require.NoError(t, rows.Err())
 	assert.Equal(t, []string{
 		"site/pv|day|2026-11-17", "site/pv|month|2026-10",
+		"site/pv|total", // never written by derive, so never searched for
 		"site/pv|year|2025",
 	}, left)
 }

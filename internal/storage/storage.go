@@ -109,10 +109,6 @@ func (s *Storage) invalidate(ctx context.Context, tx *sql.Tx, slots []int64, tod
 	}
 	// A value computed before this write must not be stored after it (see CachePut).
 	s.gen.Add(1)
-	_, err := tx.ExecContext(ctx, `DELETE FROM derived_cache WHERE key LIKE '%|total%'`)
-	if err != nil {
-		return fmt.Errorf("storage: invalidate total: %w", err)
-	}
 	for day := range days {
 		_, err := tx.ExecContext(ctx, `DELETE FROM derived_cache WHERE key LIKE ? OR key LIKE ?
 			OR key LIKE ?`, "%|day|"+day, "%|month|"+day[:7], "%|year|"+day[:4])
