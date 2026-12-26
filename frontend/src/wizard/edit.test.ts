@@ -22,6 +22,12 @@ describe('editing a stored draft', () => {
     expect(objectsOf(form, [dev])[0]?.body).toEqual(dev.body)
   })
 
+  it('drops the keys of the old profile with the profile', () => {
+    const dev = obj('device', 'wr', { profile: 'p', address: 'tcp://h:502', rollover: '23:59' })
+    const form = { ...formOf(dev, [dev]), profile: 'q' }
+    expect(objectsOf(form, [dev])[0]?.body).not.toHaveProperty('rollover')
+  })
+
   it('moves children of a removed parent to the top', () => {
     const out = detach(
       [

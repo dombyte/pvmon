@@ -81,6 +81,32 @@ export function createWizard(): Wizard {
         !draft.value.some((x) => x.kind === 'meter' && x.id === o.id),
     )
     draft.value = upsert(draft.value, stored)
+    relink(stored)
+  }
+
+  /** Undoes what dropping the restored meters did to the others. */
+  function relink(restored: DraftObject[]): void {
+    const ids = new Set(restored.map((m) => m.id))
+    const meters = draft.value.filter((o) => o.kind === 'meter')
+    const has = (id: unknown) => !id || id === 'site' || meters.some((m) => m.id === id)
+    const gridBack = restored.some((m) => roleOf(m, blocksOf) === 'grid')
+    draft.value = draft.value.map((o) => {
+      if (o.kind !== 'meter' || o.locked) return o
+      const before = orig.value.find((x) => x.kind === 'meter' && x.id === o.id)?.body
+      const body = { ...o.body }
+      const atTop = !body.parent || body.parent === 'site'
+      if (ids.has(o.id) && !has(body.parent)) {
+        // Its parent is still unticked.
+        if (body.role === 'consumer') body.parent = 'site'
+        else delete body.parent
+      } else if (!ids.has(o.id) && atTop && ids.has(String(before?.parent))) {
+        body.parent = before!.parent
+      } else if (gridBack && !ids.has(o.id) && roleOf(o, blocksOf) === 'grid') {
+        // It stood in for the grid meter that is back now.
+        body.role = 'inverter'
+      }
+      return { ...o, body }
+    })
   }
 
   /** Adds the meters proposed for blocks (all, or only the suggested ones) and turns an
@@ -126,9 +152,11 @@ export function createWizard(): Wizard {
         (o) => o.kind === 'meter' && o.body.device === device && o.body.source === block.name,
       ),
     remove(device) {
-      // Read the blocks first: they come from devices of the draft.
+      const grid = draft.value.some(
+        (o) => o.kind === 'meter' && o.body.device === device && w.roleOf(o) === 'grid',
+      )
       const kept = removeDevice(draft.value, device)
-      draft.value = regrid(kept, blocksOf)
+      draft.value = grid ? regrid(kept, blocksOf) : kept
     },
     setMeter(m) {
       const old = draft.value.find((o) => o.kind === 'meter' && o.id === m.id)
@@ -136,8 +164,12 @@ export function createWizard(): Wizard {
       draft.value = upsert(changed ? detach(draft.value, [m.id]) : draft.value, [m])
     },
     dropMeter(id) {
-      const kept = draft.value.filter((o) => !(o.kind === 'meter' && o.id === id))
-      draft.value = regrid(detach(kept, [id]), blocksOf)
+      const gone = draft.value.find((o) => o.kind === 'meter' && o.id === id)
+      const kept = detach(
+        draft.value.filter((o) => o !== gone),
+        [id],
+      )
+      draft.value = gone && w.roleOf(gone) === 'grid' ? regrid(kept, blocksOf) : kept
     },
     /** Probes a device of the draft with its pending changes. */
     async probe(device) {

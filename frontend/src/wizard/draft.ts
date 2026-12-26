@@ -199,7 +199,10 @@ export function objectsOf(f: DeviceForm, draft: DraftObject[]): DraftObject[] {
   // Keys without an input (rollover, timeout, netting …) stay as they are stored.
   const stored = draft.find((o) => o.kind === 'device' && o.id === f.id)?.body
   const body: Body = { ...stored, profile: f.profile.trim() }
-  for (const k of ['connection', 'address', 'unit', 'interval', 'auth']) delete body[k]
+  const drop = ['connection', 'address', 'unit', 'interval', 'auth']
+  // Another profile may refuse the keys that belong to the old one.
+  if (stored && stored.profile !== body.profile) drop.push('rollover', 'read', 'netting', 'history')
+  for (const k of drop) delete body[k]
   const out: DraftObject[] = []
   let conn = draft.find((o) => o.kind === 'connection' && o.body.address === addr)
   if (f.transport === 'rtu') {
