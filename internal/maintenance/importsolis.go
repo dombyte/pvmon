@@ -2,6 +2,7 @@ package maintenance
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
@@ -20,6 +21,9 @@ const (
 	carryEpsilonWh  = 0.5
 	periodTolerance = 0.05
 )
+
+// actionImport is the audit action of an import (spec 10).
+const actionImport = "import_solis"
 
 // ImportJob bundles the dependencies of import-solis (spec 7.8).
 type ImportJob struct {
@@ -88,7 +92,20 @@ func ImportSolis(ctx context.Context, job ImportJob) (*ImportReport, error) {
 	if rep.Mismatches, err = job.mismatches(ctx); err != nil {
 		return nil, err
 	}
-	return rep, job.Target.Import(ctx, batch)
+	return rep, job.write(ctx, batch)
+}
+
+// write stores the batch with its audit entry; the CLI is the actor, as for user jobs.
+func (j ImportJob) write(ctx context.Context, batch storage.ImportBatch) error {
+	detail, err := json.Marshal(map[string]string{"source": j.Name})
+	if err != nil {
+		return fmt.Errorf("maintenance: import audit: %w", err)
+	}
+	batch.Audit = storage.AuditEntry{
+		At: j.Clock.Now().UnixMilli(), Actor: "cli", Action: actionImport,
+		Detail: string(detail),
+	}
+	return j.Target.Import(ctx, batch)
 }
 
 // cutoff is the earlier of today's and the first stored day's local midnight.

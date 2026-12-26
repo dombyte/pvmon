@@ -35,7 +35,7 @@ func (i *importStore) FirstSlot(ctx context.Context) (int64, bool, error) {
 
 func (i *importStore) Import(ctx context.Context, b ImportBatch) error {
 	tables := []string{
-		"meta", "series", "b15_energy", "carry", "status_event", "derived_cache",
+		"meta", "series", "b15_energy", "carry", "status_event", "derived_cache", "audit_log",
 	}
 	return i.s.write(ctx, DomainCLI, tables, func(tx *sql.Tx) error {
 		var done string
@@ -48,6 +48,9 @@ func (i *importStore) Import(ctx context.Context, b ImportBatch) error {
 			return fmt.Errorf("storage: import source: %w", err)
 		}
 		if err := importAll(ctx, tx, b); err != nil {
+			return err
+		}
+		if err := insertAudit(ctx, tx, b.Audit); err != nil {
 			return err
 		}
 		_, err = tx.ExecContext(ctx, `DELETE FROM derived_cache`)

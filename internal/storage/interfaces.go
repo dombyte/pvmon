@@ -221,6 +221,7 @@ type ImportBatch struct {
 	Source string // recorded as meta import_source
 	Series []ImportSeries
 	Status []StatusEvent
+	Audit  AuditEntry
 }
 
 // ImportStore is the write interface of the import CLI job (domain cli).
