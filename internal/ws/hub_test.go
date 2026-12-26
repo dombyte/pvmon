@@ -282,3 +282,11 @@ func TestSiteChangedReplacesKnownKeys(t *testing.T) {
 	}, wait, tick)
 	assert.Equal(t, []any{"pv/power"}, unknown, "only the removed key is unknown")
 }
+
+func TestStoppedHubTurnsClientsAway(t *testing.T) {
+	t.Parallel()
+	e := newHubEnv(t)
+	require.NoError(t, e.hub.Stop())
+	c, _ := newTestClient()
+	require.Error(t, e.hub.register(c))
+}

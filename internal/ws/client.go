@@ -14,6 +14,7 @@ const (
 	MaxClients   = 256
 	MaxKeys      = 256 // per frame, in both directions
 	MaxMessage   = 1 << 20
+	maxKeyEcho   = 128 // bytes of an unknown key that the error frame repeats
 	sendBuffer   = 32
 	coalesceTick = 75 * time.Millisecond
 )
@@ -29,7 +30,7 @@ type client struct {
 	out  chan []byte // drained by the connection's writer; never closed
 	kill func()      // closes the connection (slow consumer)
 
-	mu    sync.Mutex
+	mu    sync.Mutex // also held while queueing value frames: newer never overtakes older
 	subs  map[string]bool
 	sent  map[string]livecache.Value // absent = sent as missing (or never)
 	dirty map[string]bool
@@ -61,9 +62,10 @@ func (c *client) subscribe(keys []string, known func(string) bool, cache Cache) 
 	var unknown []string
 	snap := map[string]value{}
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	for _, k := range keys {
 		if !known(k) {
-			unknown = append(unknown, k)
+			unknown = append(unknown, k[:min(len(k), maxKeyEcho)])
 			continue
 		}
 		c.subs[k] = true
@@ -73,7 +75,6 @@ func (c *client) subscribe(keys []string, known func(string) bool, cache Cache) 
 			snap[k] = wire(v, true)
 		}
 	}
-	c.mu.Unlock()
 	if len(unknown) > 0 {
 		c.send(errorMsg{Type: typeError, Code: codeUnknownKeys, Keys: unknown})
 	}
@@ -110,6 +111,8 @@ func (c *client) markAll() {
 
 // flush sends the changed keys as update frames of at most MaxKeys keys each.
 func (c *client) flush(cache Cache, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	values, removed := c.diff(cache)
 	for len(values) > 0 || len(removed) > 0 {
 		msg := updateMsg{Type: typeUpdate, TS: now, Values: map[string]value{}, Removed: []string{}}
@@ -130,10 +133,9 @@ type keyed struct {
 	v   livecache.Value
 }
 
-// diff compares the dirty keys with what was sent and records the new state as sent.
+// diff compares the dirty keys with what was sent and records the new state as sent; the
+// caller holds mu.
 func (c *client) diff(cache Cache) (values []keyed, removed []string) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	for k := range c.dirty {
 		old, had := c.sent[k]
 		v, ok := cache.Get(k)

@@ -2,6 +2,7 @@ package ws
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -222,4 +223,11 @@ func TestWireAndSame(t *testing.T) {
 	assert.True(t, same(v, livecache.Value{Num: 1.001, Unit: "W"}))
 	assert.Nil(t, wire(v, false).TS)
 	require.NotNil(t, wire(v, true).TS)
+}
+
+func TestLongUnknownKeyIsCut(t *testing.T) {
+	t.Parallel()
+	c, _ := newTestClient()
+	c.subscribe([]string{strings.Repeat("x", 1000)}, known(), mapCache{})
+	assert.Len(t, recv(t, c)["keys"].([]any)[0], maxKeyEcho)
 }

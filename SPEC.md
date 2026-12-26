@@ -980,6 +980,7 @@ All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "
 - `value` is a number (2 decimals) or a text. `approx: true` marks an estimate (SoC averaged without capacities).
 - The server pushes only changed, subscribed keys, diffed per client. It coalesces pushes (about 75 ms) into one frame. `removed` lists subscribed keys that became missing.
 - Unknown keys never drop the connection. The server answers them with `unknown_keys`. It answers a frame that is not a valid message with `invalid_message`. It answers a subscribe or unsubscribe with more than 256 keys with `too_many_keys`.
+- An `unknown_keys` answer repeats at most 128 bytes of a key. The server closes a connection after 1 hour, so that the client connects and authenticates again.
 - The server disconnects a client that cannot keep up with its frames.
 - The client sends a ping every 20 s and on tab focus. It reconnects if no frame arrives within 5 s.
 - Same-origin check: the Origin host must equal the Host header. With `public_read: false` the upgrade needs a session cookie or `?token=`.

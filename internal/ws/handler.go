@@ -15,6 +15,10 @@ import (
 // writeTimeout bounds every frame write, so a stuck peer never blocks its writer forever.
 const writeTimeout = 10 * time.Second
 
+// maxAge ends a connection so that the client reconnects and is authenticated again: a
+// revoked session or token must not read forever.
+const maxAge = time.Hour
+
 // Handler upgrades GET /ws and runs one connection on the current hub. The upgrader keeps
 // the library's same-origin check (Origin host == Host).
 type Handler struct {
@@ -49,7 +53,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	conn.SetReadLimit(MaxMessage)
 	// The connection outlives the request handler's deadlines; it ends with the hub.
-	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), maxAge)
 	defer cancel()
 	c := newClient(cancel)
 	if err := hub.register(c); err != nil {

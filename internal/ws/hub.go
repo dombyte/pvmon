@@ -41,6 +41,7 @@ type Hub struct {
 
 	mu      sync.Mutex
 	clients map[*client]bool
+	closed  bool // stopped: a late connection must not stay behind
 
 	beat   health.Beat
 	cancel context.CancelFunc
@@ -68,6 +69,9 @@ func (h *Hub) Start(ctx context.Context) error {
 	sub := h.bus.Subscribe(busSize)
 	h.wg.Add(1)
 	go h.run(ctx, sub)
+	h.mu.Lock()
+	h.closed = false
+	h.mu.Unlock()
 	h.slot.Store(h)
 	return nil
 }
@@ -127,7 +131,7 @@ func (h *Hub) each(f func(*client)) {
 func (h *Hub) register(c *client) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if len(h.clients) >= MaxClients {
+	if h.closed || len(h.clients) >= MaxClients {
 		return errFull
 	}
 	h.clients[c] = true
@@ -157,6 +161,9 @@ func (h *Hub) Stop() error {
 		h.cancel()
 	}
 	h.wg.Wait()
+	h.mu.Lock()
+	h.closed = true
+	h.mu.Unlock()
 	h.each(func(c *client) { c.kill() })
 	return nil
 }
