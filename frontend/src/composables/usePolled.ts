@@ -5,8 +5,8 @@ import { useVisibility } from './useVisibility'
 /**
  * Loads `fetcher(query)` for a reactive query (null = nothing to load) and reloads it
  * every `everyMs` while the tab is visible (0 = only on query change and tab focus). The
- * last answer stays until the next one, so pages do not flicker; a newer query aborts an
- * older request.
+ * last answer stays until the next one, so pages do not flicker; a failed new query clears
+ * it. A newer query aborts an older request.
  */
 export function usePolled<Q, T>(
   query: MaybeRefOrGetter<Q | null>,
@@ -17,6 +17,7 @@ export function usePolled<Q, T>(
   const error = ref<string | null>(null)
   const visible = useVisibility()
   let ctrl: AbortController | null = null
+  let shown: string | null = null // the query that data answers
 
   async function load(): Promise<void> {
     const q = toValue(query)
@@ -26,10 +27,13 @@ export function usePolled<Q, T>(
     ctrl = mine
     try {
       data.value = await fetcher(q, mine.signal)
+      shown = JSON.stringify(q)
       error.value = null
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       error.value = errorKey(err)
+      // Another day or range: its numbers must not stand under the new one.
+      if (shown !== JSON.stringify(q)) data.value = null
     }
   }
 
