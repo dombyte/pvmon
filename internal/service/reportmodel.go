@@ -13,8 +13,9 @@ func NewReportModel(r report.Report) ReportModel {
 		From: date(r.Range.From), To: date(r.Range.To), Granularity: r.Granularity.String(),
 		TodayExcluded: r.TodayExcluded, Summary: summaryModel(r.Summary, l),
 		Figures: figureModels(r.Figures), Buckets: bucketModels(r.Buckets, l),
-		PVSources: sectionModels(r.PVSources), Batteries: sectionModels(r.Batteries),
-		Profile: profileModel(r.Profile), Patterns: patternsModel(r.Patterns),
+		PVSources: sectionModels(r.PVSources, false, true),
+		Batteries: sectionModels(r.Batteries, true, true),
+		Profile:   profileModel(r.Profile), Patterns: patternsModel(r.Patterns),
 		MissingDays: []string{}, Quality: []ReportQuality{},
 	}
 	if c := r.Comparison; c != nil {
@@ -36,35 +37,40 @@ func NewReportModel(r report.Report) ReportModel {
 	return out
 }
 
-func energyKWh(e report.Energy, l report.Layout) EnergyKWh {
+// energyKWh and splitModel give null without data: missing is never 0.
+func energyKWh(e report.Energy, l report.Layout, data bool) EnergyKWh {
 	return EnergyKWh{
-		PV: someIf(l.HasPV(), e.PV), Consumption: kwh(e.Consumption), Import: kwh(e.Import),
-		Export: kwh(e.Export), Charge: someIf(l.HasBattery(), e.Charge),
-		Discharge: someIf(l.HasBattery(), e.Discharge),
+		PV: someIf(data && l.HasPV(), e.PV), Consumption: someIf(data, e.Consumption),
+		Import: someIf(data, e.Import), Export: someIf(data, e.Export),
+		Charge:    someIf(data && l.HasBattery(), e.Charge),
+		Discharge: someIf(data && l.HasBattery(), e.Discharge),
 	}
 }
 
-func splitModel(s report.Split) SplitModel {
+func splitModel(s report.Split, data bool) SplitModel {
 	return SplitModel{
-		SolarKWh: kwh(s.Solar), BatteryKWh: kwh(s.Battery), GridKWh: kwh(s.Grid),
-		SolarPct: pct(s.SolarShare), BatteryPct: pct(s.BatteryShare), GridPct: pct(s.GridShare),
+		SolarKWh: someIf(data, s.Solar), BatteryKWh: someIf(data, s.Battery),
+		GridKWh: someIf(data, s.Grid), SolarPct: pct(s.SolarShare),
+		BatteryPct: pct(s.BatteryShare), GridPct: pct(s.GridShare),
 	}
 }
 
 func summaryModel(s report.Summary, l report.Layout) SummaryModel {
+	data := s.CompleteDays > 0
 	out := SummaryModel{
-		Days: s.Days, CompleteDays: s.CompleteDays, Total: energyKWh(s.Total, l),
+		Days: s.Days, CompleteDays: s.CompleteDays, Total: energyKWh(s.Total, l, data),
 		SelfSufficiency: pct(s.SelfSufficiency), SelfConsumption: pct(s.SelfConsumption),
-		GridCharge: someIf(l.HasBattery(), s.GridCharge), Sources: splitModel(s.Sources),
+		GridCharge:   someIf(data && l.HasBattery(), s.GridCharge),
+		Sources:      splitModel(s.Sources, data),
 		BatteryRatio: round(s.BatteryRatio), BalanceDiff: kwhp(s.BalanceDiff),
 		BalanceDiffPct: pct(s.BalanceDiffShare), FallbackDays: s.FallbackDays,
 	}
 	if s.PerDay != nil {
-		pd := energyKWh(*s.PerDay, l)
+		pd := energyKWh(*s.PerDay, l, data)
 		out.PerDay = &pd
 	}
 	if l.HasPV() {
-		ps := splitModel(s.PVSplit)
+		ps := splitModel(s.PVSplit, data)
 		out.PVSplit = &ps
 	}
 	return out
@@ -92,41 +98,46 @@ func bucketModels(bs []report.Bucket, l report.Layout) []BucketModel {
 		out[i] = BucketModel{
 			Key: b.Key, From: date(b.From), To: date(b.To), Partial: b.Partial,
 			Days: b.Summary.Days, CompleteDays: b.Summary.CompleteDays,
-			Total: energyKWh(b.Summary.Total, l), SelfSufficiency: pct(b.Summary.SelfSufficiency),
+			Total:           energyKWh(b.Summary.Total, l, b.Summary.CompleteDays > 0),
+			SelfSufficiency: pct(b.Summary.SelfSufficiency),
 		}
 	}
 	return out
 }
 
-func meterModel(m report.MeterEnergy, days int) ReportMeter {
+// meterModel renders a meter; in and out say which directions its section has.
+func meterModel(m report.MeterEnergy, days int, in, out bool) ReportMeter {
 	return ReportMeter{
 		ID: m.ID, Label: m.Label, Category: m.Category, CompleteDays: days,
-		InKWh: someIf(m.In != 0, m.In), OutKWh: someIf(m.Out != 0, m.Out),
+		InKWh: someIf(in && days > 0, m.In), OutKWh: someIf(out && days > 0, m.Out),
 		SharePct: pct(m.Share), SpecificYield: round(m.SpecificYield), Ratio: round(m.Ratio),
 		SolarPct: pct(m.SolarShare), SolarKWh: someIf(m.SolarShare != nil, m.Solar),
 	}
 }
 
-func sectionModels(s *report.Section) []ReportMeter {
+func sectionModels(s *report.Section, in, out bool) []ReportMeter {
 	if s == nil {
 		return []ReportMeter{}
 	}
-	out := make([]ReportMeter, len(s.Meters))
+	models := make([]ReportMeter, len(s.Meters))
 	for i, m := range s.Meters {
-		out[i] = meterModel(m, s.CompleteDays)
+		models[i] = meterModel(m, s.CompleteDays, in, out)
 	}
-	return out
+	return models
 }
 
 func loadpointsModel(lp *report.Loadpoints) *LoadpointsModel {
-	out := &LoadpointsModel{Meters: sectionModels(&lp.Section), HouseKWh: kwhp(lp.House)}
+	out := &LoadpointsModel{
+		Meters: sectionModels(&lp.Section, true, false), HouseKWh: kwhp(lp.House),
+	}
 	if lp.HouseSolarShare != nil {
 		out.HouseSolarKWh, out.HouseSolarPct = kwhp(&lp.HouseSolar), pct(lp.HouseSolarShare)
 	}
 	for _, c := range lp.Categories {
 		out.Categories = append(out.Categories, ReportMeter{
 			ID: c.Category, Category: c.Category, CompleteDays: lp.CompleteDays,
-			InKWh: someIf(true, c.In), SolarKWh: someIf(c.SolarShare != nil, c.Solar),
+			InKWh:    someIf(lp.CompleteDays > 0, c.In),
+			SolarKWh: someIf(c.SolarShare != nil, c.Solar),
 			SolarPct: pct(c.SolarShare),
 		})
 	}

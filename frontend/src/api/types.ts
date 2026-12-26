@@ -184,17 +184,17 @@ export interface StatusEvent {
 /** Site quantities of a report in kWh; quantities the site does not have are null. */
 interface ReportEnergy {
   pv_kwh: number | null
-  consumption_kwh: number
-  import_kwh: number
-  export_kwh: number
+  consumption_kwh: number | null
+  import_kwh: number | null
+  export_kwh: number | null
   charge_kwh: number | null
   discharge_kwh: number | null
 }
 
 interface ReportSplit {
-  solar_est_kwh: number
-  battery_est_kwh: number
-  grid_est_kwh: number
+  solar_est_kwh: number | null
+  battery_est_kwh: number | null
+  grid_est_kwh: number | null
   solar_pct: number | null
   battery_pct: number | null
   grid_pct: number | null

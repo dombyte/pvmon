@@ -53,7 +53,7 @@ func splitSection(d *doc, title string, parts []splitPart) {
 		d.text(box{x + legendSwatch + gapS, d.y, w, captionH}, p.label, alignLeft)
 		d.font(fontRegular, sizeSmall, hex(colorMuted))
 		d.text(box{x + legendSwatch + gapS, d.y + captionH, w, captionH},
-			d.t.kwhOf(p.wh)+" · "+d.t.pct(p.share), alignLeft)
+			d.t.kwhIf(p.share != nil, p.wh)+" · "+d.t.pct(p.share), alignLeft)
 	}
 	d.y += half*captionH + sectionGap
 }

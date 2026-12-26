@@ -63,15 +63,16 @@ func decimalSep(t tr) string {
 func batterySection(d *doc, r report.Report) {
 	t := d.t
 	s := r.Summary
+	data := s.CompleteDays > 0
 	d.heading(t.s("battery"))
 	diff := t.f("from.days", report.MinBalanceDays)
 	if s.BalanceDiff != nil {
 		diff = t.kwh(s.BalanceDiff) + " (" + t.pct(s.BalanceDiffShare) + ")"
 	}
 	keyRows(d, [][2]string{
-		{t.s("fig.battery_charge"), t.kwhOf(s.Total.Charge)},
-		{t.s("fig.battery_discharge"), t.kwhOf(s.Total.Discharge)},
-		{t.s("grid.charge") + " ≈", t.kwhOf(s.GridCharge)},
+		{t.s("fig.battery_charge"), t.kwhIf(data, s.Total.Charge)},
+		{t.s("fig.battery_discharge"), t.kwhIf(data, s.Total.Discharge)},
+		{t.s("grid.charge") + " ≈", t.kwhIf(data, s.GridCharge)},
 		{t.s("battery.ratio"), ratio(t, s.BatteryRatio)},
 		{t.s("balance.diff"), diff},
 	})
@@ -84,7 +85,8 @@ func batterySection(d *doc, r report.Report) {
 		if m.Ratio != nil {
 			quotient = ratio(t, m.Ratio)
 		}
-		rows[i] = []string{m.Label, t.kwhOf(m.In), t.kwhOf(m.Out), quotient}
+		data := r.Batteries.CompleteDays > 0
+		rows[i] = []string{m.Label, t.kwhIf(data, m.In), t.kwhIf(data, m.Out), quotient}
 	}
 	d.grid([]float64{0, 0.4, 0.6, 0.8, 1}, []string{
 		t.s("battery"),
@@ -102,7 +104,7 @@ func pvSection(d *doc, s *report.Section) {
 		if m.SpecificYield != nil {
 			yield = t.number(*m.SpecificYield) + nbsp + "kWh/kWp"
 		}
-		rows[i] = []string{m.Label, t.kwhOf(m.Out), t.pct(m.Share), yield}
+		rows[i] = []string{m.Label, t.kwhIf(s.CompleteDays > 0, m.Out), t.pct(m.Share), yield}
 	}
 	d.grid([]float64{0, 0.4, 0.6, 0.75, 1}, []string{
 		t.s("source"), t.s("fig.pv"),
@@ -116,10 +118,11 @@ func loadpointSection(d *doc, lp *report.Loadpoints) {
 	d.keep(len(lp.Meters) + len(lp.Categories) + 1)
 	d.heading(t.s("loadpoints"))
 	var rows [][]string
+	data := lp.CompleteDays > 0
 	for _, m := range lp.Meters {
 		rows = append(rows, []string{
-			m.Label, t.s("cat." + m.Category), t.kwhOf(m.In),
-			t.kwhOf(m.Solar), t.pct(m.SolarShare),
+			m.Label, t.s("cat." + m.Category), t.kwhIf(data, m.In),
+			t.kwhIf(data, m.Solar), t.pct(m.SolarShare),
 		})
 	}
 	if len(lp.Categories) == len(lp.Meters) {
@@ -127,8 +130,8 @@ func loadpointSection(d *doc, lp *report.Loadpoints) {
 	}
 	for _, c := range lp.Categories {
 		rows = append(rows, []string{
-			t.s("sum"), t.s("cat." + c.Category), t.kwhOf(c.In),
-			t.kwhOf(c.Solar), t.pct(c.SolarShare),
+			t.s("sum"), t.s("cat." + c.Category), t.kwhIf(data, c.In),
+			t.kwhIf(data, c.Solar), t.pct(c.SolarShare),
 		})
 	}
 	if lp.House != nil {

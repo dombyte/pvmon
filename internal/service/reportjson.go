@@ -36,18 +36,18 @@ type ReportModel struct {
 // EnergyKWh are the site quantities in kWh; absent quantities are null.
 type EnergyKWh struct {
 	PV          *float64 `json:"pv_kwh"`
-	Consumption float64  `json:"consumption_kwh"`
-	Import      float64  `json:"import_kwh"`
-	Export      float64  `json:"export_kwh"`
+	Consumption *float64 `json:"consumption_kwh"`
+	Import      *float64 `json:"import_kwh"`
+	Export      *float64 `json:"export_kwh"`
 	Charge      *float64 `json:"charge_kwh"`
 	Discharge   *float64 `json:"discharge_kwh"`
 }
 
 // SplitModel is a split into solar, battery and grid (≈).
 type SplitModel struct {
-	SolarKWh   float64  `json:"solar_est_kwh"`
-	BatteryKWh float64  `json:"battery_est_kwh"`
-	GridKWh    float64  `json:"grid_est_kwh"`
+	SolarKWh   *float64 `json:"solar_est_kwh"`
+	BatteryKWh *float64 `json:"battery_est_kwh"`
+	GridKWh    *float64 `json:"grid_est_kwh"`
 	SolarPct   *float64 `json:"solar_pct"`
 	BatteryPct *float64 `json:"battery_pct"`
 	GridPct    *float64 `json:"grid_pct"`

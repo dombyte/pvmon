@@ -970,17 +970,17 @@ components:
       # No `type`: OpenAPI 3.0 would reject the nullable uses through `allOf`.
       properties:
         pv_kwh: { type: number, nullable: true }
-        consumption_kwh: { type: number }
-        import_kwh: { type: number }
-        export_kwh: { type: number }
+        consumption_kwh: { type: number, nullable: true }
+        import_kwh: { type: number, nullable: true }
+        export_kwh: { type: number, nullable: true }
         charge_kwh: { type: number, nullable: true }
         discharge_kwh: { type: number, nullable: true }
     Split:
       # No `type`: OpenAPI 3.0 would reject the nullable uses through `allOf`.
       properties:
-        solar_est_kwh: { type: number }
-        battery_est_kwh: { type: number }
-        grid_est_kwh: { type: number }
+        solar_est_kwh: { type: number, nullable: true }
+        battery_est_kwh: { type: number, nullable: true }
+        grid_est_kwh: { type: number, nullable: true }
         solar_pct: { type: number, nullable: true }
         battery_pct: { type: number, nullable: true }
         grid_pct: { type: number, nullable: true }
