@@ -315,11 +315,22 @@ func (r *readStore) StatusEvents(ctx context.Context, device string, from, to in
 	if err != nil {
 		return nil, err
 	}
+	// Cut off at the limit: the state is then that of the oldest change kept, and the time
+	// before it is unknown.
+	cut := len(in) == limit && limit > 0
+	if cut {
+		from = in[limit-1].At
+	}
 	before, err := r.statusQuery(ctx, `SELECT device_id, register, max(at), code
 		FROM status_event WHERE device_id=? AND at<? GROUP BY register ORDER BY register`,
 		device, from)
 	if err != nil {
 		return nil, err
+	}
+	for i := range before {
+		if cut {
+			before[i].At = from - 1 // replayed before the changes at from
+		}
 	}
 	return append(in, before...), nil
 }

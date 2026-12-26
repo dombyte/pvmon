@@ -240,7 +240,11 @@ func TestStatus(t *testing.T) {
 	}, ev, "changes in range, then the state active at its start")
 	ev, err = s.Read().StatusEvents(ctx, "wr1", 0, 10, 1)
 	require.NoError(t, err)
-	assert.Len(t, ev, 1, "limit")
+	assert.Equal(t, []StatusEvent{
+		{Device: "wr1", Register: "operating", At: 2, Code: 0x1015},
+		{Device: "wr1", Register: "faults", At: 1, Code: 0},
+		{Device: "wr1", Register: "operating", At: 1, Code: 3},
+	}, ev, "cut at the limit: the state before the oldest change kept, dated to it")
 }
 
 func TestErrors(t *testing.T) {
