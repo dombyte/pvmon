@@ -71,7 +71,7 @@ func Load(src Source, rules ...Rule) (*Result, error) {
 	}
 	full := withDefaults(layers)
 	var problems Problems
-	problems = append(problems, checkFileSecrets(src.File, keys.file, layers)...)
+	problems = append(problems, checkFileSecrets(src.File, keys.fileLayer)...)
 	problems = append(problems, checkTyped(full)...)
 	problems = append(problems, checkSecrets(full, src)...)
 	if len(problems) > 0 {
@@ -106,7 +106,10 @@ func configDir(path string) string {
 }
 
 // layerKeys are the keys set by the file and the env layer.
-type layerKeys struct{ file, env []string }
+type layerKeys struct {
+	file, env []string
+	fileLayer *koanf.Koanf // the file layer alone
+}
 
 // loadLayers merges DB, file and env into one koanf. An object defined in the file belongs
 // entirely to the file (spec 3): the DB layer's object with the same ID is dropped.
@@ -128,7 +131,7 @@ func loadLayers(src Source) (*koanf.Koanf, layerKeys, error) {
 	if err != nil {
 		return nil, keys, err
 	}
-	keys.env = ke.Keys()
+	keys.env, keys.fileLayer = ke.Keys(), kf
 	_ = k.Merge(kf) //nolint:errcheck // merge of maps never fails
 	_ = k.Merge(ke) //nolint:errcheck // merge of maps never fails
 	return k, keys, nil
@@ -242,9 +245,9 @@ func objectIDs(k *koanf.Koanf, kind string) []string {
 }
 
 // checkFileSecrets rejects plain secrets in the file layer: they must be references.
-func checkFileSecrets(path string, fileKeys []string, k *koanf.Koanf) Problems {
+func checkFileSecrets(path string, k *koanf.Koanf) Problems {
 	var out Problems
-	for _, key := range fileKeys {
+	for _, key := range k.Keys() {
 		if !isSecretKey(key) {
 			continue
 		}

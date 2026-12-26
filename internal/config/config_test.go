@@ -279,3 +279,20 @@ func TestEmptySectionKeepsLayerBelow(t *testing.T) {
 	assert.Equal(t, "Home", res.Config.Site.Name)
 	assert.False(t, res.Locked("meters"))
 }
+
+// The file's own value is checked, not what an environment variable overrides it with.
+func TestFileSecretsIgnoreEnvOverride(t *testing.T) {
+	t.Parallel()
+	const key = "PVMON_DEVICES__WARP__AUTH__PASSWORD"
+	env := getenv(map[string]string{"WARP_PASSWORD": "x", "OTHER": "y"})
+	_, err := Load(Source{
+		File: writeFile(t, siteYAML), Getenv: env, Environ: []string{key + "=plain"},
+	})
+	require.NoError(t, err)
+
+	plain := strings.Replace(siteYAML, "${env:WARP_PASSWORD}", "plain", 1)
+	_, err = Load(Source{
+		File: writeFile(t, plain), Getenv: env, Environ: []string{key + "=${env:OTHER}"},
+	})
+	assert.Contains(t, problems(t, err)[0], "devices.warp.auth.password: secrets in")
+}
