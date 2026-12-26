@@ -9,8 +9,23 @@ import (
 	"github.com/dombyte/pvmon/internal/storage"
 )
 
-// total is the lifetime of each series: carry + every year since the first stored slot.
+// totalTries bounds the repeats of a lifetime that a purge or a late write overtook.
+const totalTries = 3
+
+// total is the lifetime of each series. It reads buckets and carry in separate queries,
+// so it starts again when stored data moved in between.
 func (s *Service) total(ctx context.Context, ids map[string]int64) (map[string]Agg, error) {
+	for try := 1; ; try++ {
+		gen := s.cache.CacheGen()
+		out, err := s.sumLifetime(ctx, ids)
+		if err != nil || try == totalTries || gen == s.cache.CacheGen() {
+			return out, err
+		}
+	}
+}
+
+// sumLifetime is carry + every year since the first stored slot.
+func (s *Service) sumLifetime(ctx context.Context, ids map[string]int64) (map[string]Agg, error) {
 	first, err := s.firstSlot(ctx)
 	if err != nil {
 		return nil, err

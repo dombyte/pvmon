@@ -28,7 +28,7 @@ func TestBackupJob(t *testing.T) {
 	j := &backupJob{dbPath: filepath.Join(dir, "pvmon.db"), s: database.BackupSettings{
 		Dir:        filepath.Join(dir, "b"),
 		MaxBackups: 2,
-	}, interval: 24 * time.Hour, clock: clock, log: zerolog.Nop()}
+	}, interval: 24 * time.Hour, hourly: hourly{clock: clock}, log: zerolog.Nop()}
 	j.maybeBackup(ctx)
 	j.maybeBackup(ctx) // not due yet
 	list, err := database.List(filepath.Join(dir, "b"))
@@ -69,7 +69,7 @@ func TestBackupRunsBesideTheSharedConnection(t *testing.T) {
 
 	j := &backupJob{
 		dbPath: path, s: database.BackupSettings{Dir: filepath.Join(dir, "b"), MaxBackups: 2},
-		interval: time.Hour, clock: clocktest.New(time.Unix(1_700_000_000, 0)),
+		interval: time.Hour, hourly: hourly{clock: clocktest.New(time.Unix(1_700_000_000, 0))},
 		log: zerolog.Nop(),
 	}
 	j.maybeBackup(ctx)

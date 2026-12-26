@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 )
 
 // SlotSeconds is the length of a bucket (spec 5.2): slot = unix seconds / 900.
@@ -19,10 +20,11 @@ const (
 	DomainConfig
 	DomainAuth
 	DomainCLI
+	DomainRetention
 )
 
 func (d Domain) String() string {
-	return [...]string{"none", "collector", "derive", "config", "auth", "cli"}[d]
+	return [...]string{"none", "collector", "derive", "config", "auth", "cli", "retention"}[d]
 }
 
 // DomainError is returned for a write outside the caller's domain.
@@ -203,6 +205,19 @@ type DeriveStore interface {
 	// slot was written since gen (the values may be stale then).
 	CachePut(ctx context.Context, configRev, gen int64, entries map[string]string) error
 }
+
+// RetentionStore is the write interface of the retention job (spec 7.4).
+type RetentionStore interface {
+	// HasData reports whether any bucket lies in the slots [from, to).
+	HasData(ctx context.Context, from, to int64) (bool, error)
+	// Purge deletes everything before cut, adds the energy to carry and returns the
+	// number of rows deleted.
+	Purge(ctx context.Context, cut time.Time) (int64, error)
+}
+
+// ErrPurged means the retention has already deleted data: an import could book again what
+// is in carry.
+var ErrPurged = errors.New("storage: the retention has purged data, import is not possible")
 
 // ErrAlreadyImported means the database already holds an import; a second one would book
 // the same history twice.

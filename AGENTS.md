@@ -96,7 +96,7 @@ internal/
   collector/         scheduler, normaliser, counter tracker, integrator, netting, bucket accumulator
   livecache/         newest value per channel; publishes change events
   sitecalc/          live site quantities (debounced)
-  derive/            periods, site quantities, ratios, derived_cache, warm-up, retention + carry
+  derive/            periods, site quantities, ratios, derived_cache
   eventbus/          typed events; Publish never blocks; a full subscriber loses its oldest event
   health/            supervisor, component contract, restart budget, ErrHealthFatal, snapshot
   storage/           sole SQLite owner; write-domain interfaces; read store
@@ -193,7 +193,8 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 | Writer | May write | Through |
 | --- | --- | --- |
 | collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series) | collector store interface, `livecache` |
-| derive service | `derived_cache`; `carry` and purges only during retention | derive store interface |
+| derive service | `derived_cache` | derive store interface |
+| retention job | purges of `b15_*`, `unplaced_energy`, `status_event`, `audit_log`, `derived_cache`; `carry`; `meta` | retention store interface |
 | config service | `config_*`, `audit_log` | config store interface |
 | auth service | `user`, `session`, `api_token`, `audit_log` | auth store interface |
 | CLI jobs (app stopped, flock) | everything, only after a verified backup | `storage` and `maintenance` |
@@ -210,7 +211,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 Every goroutine has an owner. The owner starts, stops and waits for the goroutine. Waiting loops use the injected `util.Clock`. Every channel documents its owner (the sender closes it) and its behaviour when full.
 
-The single supervisor is `internal/health`. Restartable components are each collector, the derive service, sitecalc and the WebSocket hub. Each implements this contract:
+The single supervisor is `internal/health`. Restartable components are each collector, the daily job (warm-up and retention), the backup job, sitecalc and the WebSocket hub. Each implements this contract:
 
 ```go
 Start(ctx context.Context) error // error only for unrecoverable conditions
@@ -534,10 +535,7 @@ Gaps between this document and the repository:
 - **Frontend.**
   - Missing: no "reverse direction" per meter. pvmon has no config key to flip the sign of a meter.
   - Missing: the setup has no netting check (SPEC.md section 11.14, step 5).
-- **derive.** The midnight warm-up and the retention with carry (SPEC.md sections 7.3 and 7.4) are missing.
 - **CLI.** `data exclude` and `data swap` (SPEC.md section 13) are not built.
-- **Audit.** The audit log is not purged yet (retention, SPEC.md section 7.4).
-- **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
 - **Netting `app`.** The daily drift check of coarse counters against the device totals (SPEC.md section 6) is not implemented.
 - **Device health.** `stale` (SPEC.md section 8.2) is not detected yet.
 

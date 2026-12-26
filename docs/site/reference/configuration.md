@@ -16,7 +16,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `auth.session_idle` | `7d` | | A session stops after this time without use |
 | `auth.session_max` | `30d` | | Maximum life of a session |
 | `storage.path` | `./data/pvmon.db` | | Database file |
-| `storage.retention` | `10y` | yes | Retention time of the data. No function in this version |
+| `storage.retention` | `10y` | yes | Retention time. pvmon deletes older data |
 | `storage.backup_interval` | `24h` | yes | Interval of the backups |
 | `storage.max_backups` | `3` | yes | Number of backups that pvmon keeps |
 | `status.offline_after` | `15m` | yes | A device that is offline in daylight for longer than this time has a fault |
