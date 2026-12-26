@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import type { SiteModel } from '../src/api/types'
 import { mockServer } from './mock'
+import { shoot } from './shoot'
 
 // Devices, device detail and status (spec 11.3) for R4, light and dark, and axe.
 const site = {
@@ -10,19 +10,6 @@ const site = {
     readFileSync(new URL('../../internal/app/testdata/site-r4.json', import.meta.url), 'utf8'),
   ) as SiteModel),
   data_since: '2025-03-01',
-}
-
-async function shoot(page: Page, name: string): Promise<void> {
-  await page.evaluate(() => document.fonts.ready)
-  const size = page.viewportSize() ?? { width: 0, height: 0 }
-  const overflow = await page.locator('main').evaluate((m) => m.scrollHeight - m.clientHeight)
-  await page.setViewportSize({ width: size.width, height: size.height + overflow })
-  await expect(page).toHaveScreenshot(name)
-  const axe = await new AxeBuilder({ page }).analyze()
-  const found = axe.violations.flatMap((v) =>
-    v.nodes.map((n) => `${v.id}: ${n.html} ${n.failureSummary ?? ''}`),
-  )
-  expect(found).toEqual([])
 }
 
 for (const scheme of ['light', 'dark'] as const) {

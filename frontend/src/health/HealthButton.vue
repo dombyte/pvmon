@@ -12,6 +12,7 @@ import { usePolled } from '@/composables/usePolled'
 import { formatDateTime, formatDuration, formatNumber, type Lang } from '@/format'
 import { useToday } from '@/composables/useToday'
 import { todayIn } from '@/format/localdate'
+import { stateColor, useStateText } from '@/devices/state'
 import { useSiteStore } from '@/stores/site'
 import {
   barFill,
@@ -133,6 +134,7 @@ function meterRow(m: MeterQuality): Row {
 const dataSection = computed<Section | null>(() =>
   q.value?.slots ? { title: t('health.data'), rows: q.value.meters.map(meterRow) } : null,
 )
+const deviceText = useStateText()
 const stateText = (d: DeviceInfo) => {
   // The date too when the last answer is not from today.
   const old = d.last_poll && site.model && todayIn(site.model.tz, new Date(d.last_poll.at))
@@ -143,20 +145,15 @@ const stateText = (d: DeviceInfo) => {
       })
     : ''
   if (d.state === 'online') return at
-  const state = {
-    offline: t('devices.state.offline'),
-    stale: t('devices.state.stale'),
-    unconfigured: t('devices.state.unconfigured'),
-  }[d.state]
+  const state = deviceText(d.state)
   return at ? `${state} · ${at}` : state
 }
-const deviceColor = { online: ok, stale: 'var(--notice)', offline: 'var(--fault)', unconfigured: 'var(--ink-2)' }
 const deviceSection = computed<Section>(() => {
   const list = devices.data.value?.devices ?? []
   return {
     title: t('health.devices'),
     sum: t('health.online', { online: site.devicesOnline, total: site.devicesTotal }),
-    rows: list.map((d) => ({ id: d.id, name: d.id, value: stateText(d), color: deviceColor[d.state] })),
+    rows: list.map((d) => ({ id: d.id, name: d.id, value: stateText(d), color: stateColor[d.state] })),
   }
 })
 /** Server time of the newest poll: when the data last changed. */
@@ -220,7 +217,7 @@ const sections = computed(() =>
     </button>
     <dialog
       ref="dialog"
-      class="glass-solid p-0 text-ink"
+      class="glass p-0 text-ink"
       :class="phone ? 'bottom-sheet' : 'health rounded-card'"
       :style="phone ? undefined : anchor"
       :aria-label="t('health.title')"

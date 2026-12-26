@@ -9,6 +9,7 @@ import { downloadConfig, errorKey, fetchConfig, fetchProfiles } from '@/api/clie
 import Card from '@/components/Card.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
 import { saveBlob } from '@/composables/saveBlob'
+import { stateColor, useStateText } from '@/devices/state'
 import { useSiteStore } from '@/stores/site'
 import AddDevice from '@/wizard/AddDevice.vue'
 import DeviceEditor from '@/wizard/DeviceEditor.vue'
@@ -49,20 +50,7 @@ const devices = computed(() => w.draft.value.filter((o) => o.kind === 'device'))
 const dirty = computed(() => changesOf(w.orig.value, w.draft.value).length > 0)
 const stateOf = (id: string) =>
   site.model?.devices.find((d) => d.id === id)?.state ?? 'unconfigured'
-const colors = {
-  online: 'var(--battery)',
-  offline: 'var(--fault)',
-  stale: 'var(--notice)',
-  unconfigured: 'var(--ink-2)',
-}
-// Keys spelled out for the i18n key check.
-const stateText = (id: string) =>
-  ({
-    online: t('devices.state.online'),
-    offline: t('devices.state.offline'),
-    stale: t('devices.state.stale'),
-    unconfigured: t('devices.state.unconfigured'),
-  })[stateOf(id)]
+const stateText = useStateText()
 const info = (d: DraftObject) =>
   [d.body.profile, deviceAddress(d, w.draft.value)].filter(Boolean).join(' · ')
 const unreadable = (d: DraftObject) =>
@@ -142,13 +130,13 @@ async function exportConfig(): Promise<void> {
             >
               <span
                 class="size-2.5 shrink-0 rounded-full"
-                :style="{ background: colors[stateOf(d.id)] }"
+                :style="{ background: stateColor[stateOf(d.id)] }"
               />
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="font-semibold">{{ d.id }}</span>
                 <span class="text-xs break-all text-ink-2">{{ info(d) }}</span>
               </span>
-              <span class="text-xs text-ink-2">{{ stateText(d.id) }}</span>
+              <span class="text-xs text-ink-2">{{ stateText(stateOf(d.id)) }}</span>
               <span v-if="d.locked" class="flex items-center gap-1 text-xs text-ink-2">
                 <Lock :size="12" aria-hidden="true" />
                 <span class="max-[479px]:sr-only">{{ t('settings.objects.file') }}</span>

@@ -34,5 +34,5 @@ export function useSubscription(keys: MaybeRefOrGetter<readonly string[]>, clien
     for (const k of toValue(keys)) out[k] = live.values[k]
     return out
   })
-  return { values, connected: live.connected }
+  return { values }
 }

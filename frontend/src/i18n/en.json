@@ -122,7 +122,6 @@
     "batteryOut": "Battery discharged",
     "selfSufficiency": "Self-sufficiency",
     "selfConsumption": "Self-consumption",
-    "today": "{name} today",
     "colToday": "Today",
     "colMonth": "Month",
     "colYear": "Year",
@@ -228,7 +227,6 @@
     "model": "Model",
     "transport": "Connection",
     "interval": "Polling",
-    "seconds": "every {n} s",
     "netting": "Netting",
     "noStatus": "No status messages yet.",
     "state": {

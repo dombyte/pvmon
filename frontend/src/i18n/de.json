@@ -122,7 +122,6 @@
     "batteryOut": "Batterie entladen",
     "selfSufficiency": "Autarkie",
     "selfConsumption": "Eigenverbrauch",
-    "today": "{name} heute",
     "colToday": "Heute",
     "colMonth": "Monat",
     "colYear": "Jahr",
@@ -228,7 +227,6 @@
     "model": "Modell",
     "transport": "Anbindung",
     "interval": "Abfrage",
-    "seconds": "alle {n} s",
     "netting": "Saldierung",
     "noStatus": "Noch keine Statusmeldungen.",
     "state": {

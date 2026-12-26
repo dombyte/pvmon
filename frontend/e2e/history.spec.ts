@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 import type { SiteModel } from '../src/api/types'
 import { mockServer } from './mock'
+import { shoot } from './shoot'
 
 // History (spec 11.8): 30 days of R4 with one day without data, light and dark, desktop
 // and phone (projects), and axe.
@@ -23,17 +23,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByRole('button', { name: /Datenqualität/ })).toBeVisible()
     await expect(page.locator('[role="img"] svg')).toHaveCount(3)
 
-    await page.evaluate(() => document.fonts.ready)
-    const size = page.viewportSize() ?? { width: 0, height: 0 }
-    const overflow = await page.locator('main').evaluate((m) => m.scrollHeight - m.clientHeight)
-    await page.setViewportSize({ width: size.width, height: size.height + overflow })
-    await expect(page).toHaveScreenshot(`history-${scheme}.png`)
-
-    const axe = await new AxeBuilder({ page }).analyze()
-    const found = axe.violations.flatMap((v) =>
-      v.nodes.map((n) => `${v.id}: ${n.html} ${n.failureSummary ?? ''}`),
-    )
-    expect(found).toEqual([])
+    await shoot(page, `history-${scheme}.png`)
   })
 }
 

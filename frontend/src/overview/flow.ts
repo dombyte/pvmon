@@ -32,12 +32,11 @@ const rowGap = 20
 const hubR = 22
 const vGap = 70
 const busGap = 36
-const maxRows = 6
 
 /** Layout for the given node kinds (already filtered by capabilities) and card width. */
 export function layout(kinds: NodeKind[], width: number): FlowLayout {
   const w = Math.max(width, minWidth)
-  const consumers = kinds.filter(isConsumer).slice(0, maxRows)
+  const consumers = kinds.filter(isConsumer)
   const columnH = consumers.length * nodeH + (consumers.length - 1) * rowGap
   const crossH = 2 * nodeH + 2 * vGap
   const height = Math.max(columnH, crossH)

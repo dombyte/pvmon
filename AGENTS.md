@@ -553,6 +553,7 @@ Gaps between this document and the repository:
 - **Retention and spans.** The retention (not built) must purge spans and add them to `carry`.
 - **Old reset bases.** Databases written before a reset base was dated to the last change spread the first steps after a reset from the confirmation. The day totals are exact.
 - **Fast climb after a reset.** A new day that reaches the old value in one reading counts as a glitch.
+- **Notifications.** The browser notifications of SPEC.md section 11.12 are not built.
 - **Reports.** The data-quality section does not list device changes in the period, because no device history is stored.
 - **Netting `app`.** The daily drift check of coarse counters against the device totals (section 6) is not implemented. Device health `stale` (SPEC.md section 8.2) is not detected yet.
 - **docs/.** The contract test compares routes and paths only. It does not compare the response schemas with the handlers. `docs/openapi.yaml` and the pages in `docs/site` have no generator. Change them together with the behaviour.
