@@ -83,6 +83,11 @@ function start(): void {
   open.value = null
   adding.value = true
 }
+/** The open editor holds a copy of the discarded values, so it closes. */
+function discard(): void {
+  open.value = null
+  w.reset(w.orig.value)
+}
 async function exportConfig(): Promise<void> {
   error.value = null
   try {
@@ -179,7 +184,7 @@ async function exportConfig(): Promise<void> {
           <button
             type="button"
             class="mt-3 min-h-11 text-sm text-ink-2 underline"
-            @click="w.reset(w.orig.value)"
+            @click="discard"
           >
             {{ t('wizard.save.discard') }}
           </button>

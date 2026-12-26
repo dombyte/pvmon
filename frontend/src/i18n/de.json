@@ -546,6 +546,7 @@
     },
     "meters": {
       "intro": "Jeder Block eines Profils kann ein Zähler werden. Schalte ein, was du nutzt, und wähle die Rolle, wo das Profil eine Wahl erlaubt.",
+      "gridTaken": "Es gibt schon einen Netzzähler, und dieser Block kann keine andere Rolle haben.",
       "noBlocks": "Das Profil ist noch nicht bekannt: teste das Gerät zuerst.",
       "role": "Rolle",
       "label": "Bezeichnung",

@@ -546,6 +546,7 @@
     },
     "meters": {
       "intro": "Each block of a profile can become a meter. Switch on what you use and pick the role where the profile allows a choice.",
+      "gridTaken": "There is a grid meter already, and this block can have no other role.",
       "noBlocks": "The profile is not known yet: test the device first.",
       "role": "Role",
       "label": "Label",

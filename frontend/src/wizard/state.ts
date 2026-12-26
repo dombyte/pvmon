@@ -3,8 +3,10 @@ import { errorKey, probeDevice } from '@/api/client'
 import type { ConfigObject, ProbeResult, ProfileInfo } from '@/api/types'
 import {
   changesOf,
+  detach,
   draftOf,
   proposeMeters,
+  regrid,
   removeDevice,
   roleOf,
   upsert,
@@ -29,6 +31,8 @@ export interface Wizard {
   apply: (objs: DraftObject[], probe?: ProbeResult) => void
   /** Adds a meter for each of the device's blocks. */
   propose: (device: string, blocks: BlockInfo[]) => void
+  /** Whether a block can get a meter; a second grid block may have no role left. */
+  proposable: (device: string, block: BlockInfo) => boolean
   remove: (device: string) => void
   setMeter: (m: DraftObject) => void
   dropMeter: (id: string) => void
@@ -66,6 +70,19 @@ export function createWizard(): Wizard {
     return []
   }
 
+  /** Puts back the stored meters of the blocks, with their ID, label and history. */
+  function restore(device: string, blocks: BlockInfo[]): void {
+    const names = new Set(blocks.map((b) => b.name))
+    const stored = draftOf(orig.value).filter(
+      (o) =>
+        o.kind === 'meter' &&
+        o.body.device === device &&
+        names.has(String(o.body.source)) &&
+        !draft.value.some((x) => x.kind === 'meter' && x.id === o.id),
+    )
+    draft.value = upsert(draft.value, stored)
+  }
+
   /** Adds the meters proposed for blocks (all, or only the suggested ones) and turns an
    * inverter's grid meter diagnostic when a dedicated one arrives. */
   function propose(device: string, blocks: BlockInfo[], all: boolean): void {
@@ -99,20 +116,34 @@ export function createWizard(): Wizard {
       if (probe) probes.value = { ...probes.value, [dev.id]: probe }
       if (isNew) propose(dev.id, blocksOf(dev.id), false)
     },
-    propose: (device, blocks) => propose(device, blocks, true),
+    propose(device, blocks) {
+      restore(device, blocks)
+      propose(device, blocks, true)
+    },
+    proposable: (device, block) =>
+      proposeMeters(device, [block], { draft: draft.value, blocksOf }).proposals.length > 0 ||
+      orig.value.some(
+        (o) => o.kind === 'meter' && o.body.device === device && o.body.source === block.name,
+      ),
     remove(device) {
-      draft.value = removeDevice(draft.value, device)
+      // Read the blocks first: they come from devices of the draft.
+      const kept = removeDevice(draft.value, device)
+      draft.value = regrid(kept, blocksOf)
     },
     setMeter(m) {
-      draft.value = upsert(draft.value, [m])
+      const old = draft.value.find((o) => o.kind === 'meter' && o.id === m.id)
+      const changed = old && roleOf(old, blocksOf) !== roleOf(m, blocksOf)
+      draft.value = upsert(changed ? detach(draft.value, [m.id]) : draft.value, [m])
     },
     dropMeter(id) {
-      draft.value = draft.value.filter((o) => !(o.kind === 'meter' && o.id === id))
+      const kept = draft.value.filter((o) => !(o.kind === 'meter' && o.id === id))
+      draft.value = regrid(detach(kept, [id]), blocksOf)
     },
     /** Probes a device of the draft with its pending changes. */
     async probe(device) {
       const mine = changesOf(orig.value, draft.value).filter(
-        (c) => c.kind !== 'meter' && (c.id === device || c.kind === 'connection'),
+        // A removed connection is still used by a device that the probe does not include.
+        (c) => c.kind !== 'meter' && (c.id === device || (c.kind === 'connection' && !!c.body)),
       )
       try {
         const res = await probeDevice(mine, device)

@@ -80,7 +80,11 @@ const connection = computed({
     return connections.value.some((c) => c.value === used) ? used : ''
   },
   set: (id: string) => {
-    if (!id) return
+    if (!id) {
+      // A new connection starts without the address of the one before.
+      Object.assign(form.value, { host: '', serial: '', url: 'http://' })
+      return
+    }
     const body = { connection: id }
     const stored = formOf({ kind: 'device', id: form.value.id, body, locked: false }, w.draft.value)
     const { transport, host, port, serial, speed, parity, stopBits } = stored
@@ -145,7 +149,7 @@ async function scan(): Promise<void> {
       return
     }
   }
-  if (result.value?.error) form.value.unit = before
+  form.value.unit = before
   trying.value = null
   busy.value = false
 }
