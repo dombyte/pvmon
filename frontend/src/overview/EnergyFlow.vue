@@ -38,6 +38,11 @@ function speed(e: Edge): string {
 }
 const path = (e: Edge) => e.points.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')
 const fmt = (w: number | undefined) => formatPower(w, locale.value as Lang)
+/** The label names the direction of grid and battery; every other role keeps its sign. */
+function value(n: RolePower | undefined): string {
+  const signed = n?.kind !== 'grid' && n?.kind !== 'battery'
+  return fmt(signed || n.power === undefined ? n?.power : Math.abs(n.power))
+}
 </script>
 
 <template>
@@ -96,7 +101,7 @@ const fmt = (w: number | undefined) => formatPower(w, locale.value as Lang)
               {{ label(byKind.get(b.kind)!, state.soc, state.socApprox) }}
             </span>
             <span class="text-[22px] font-semibold tabular-nums leading-tight">
-              <Tick :text="fmt(Math.abs(byKind.get(b.kind)?.power ?? NaN))" />
+              <Tick :text="value(byKind.get(b.kind))" />
             </span>
           </span>
         </button>
