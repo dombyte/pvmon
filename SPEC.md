@@ -667,7 +667,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 ### 7.6 Backups and migrations
 
-- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. Each backup is verified with `PRAGMA integrity_check`. Pvmon deletes unverified backups.
+- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. Each backup is verified with `PRAGMA integrity_check`. Pvmon writes a backup under a temporary name and deletes it when the verification fails. Only the running server deletes old backups; backups before a migration or a CLI job stay until then.
 - A backup is the DB only. It is named `pvmon-<UTC YYYYMMDD-hhmmss.mmm>.db`. It never contains `secret.key`, so a person who gets a backup cannot decrypt the stored secrets. The user saves the key separately.
 - Migrations are versioned. They always run after a verified backup. Pvmon refuses a database that is newer than the binary.
 

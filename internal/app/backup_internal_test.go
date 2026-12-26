@@ -10,9 +10,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/dombyte/pvmon/internal/config"
 	"github.com/dombyte/pvmon/internal/database"
 	"github.com/dombyte/pvmon/internal/health"
 	"github.com/dombyte/pvmon/internal/util/clocktest"
+	"github.com/dombyte/pvmon/profiles"
 )
 
 func TestBackupJob(t *testing.T) {
@@ -38,4 +40,14 @@ func TestBackupJob(t *testing.T) {
 	j.maybeBackup(ctx)
 	assert.Equal(t, health.Recovering, j.State())
 	require.NoError(t, (&backupJob{}).Stop())
+}
+
+// max_backups can be set in the UI, which CLI jobs and migrations do not load.
+func TestJobBackupsDoNotPrune(t *testing.T) {
+	t.Parallel()
+	l, err := LoadConfig(config.Source{Data: []byte("storage: { max_backups: 1 }\n")},
+		profiles.FS())
+	require.NoError(t, err)
+	assert.Zero(t, jobBackupSettings(l).MaxBackups)
+	assert.Equal(t, 1, backupSettings(l).MaxBackups)
 }

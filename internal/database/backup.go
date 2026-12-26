@@ -32,7 +32,7 @@ var ErrBackupInvalid = errors.New("database: backup failed integrity check")
 // BackupSettings locates the backups.
 type BackupSettings struct {
 	Dir        string // backup directory
-	MaxBackups int
+	MaxBackups int    // 0 = do not prune
 }
 
 // Backup writes a verified online backup (VACUUM INTO + integrity_check) and prunes old
@@ -45,6 +45,9 @@ func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (s
 	path := filepath.Join(s.Dir, backupPrefix+now.UTC().Format(stampLayout)+backupExt)
 	if err := vacuumInto(ctx, db, path); err != nil {
 		return "", err
+	}
+	if s.MaxBackups == 0 {
+		return path, nil // a CLI job or migration: it does not know the UI's limit
 	}
 	return path, Prune(s.Dir, s.MaxBackups)
 }

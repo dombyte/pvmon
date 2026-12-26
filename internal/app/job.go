@@ -17,7 +17,7 @@ func OpenJobDB(ctx context.Context, l *Loaded, now time.Time) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
-	bs := backupSettings(l)
+	bs := jobBackupSettings(l)
 	backup := func(ctx context.Context) error {
 		_, err := database.Backup(ctx, db, bs, now)
 		return err
@@ -31,7 +31,7 @@ func OpenJobDB(ctx context.Context, l *Loaded, now time.Time) (*sql.DB, error) {
 // BackupJobDB makes the verified backup every CLI job needs before writing (spec
 // 7.5) and returns its path.
 func BackupJobDB(ctx context.Context, l *Loaded, db *sql.DB, now time.Time) (string, error) {
-	path, err := database.Backup(ctx, db, backupSettings(l), now)
+	path, err := database.Backup(ctx, db, jobBackupSettings(l), now)
 	if err != nil {
 		return "", fmt.Errorf("app: %w", err)
 	}

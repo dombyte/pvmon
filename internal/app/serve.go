@@ -172,7 +172,7 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 
 // migrated migrates the database after a verified backup and opens the storage.
 func migrated(ctx context.Context, o ServeOptions, db *sql.DB) (*storage.Storage, error) {
-	bs := backupSettings(o.Loaded)
+	bs := jobBackupSettings(o.Loaded)
 	backup := func(ctx context.Context) error {
 		_, err := database.Backup(ctx, db, bs, o.Clock.Now())
 		return err
@@ -192,6 +192,14 @@ func backupSettings(l *Loaded) database.BackupSettings {
 	return database.BackupSettings{
 		Dir: filepath.Join(dir, "backups"), MaxBackups: l.Result.Config.Storage.MaxBackups,
 	}
+}
+
+// jobBackupSettings are for the backups before a migration or a CLI job. Only the
+// running server prunes: max_backups may be set in the UI, which these do not load.
+func jobBackupSettings(l *Loaded) database.BackupSettings {
+	s := backupSettings(l)
+	s.MaxBackups = 0
+	return s
 }
 
 // liveDeps are the shared parts the components and handlers meet through.
