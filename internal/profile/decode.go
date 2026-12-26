@@ -61,6 +61,18 @@ func (p *Profile) channelValue(c Channel, raw Raw) Value {
 	if c.Invert {
 		n = -n
 	}
+	return finite(n)
+}
+
+// maxValue bounds a normalised value, just below what storage can hold (a u32 kWh counter
+// reaches 4.3e12 Wh).
+const maxValue = 9e12
+
+// finite is n, or a missing value when n is NaN or out of range (e.g. 0xFFFFFFFF as f32).
+func finite(n float64) Value {
+	if !(math.Abs(n) <= maxValue) {
+		return Value{}
+	}
 	return Value{Num: n, Valid: true}
 }
 
@@ -102,7 +114,7 @@ func (p *Profile) productValue(c Channel, raw Raw) Value {
 		}
 		prod *= v.Num
 	}
-	return Value{Num: normalise(c, prod), Valid: true}
+	return finite(normalise(c, prod))
 }
 
 func (p *Profile) rawChannel(c Channel, raw Raw) (Value, error) {

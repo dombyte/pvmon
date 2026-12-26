@@ -279,3 +279,17 @@ func TestSpansSplitLargeGaps(t *testing.T) {
 	assert.Equal(t, []Request{{10, mergeGap + 2}, {40 + mergeGap, 1}}, spans(used, 0, 100))
 	assert.Empty(t, spans(used, 200, 300))
 }
+
+// A "not available" float must be missing, never stored: it would block every later flush.
+func TestNonFiniteIsMissing(t *testing.T) {
+	t.Parallel()
+	p := &Profile{}
+	raw := func(s string) Raw {
+		return Raw{JSON: map[string]any{"e": map[string]any{"a": s, "b": "2"}}}
+	}
+	c := Channel{Field: Field{Endpoint: "e", Path: "$.a"}}
+	for _, s := range []string{"NaN", "+Inf", "-Inf", "1e30"} {
+		assert.False(t, p.channelValue(c, raw(s)).Valid, s)
+	}
+	assert.Equal(t, Value{Num: 5, Valid: true}, p.channelValue(c, raw("5")))
+}
