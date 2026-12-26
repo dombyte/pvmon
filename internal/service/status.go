@@ -79,6 +79,11 @@ func (s *Devices) Overview(ctx context.Context, from, to time.Time) ([]DeviceSta
 // levelChanges replays the changes oldest first and keeps every change of the generic
 // level: the connection when it is not online, else the worst register level.
 func (s *Devices) levelChanges(p *profile.Profile, ev []storage.StatusEvent) []LevelChange {
+	// Registers the profile no longer has: nothing would ever clear their level.
+	ev = slices.DeleteFunc(ev, func(e storage.StatusEvent) bool {
+		_, known := p.Status[e.Register]
+		return !known && e.Register != storage.ConnectionRegister
+	})
 	slices.SortStableFunc(ev, func(a, b storage.StatusEvent) int {
 		return cmp.Compare(a.At, b.At) // not a.At-b.At: int has 32 bits on armv7
 	})
