@@ -124,6 +124,7 @@ func (j ImportJob) energy(ctx context.Context, cutoff time.Time, rep *ImportRepo
 		}
 		total, ok := totalOf(totals, key)
 		s.Carry = carry(&r, byKey[key], total, ok)
+		s.Before = cutoff.Unix() / storage.SlotSeconds
 		out = append(out, s)
 		rep.Series = append(rep.Series, r)
 	}

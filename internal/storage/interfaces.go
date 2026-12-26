@@ -211,6 +211,7 @@ type ImportSeries struct {
 	Def     SeriesDef
 	Buckets []EnergyBucket // SeriesID is ignored; slots must be free
 	Carry   float64        // Wh before the first bucket (spec 7.4); 0 = none
+	Before  int64          // the carry ends at this slot when there is no bucket
 }
 
 // ImportBatch is everything an import writes in one transaction.

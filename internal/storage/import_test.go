@@ -119,3 +119,19 @@ func TestImportErrors(t *testing.T) {
 	require.Error(t, err)
 	require.Error(t, s.Import().Import(ctx, ImportBatch{}))
 }
+
+// A series with a starting total but no daily values still gets its carry.
+func TestImportCarryWithoutBuckets(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, _ := newStorage(t)
+	def := SeriesDef{SeriesKey: SeriesKey{"pv", "energy_out"}, Kind: 2, Origin: 1, Unit: "Wh"}
+	require.NoError(t, s.Import().Import(ctx, ImportBatch{
+		Source: "x", Series: []ImportSeries{{Def: def, Carry: 120_000, Before: 100}},
+	}))
+	id, err := s.Read().SeriesID(ctx, def.SeriesKey)
+	require.NoError(t, err)
+	carry, err := s.Read().Carry(ctx, []int64{id})
+	require.NoError(t, err)
+	assert.Equal(t, map[int64]float64{id: 120_000}, carry)
+}
