@@ -22,7 +22,9 @@ export const useSessionStore = defineStore('session', () => {
   /** Loads /auth/me once; later callers share the request. */
   function load(): Promise<void> {
     pending ??= fetchMe()
-      .then((m) => {
+      .then(async (m) => {
+        // Logged out or expired: forget the answers the service worker kept (spec 11.11).
+        if (me.value?.user && !m.user) await globalThis.caches?.delete('pvmon-api')
         me.value = m
       })
       .finally(() => {

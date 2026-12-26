@@ -1177,8 +1177,9 @@ defineWidget({
   - First installs and `dev` builds take over at once.
 - Offline behaviour:
   - Built files come from the cache.
-  - API `GET`s are network-first (6 s). The worker keeps the last good answer (at most 300) and marks it with its fetch time. The UI then shows "Offline: data from …".
-  - The worker never keeps `/api/v1/version`, `/health`, `/ws`, `/docs`, downloads (`format=`) and every non-`GET` request.
+  - API `GET`s are network-first. With a kept answer, the worker waits 6 s for the network. The worker keeps the last good answer (at most 300) and marks it with its fetch time. The UI then shows "Offline: data from …".
+  - The worker never keeps `/api/v1/version`, `/health`, `/ws`, `/docs`, downloads (`format=`), admin answers (`audit`, `config`, `profiles`, `tokens`, `users`) and every non-`GET` request.
+  - When a session ends, the UI deletes the kept answers.
   - The server sends `sw.js` and the manifest with `no-cache`.
 - Update check:
   - The client polls `/api/v1/version` every 5 minutes and on tab focus.

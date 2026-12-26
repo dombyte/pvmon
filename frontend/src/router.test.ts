@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest'
-import { redirectFor } from './router'
+import { createPinia, setActivePinia } from 'pinia'
+import { describe, expect, it, vi } from 'vitest'
+import { createAppRouter, recheckSession, redirectFor } from './router'
+import { useSessionStore } from './stores/session'
 
 const page = (name: string, admin = false) => ({ name, fullPath: `/${name}?x=1`, meta: { admin } })
 const open = { setupRequired: false, loggedIn: false, canRead: true }
@@ -56,5 +58,23 @@ describe('redirectFor', () => {
   it('skips the login page when logged in', () => {
     expect(redirectFor(page('login'), admin)).toEqual({ name: 'overview' })
     expect(redirectFor(page('login'), closed)).toBe(true)
+  })
+})
+
+describe('recheckSession', () => {
+  it('goes to the login when the session of a protected page has ended', async () => {
+    setActivePinia(createPinia())
+    const answer = (user: object | null) =>
+      new Response(JSON.stringify({ user, public_read: false, setup_required: false }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(answer({ id: 1 })).mockResolvedValueOnce(answer(null)),
+    )
+    const router = createAppRouter()
+    await useSessionStore().load()
+    await router.push('/day')
+    await recheckSession(router)
+    expect(router.currentRoute.value.name).toBe('login')
+    vi.unstubAllGlobals()
   })
 })

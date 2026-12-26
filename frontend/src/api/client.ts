@@ -39,6 +39,9 @@ class ApiError extends Error {
   }
 }
 
+/** Window event of a 401 answer: the session may have expired. */
+export const unauthorized = 'pvmon:unauthorized'
+
 /** Codes the client has a translation for (errors.<code>); others fall back to "unknown". */
 const knownCodes = new Set([
   'invalid_param',
@@ -89,6 +92,7 @@ async function request(
     throw new ApiError(0, 'network', 'network error')
   }
   noteResponse(res)
+  if (res.status === 401) window.dispatchEvent(new Event(unauthorized))
   if (!res.ok) {
     let body: unknown
     try {
