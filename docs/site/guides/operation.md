@@ -39,9 +39,15 @@ Do not delete the current database before the restored database operates correct
 ## Retention
 
 ::: warning
-pvmon does not delete old data. The setting `storage.retention` has no function in this
-version.
+pvmon deletes data that is older than `storage.retention`. You cannot get it back. Before
+you update from an earlier version, examine this setting.
 :::
+
+- Lifetime totals do not change.
+- pvmon deletes whole days. A month or year that is only partly kept shows only the kept days.
+- Before pvmon deletes more than one day at once, it makes a backup. Later backups replace it.
+- pvmon deletes nothing if it has no data of yesterday.
+- After the first deletion, `import-solis` does not run.
 
 As an example, a site with one hybrid inverter, a grid meter and two wallboxes uses
 approximately 22 MB each year.

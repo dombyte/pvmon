@@ -38,14 +38,8 @@ func (i *importStore) Import(ctx context.Context, b ImportBatch) error {
 		"meta", "series", "b15_energy", "carry", "status_event", "derived_cache", "audit_log",
 	}
 	return i.s.write(ctx, DomainCLI, tables, func(tx *sql.Tx) error {
-		var done string
-		err := tx.QueryRowContext(ctx, `SELECT value FROM meta WHERE key=?`,
-			metaImportSource).Scan(&done)
-		if err == nil {
-			return fmt.Errorf("%w (%s)", ErrAlreadyImported, done)
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("storage: import source: %w", err)
+		if err := importable(ctx, tx); err != nil {
+			return err
 		}
 		if err := importAll(ctx, tx, b); err != nil {
 			return err
@@ -53,12 +47,34 @@ func (i *importStore) Import(ctx context.Context, b ImportBatch) error {
 		if err := insertAudit(ctx, tx, b.Audit); err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM derived_cache`)
+		_, err := tx.ExecContext(ctx, `DELETE FROM derived_cache`)
 		if err != nil {
 			return fmt.Errorf("storage: drop derived cache: %w", err)
 		}
 		return nil
 	})
+}
+
+// importable refuses a second import and one after a purge.
+func importable(ctx context.Context, tx *sql.Tx) error {
+	var purged bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM meta WHERE key=?)`,
+		metaPurgedBefore).Scan(&purged); err != nil {
+		return fmt.Errorf("storage: purge state: %w", err)
+	}
+	if purged {
+		return ErrPurged
+	}
+	var done string
+	err := tx.QueryRowContext(ctx, `SELECT value FROM meta WHERE key=?`,
+		metaImportSource).Scan(&done)
+	if err == nil {
+		return fmt.Errorf("%w (%s)", ErrAlreadyImported, done)
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("storage: import source: %w", err)
+	}
+	return nil
 }
 
 func importAll(ctx context.Context, tx *sql.Tx, b ImportBatch) error {

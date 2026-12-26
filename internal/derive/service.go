@@ -73,8 +73,12 @@ type Service struct {
 	cache  Cache
 	clock  util.Clock
 	loc    *time.Location
-	first  atomic.Int64 // first stored slot + 1; 0 = not known yet
+	first  atomic.Pointer[firstStored]
 }
+
+// firstStored is the cached first stored slot with the cache generation it was read under:
+// an import or a purge moves it.
+type firstStored struct{ slot, gen int64 }
 
 // New builds the service for site s.
 func New(s *site.Site, read Reader, cache Cache, clock util.Clock, loc *time.Location,
@@ -239,8 +243,9 @@ func (s *Service) periodAggs(ctx context.Context, ids map[string]int64, level Le
 // firstSlot returns the first stored slot (cached once data exists); math.MaxInt64-like
 // "now" when nothing is stored, so no day counts as missing.
 func (s *Service) firstSlot(ctx context.Context) (int64, error) {
-	if v := s.first.Load(); v > 0 {
-		return v - 1, nil
+	gen := s.cache.CacheGen()
+	if f := s.first.Load(); f != nil && f.gen == gen {
+		return f.slot, nil
 	}
 	slot, ok, err := s.read.FirstSlot(ctx)
 	if err != nil {
@@ -249,7 +254,7 @@ func (s *Service) firstSlot(ctx context.Context) (int64, error) {
 	if !ok {
 		return Slot(s.clock.Now()) + 1, nil
 	}
-	s.first.Store(slot + 1)
+	s.first.Store(&firstStored{slot: slot, gen: gen})
 	return slot, nil
 }
 

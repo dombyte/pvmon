@@ -638,11 +638,16 @@ CREATE TABLE audit_log (
 - The cache keeps a generation that every invalidation bumps. A cache write is dropped when its computation started under an older generation. A value that was computed before a past-slot write is therefore not stored after it.
 - A row is the sum of one stored series; site formulas apply after the cache. A configuration change therefore keeps the rows valid.
 - The key starts with the time zone, so another `TZ` computes its periods again.
-- After midnight, a background job warms the cache for the closed day, month and year.
+- An hourly job warms the cache for the day, month and year of yesterday.
 
 ### 7.4 Retention
 
-`storage.retention` deletes whole local days from buckets, spans, status events, audit log and cache. Before it deletes, pvmon adds the purged energy to `carry`. It does this for each raw series and for each derived site quantity, in the same transaction. Lifetime totals therefore stay app-lifetime. `meta.purged_before` records the boundary.
+`storage.retention` deletes whole local days from buckets, spans, status events, audit log and cache. An hourly job applies it, one month in each transaction. Before it deletes, pvmon adds the purged energy of each stored series to `carry`, in the same transaction. Lifetime totals therefore stay app-lifetime. Site quantities need no carry: their formulas apply after the totals of the series. A span that reaches past the cutoff stays. The newest status change of each register before the cutoff stays. `meta.purged_before` records the boundary.
+
+- The job deletes nothing when no bucket of yesterday exists. A clock that jumps ahead therefore does not delete data before the next local midnight.
+- When more than one day is due, the job makes a verified backup first.
+- A month or year that the cutoff splits shows only the kept days, like the first month of an installation. It is not marked incomplete.
+- After a purge, `import-solis` refuses to run.
 
 Retention never runs `VACUUM`. New buckets reuse the freed pages, so the file stays about the same size. Sessions expire by their own lifetime.
 
@@ -653,7 +658,8 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 | Writer | May write | Through |
 | --- | --- | --- |
 | collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series) | collector store interface, `livecache` |
-| derive service | `derived_cache`; `carry` and purges only during retention | derive store interface |
+| derive service | `derived_cache` | derive store interface |
+| retention job | purges of `b15_*`, `unplaced_energy`, `status_event`, `audit_log`, `derived_cache`; `carry`; `meta` | retention store interface |
 | config service | `config_*`, `audit_log` | config store interface |
 | auth service | `user`, `session`, `api_token`, `audit_log` | auth store interface |
 | CLI jobs (app stopped, flock) | everything, only after a verified backup | `storage` and `maintenance` |
@@ -759,7 +765,7 @@ New in pvmon: the application creates collectors **per connection**.
 
 Every goroutine has an owner. The owner starts, stops and waits for the goroutine. Waiting loops use the injected `util.Clock`. Every channel documents its owner (the sender closes it) and its behaviour when full.
 
-The single supervisor is `internal/health`. Restartable components are each collector, the derive service, sitecalc and the WebSocket hub. Each implements this contract:
+The single supervisor is `internal/health`. Restartable components are each collector, the daily job (warm-up and retention), the backup job, sitecalc and the WebSocket hub. Each implements this contract:
 
 ```go
 Start(ctx context.Context) error // error only for unrecoverable conditions

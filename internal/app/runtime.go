@@ -9,12 +9,14 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/rs/zerolog"
 
 	"github.com/dombyte/pvmon/internal/auth"
 	"github.com/dombyte/pvmon/internal/config"
 	"github.com/dombyte/pvmon/internal/configstore"
+	"github.com/dombyte/pvmon/internal/database"
 	"github.com/dombyte/pvmon/internal/eventbus"
 	"github.com/dombyte/pvmon/internal/health"
 	"github.com/dombyte/pvmon/internal/http/handler"
@@ -128,6 +130,7 @@ func (r *runtime) register() {
 	r.setCollectors(nil, l)
 	r.setSitecalc(l)
 	r.setBackup(l)
+	r.sup.Add("daily", r.newDailyJob, backupCheck*graceIntervals)
 	r.sup.Add("ws", func() (health.Component, error) {
 		return ws.NewHub(r.current().Site, r.d.cache, r.d.bus, r.o.Clock, r.d.hub)
 	}, graceIntervals*sitecalc.Refresh)
@@ -216,11 +219,36 @@ func (r *runtime) setSitecalc(l *Loaded) {
 func (r *runtime) setBackup(l *Loaded) {
 	r.sup.Set("backup", func() (health.Component, error) {
 		return &backupJob{
-			dbPath: l.Result.Config.Storage.Path, s: backupSettings(l),
-			interval: l.Result.Config.Storage.BackupInterval.D(),
-			clock:    r.o.Clock, log: r.log.With().Str("component", "backup").Logger(),
+			hourly: hourly{clock: r.o.Clock}, dbPath: l.Result.Config.Storage.Path,
+			s: backupSettings(l), interval: l.Result.Config.Storage.BackupInterval.D(),
+			log: r.log.With().Str("component", "backup").Logger(),
 		}, nil
 	}, backupCheck*graceIntervals)
+}
+
+// newDailyJob reads the configuration at every run, so a change needs no rebuild.
+func (r *runtime) newDailyJob() (health.Component, error) {
+	return &dailyJob{
+		hourly: hourly{clock: r.o.Clock}, current: r.current, st: r.d.st, loc: r.o.Location,
+		backup: r.backupNow, log: r.log.With().Str("component", "daily").Logger(),
+	}, nil
+}
+
+// recentBackup is how old a backup may be to still stand for the data due for a purge.
+const recentBackup = 24 * time.Hour
+
+// backupNow backs up unless a recent backup exists: a purge that keeps failing must not
+// fill the disk. It does not prune; the backup job does that on its own schedule.
+func (r *runtime) backupNow(ctx context.Context) error {
+	l := r.current()
+	s := jobBackupSettings(l)
+	now := r.o.Clock.Now()
+	if newest, err := database.Newest(s.Dir); err == nil && now.Sub(newest) < recentBackup {
+		return nil
+	}
+	b := &backupJob{dbPath: l.Result.Config.Storage.Path, s: s}
+	_, err := b.backup(ctx, now)
+	return err
 }
 
 // routes builds the mux for a configuration; the middleware chain around it is fixed.

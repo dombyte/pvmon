@@ -123,7 +123,7 @@ func TestServeStartup(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- app.Serve(ctx, h.opts) }()
-	h.clock.BlockUntil(3) // supervisor ticker, collector loop, backup ticker
+	h.clock.BlockUntil(4) // supervisor, collector loop, backup and daily tickers
 	code, body := get(t, h.ln, "/api/v1/version")
 	assert.Equal(t, http.StatusOK, code)
 	assert.Contains(t, body, `"version":"1.0.0-abc"`)

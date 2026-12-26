@@ -79,6 +79,7 @@ packages:
       DeriveStore:
       ReadStore:
       ImportStore:
+      RetentionStore:
       AuthStore:
       ConfigStore:
   github.com/dombyte/pvmon/internal/configstore:
