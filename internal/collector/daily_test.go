@@ -138,6 +138,21 @@ func TestDailyGapOverMidnight(t *testing.T) {
 	})
 }
 
+// An outage every night must not teach the time of the first poll after it.
+func TestDailyNightlyOutageKeepsResetTime(t *testing.T) {
+	t.Parallel()
+	g := newGroup(1, 0)
+	for day := 19; day <= 20; day++ {
+		midnight := local(2026, 11, day, 0, 0, 0)
+		g.Update(midnight.Add(-2*time.Hour), true, []Reading{{Value: 9000, Valid: true}})
+		g.Update(midnight.Add(8*time.Hour), true, []Reading{{Value: 300, Valid: true}})
+		out := g.Update(midnight.Add(8*time.Hour+ResetConfirm), false,
+			[]Reading{{Value: 400, Valid: true}})
+		assert.Equal(t, midnight, out[0].From, "day %d", day)
+		assert.Equal(t, midnight, g.LastReset(), "day %d", day)
+	}
+}
+
 // A restart after a short run that already saw the drop: the poll before the new drop is
 // after the reset, so the reset is placed at the learned reset time of the last one.
 func TestDailyRestartAfterSeenDrop(t *testing.T) {
