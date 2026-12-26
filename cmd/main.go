@@ -113,7 +113,7 @@ func commands() map[string]command {
 
 const usage = `usage: pvmon [serve] [-config path] | version | profile validate <file>… |
   dump --device id [--count N --interval D] [-o file] [-config path] |
-  simulate [--setup R1|R3|R4] [-config path] |
+  simulate [--setup R1..R7] [-config path] |
   import-solis --db solis.db --map map.yaml [-config path] |
   user add|reset-password <name> [--lang de|en] | user list [-config path] |
   token create --name n [--expires 90d] | token list | token revoke <id> [-config path] |

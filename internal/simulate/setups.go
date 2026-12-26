@@ -3,6 +3,7 @@ package simulate
 import (
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // Setups returns the built-in simulation setups (reference setups of spec 1). All of them
@@ -102,12 +103,7 @@ meters:
 // insertDevices adds device lines after the devices: section header.
 func insertDevices(yaml, devices string) string {
 	const header = "devices:\n"
-	for i := 0; i+len(header) <= len(yaml); i++ {
-		if yaml[i:i+len(header)] == header {
-			return yaml[:i+len(header)] + devices[1:] + yaml[i+len(header):]
-		}
-	}
-	return yaml
+	return strings.Replace(yaml, header, header+devices[1:], 1)
 }
 
 // Setup returns the YAML of a setup or an error listing the known ones.

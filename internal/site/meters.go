@@ -1,6 +1,7 @@
 package site
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/dombyte/pvmon/internal/profile"
@@ -52,7 +53,7 @@ func (b *builder) applyCategory(path string, m *Meter) {
 	if m.Category == "" {
 		m.Category = CategoryOther
 	}
-	b.addf(!contains(profile.Categories(), m.Category), path+".category",
+	b.addf(!slices.Contains(profile.Categories(), m.Category), path+".category",
 		"unknown category %q", m.Category)
 	if m.Parent == "" {
 		m.Parent = ParentSite
@@ -75,7 +76,7 @@ func (b *builder) applyParent(path string, m *Meter) {
 
 // addBlock records a profile block a meter of the device uses, keeping the list sorted.
 func (d *Device) addBlock(block string) {
-	if !contains(d.Blocks, block) {
+	if !slices.Contains(d.Blocks, block) {
 		d.Blocks = append(d.Blocks, block)
 		sort.Strings(d.Blocks)
 	}
@@ -84,15 +85,6 @@ func (d *Device) addBlock(block string) {
 // Nested reports whether the meter sits inside another meter (a PV string below its
 // total, a consumer sub-meter); site quantities count only meters that are not nested.
 func (m *Meter) Nested() bool { return m.Parent != "" && m.Parent != ParentSite }
-
-func contains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
-}
 
 // checkHierarchy verifies parents exist, have the right role and form no cycle: a
 // consumer's parent is a consumer, a PV string's parent is a top-level PV meter.

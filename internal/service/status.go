@@ -3,6 +3,7 @@ package service
 import (
 	"cmp"
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -34,7 +35,7 @@ type DeviceStatus struct {
 
 func statusRegisters(p *profile.Profile) []StatusRegister {
 	out := make([]StatusRegister, 0, len(p.Status))
-	for _, name := range sortedKeys(p.Status) {
+	for _, name := range slices.Sorted(maps.Keys(p.Status)) {
 		out = append(out, StatusRegister{Name: name, Label: p.Status[name].Label})
 	}
 	return out
@@ -66,7 +67,7 @@ func connectionLevel(code int64) string {
 // Overview returns the generic level of every device in [from, to), sorted by ID.
 func (s *Devices) Overview(ctx context.Context, from, to time.Time) ([]DeviceStatus, error) {
 	out := make([]DeviceStatus, 0, len(s.site.Devices))
-	for _, id := range sortedKeys(s.site.Devices) {
+	for _, id := range slices.Sorted(maps.Keys(s.site.Devices)) {
 		d, ev, err := s.events(ctx, id, from, to, overviewLimit)
 		if err != nil {
 			return nil, err

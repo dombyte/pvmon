@@ -3,7 +3,9 @@ package maintenance
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"time"
 
@@ -117,7 +119,7 @@ func (j ImportJob) energy(ctx context.Context, cutoff time.Time, rep *ImportRepo
 	byKey := groupByBase(daily)
 	rep.Unmapped = unmapped(byKey, j.Series)
 	var out []storage.ImportSeries
-	for _, key := range sortedKeys(j.Series) {
+	for _, key := range slices.Sorted(maps.Keys(j.Series)) {
 		s, r, err := j.series(key, byKey[key], cutoff)
 		if err != nil {
 			return nil, err
@@ -236,7 +238,7 @@ func (j ImportJob) status(ctx context.Context, cutoff time.Time, rep *ImportRepo
 		}
 	}
 	rep.Status = len(out)
-	rep.StatusKeys = sortedKeys(seen)
+	rep.StatusKeys = slices.Sorted(maps.Keys(seen))
 	return out, nil
 }
 

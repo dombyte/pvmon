@@ -1,6 +1,7 @@
 package site
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/dombyte/pvmon/internal/profile"
@@ -53,7 +54,7 @@ func (s *Site) meterSeries(m *Meter) []SeriesInfo {
 	var out []SeriesInfo
 	for _, name := range sorted(m.Block.Channels) {
 		c := m.Block.Channels[name]
-		if !c.Historised(name) && !contains(dev.History, name) {
+		if !c.Historised(name) && !slices.Contains(dev.History, name) {
 			continue
 		}
 		out = append(out, SeriesInfo{
