@@ -464,7 +464,7 @@ paths:
               required: [name]
               properties:
                 name: { type: string }
-                expires_days: { type: integer, description: "With 0 or without this field, the token does not expire." }
+                expires_days: { type: integer, description: "With 0 or without this field, the token does not expire. The maximum is 36500." }
       responses:
         "201":
           description: Created.

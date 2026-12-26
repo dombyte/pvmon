@@ -144,6 +144,9 @@ func tokenInfo(t storage.APIToken) TokenInfo {
 	}
 }
 
+// MaxTokenTTL bounds the lifetime of a token that expires.
+const MaxTokenTTL = 100 * 365 * 24 * time.Hour
+
 // CreateToken creates an admin token; expires 0 = never.
 func (s *Service) CreateToken(ctx context.Context, by Principal, name string,
 	expires time.Duration,
@@ -152,8 +155,8 @@ func (s *Service) CreateToken(ctx context.Context, by Principal, name string,
 	if err != nil {
 		return NewToken{}, err
 	}
-	if expires < 0 {
-		return NewToken{}, fmt.Errorf("%w: expiry must not be negative", ErrInvalid)
+	if expires < 0 || expires > MaxTokenTTL {
+		return NewToken{}, fmt.Errorf("%w: expiry must be 0 to 36500 days", ErrInvalid)
 	}
 	id, secret, err := newAPIToken(s.d.Rand)
 	if err != nil {

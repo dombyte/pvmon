@@ -27,7 +27,8 @@ import (
 	"github.com/dombyte/pvmon/internal/ws"
 )
 
-// collectorPrefix names the supervised collectors ("collector:<address>").
+// collectorPrefix names the supervised collectors ("collector:<device>+…"): /health is
+// open, so the name carries no device address.
 const collectorPrefix = "collector:"
 
 // runtime owns what a change of the UI configuration rebuilds without restart (spec 3):
@@ -169,11 +170,12 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 	o := r.o
 	o.Loaded = next
 	logOverrides(s, r.log)
-	for addr, conn := range s.Connections {
+	for _, conn := range s.Connections {
 		if len(conn.Devices) == 0 {
 			continue // a collector without devices has nothing to poll
 		}
-		r.sup.Set(collectorPrefix+addr, collectorFactory(o, conn, r.collectorDeps(), &r.buses),
+		name := collectorPrefix + strings.Join(conn.Devices, "+")
+		r.sup.Set(name, collectorFactory(o, conn, r.collectorDeps(), &r.buses),
 			graceIntervals*longestInterval(s, conn))
 	}
 }
@@ -181,11 +183,11 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 // dropCollectors removes every collector.
 func (r *runtime) dropCollectors() {
 	for _, name := range r.sup.Names() {
-		if addr, ok := strings.CutPrefix(name, collectorPrefix); ok {
+		if strings.HasPrefix(name, collectorPrefix) {
 			r.sup.Remove(name)
-			r.buses.drop(addr)
 		}
 	}
+	r.buses.clear()
 }
 
 func logOverrides(s *site.Site, log zerolog.Logger) {

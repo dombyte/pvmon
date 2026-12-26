@@ -30,7 +30,7 @@ func Proxy(trusted []netip.Prefix, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c := auth.Client{IP: remoteIP(r), HTTPS: r.TLS != nil}
 		if addr, err := netip.ParseAddr(c.IP); err == nil && isTrusted(addr, trusted) {
-			if f := forwardedFor(r.Header.Get("X-Forwarded-For")); f != "" {
+			if f := forwardedFor(r.Header.Values("X-Forwarded-For")); f != "" {
 				c.IP = f
 			}
 			c.HTTPS = c.HTTPS || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
@@ -61,12 +61,12 @@ func isTrusted(a netip.Addr, trusted []netip.Prefix) bool {
 }
 
 // forwardedFor returns the last hop of X-Forwarded-For: the client as seen by the trusted
-// proxy; earlier entries are client-controlled.
-func forwardedFor(h string) string {
-	if h == "" {
+// proxy; earlier entries and header lines are client-controlled.
+func forwardedFor(lines []string) string {
+	if len(lines) == 0 {
 		return ""
 	}
-	parts := strings.Split(h, ",")
+	parts := strings.Split(lines[len(lines)-1], ",")
 	return strings.TrimSpace(parts[len(parts)-1])
 }
 

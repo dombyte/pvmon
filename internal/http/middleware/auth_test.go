@@ -302,3 +302,19 @@ func TestCSRF(t *testing.T) {
 		})
 	}
 }
+
+// A client's own header line comes before the one the proxy appends.
+func TestProxyUsesTheLastForwardedLine(t *testing.T) {
+	t.Parallel()
+	var got auth.Client
+	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = auth.ClientFrom(r.Context())
+	})
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.RemoteAddr = "10.0.0.1:1"
+	req.Header.Add("X-Forwarded-For", "6.6.6.6")
+	req.Header.Add("X-Forwarded-For", "2.2.2.2")
+	trusted := []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")}
+	middleware.Proxy(trusted, next).ServeHTTP(httptest.NewRecorder(), req)
+	assert.Equal(t, "2.2.2.2", got.IP)
+}

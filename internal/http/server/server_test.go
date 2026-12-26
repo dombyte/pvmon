@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -54,4 +55,18 @@ func TestShutdownDeadline(t *testing.T) {
 	cancel()
 	require.Error(t, s.Shutdown(ctx), "a running request outlives the deadline")
 	close(release)
+}
+
+func TestRequestDeadline(t *testing.T) {
+	t.Parallel()
+	bounded := false
+	h := deadline(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, bounded = r.Context().Deadline()
+	}), time.Second)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	assert.True(t, bounded)
+	req.Header.Set("Upgrade", "websocket")
+	h.ServeHTTP(httptest.NewRecorder(), req)
+	assert.False(t, bounded)
 }

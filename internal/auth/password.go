@@ -70,12 +70,13 @@ func CheckPassword(pw string) error { return checkPassword(pw, commonPasswords()
 // not one repeated character. There are no composition rules (spec 10).
 func checkPassword(pw string, common map[string]bool) error {
 	n := utf8.RuneCountInString(pw)
+	first, _ := utf8.DecodeRuneInString(pw)
 	switch {
 	case n < MinPasswordLen:
 		return &PasswordError{Reason: ReasonTooShort}
 	case len(pw) > maxPasswordLen:
 		return &PasswordError{Reason: ReasonTooLong}
-	case common[strings.ToLower(pw)] || strings.Count(pw, pw[:1]) == len(pw):
+	case common[strings.ToLower(pw)] || strings.Count(pw, string(first)) == n:
 		return &PasswordError{Reason: ReasonTooCommon}
 	}
 	return nil

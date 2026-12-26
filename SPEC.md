@@ -901,7 +901,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - `PUT /api/v1/users/{id}/password` `{password}` answers 204 and ends the sessions of that user. Deleting the last user gives 409.
 - `GET /api/v1/tokens` answers `{ "tokens": [ { "id", "name", "scope", "created_at", "expires_at", "last_used" } ] }`.
 - `POST /api/v1/tokens` `{name, expires_days}` answers 201 with the same fields plus `token` (`pvm_<id>_<secret>`). The token is shown only here. `expires_days` 0 or absent means no expiry.
-- `GET /api/v1/audit?from=&to=` takes dates (`to` is inclusive; the default is the last 30 days). It answers `{ "entries": [ { "id", "at", "actor", "action", "detail" } ] }`, newest first, at most 1000. `actor` is `user:<name>`, `token:<id>` or `cli`. `detail` is a JSON object without secrets.
+- `GET /api/v1/audit?from=&to=` takes dates (`to` is inclusive; the default is the last 30 days; `to` before `from` is `invalid_range`). It answers `{ "entries": [ { "id", "at", "actor", "action", "detail" } ] }`, newest first, at most 1000. `actor` is `user:<name>`, `token:<id>` or `cli`. `detail` is a JSON object without secrets.
 
 **Configuration.** `kind` is `connection`, `device` or `meter`. The bodies are the objects in file form (section 3).
 

@@ -72,10 +72,25 @@ func newKey(path string, rnd io.Reader) ([]byte, error) {
 		return nil, fmt.Errorf("generate: %w", err)
 	}
 	text := base64.StdEncoding.EncodeToString(key) + "\n"
-	if err := os.WriteFile(path, []byte(text), keyMode); err != nil {
+	if err := writeDurable(path, []byte(text)); err != nil {
 		return nil, fmt.Errorf("write: %w", err)
 	}
 	return []byte(text), nil
+}
+
+// writeDurable writes data under a temporary name, syncs and renames it: a power cut
+// never leaves an empty or partial key.
+func writeDurable(path string, data []byte) error {
+	tmp := path + ".part"
+	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, keyMode)
+	if err != nil {
+		return err //nolint:wrapcheck // the caller wraps
+	}
+	_, werr := f.Write(data)
+	if err := errors.Join(werr, f.Sync(), f.Close()); err != nil {
+		return errors.Join(err, os.Remove(tmp))
+	}
+	return os.Rename(tmp, path) //nolint:wrapcheck // the caller wraps
 }
 
 // NewCipher builds a Cipher from a 32-byte key.
