@@ -246,7 +246,7 @@ blocks:                           # one block per meter the device can provide
       power: { addr: 33263, type: i32, unit: W, invert: true }   # device: + = export
 status:
   operating: { addr: 33095, type: u16, map: solis_status }
-  faults:    { addr: [33116, 33117, 33118, 33119, 33120], type: bitfield, map: solis_faults }
+  faults:    { addr: [33116, 33117, 33118], type: bitfield, map: solis_faults }
 maps:
   solis_status:
     0x0003: { level: ok,    text: { en: Generating, de: Einspeisung } }
@@ -255,7 +255,9 @@ maps:
 
 The addresses in this example are illustrative. The real table is in `profiles/solis/s6-hybrid.yaml`. It comes from the solis register map and from the register table of solis. HTTP profiles use `path` (JSONPath subset: `$.a.b[0].c`) instead of `addr`. They also use `endpoints: [{ id, url, interval? }]`.
 
-**Types:** `u16`, `i16`, `u32`, `i32`, `u64`, `f32`, `f64`, `bitfield`, `string`. JSON types: `number`, `bool`, `string`.
+**Types:** `u16`, `i16`, `u32`, `i32`, `u64`, `f32`, `f64`, `bitfield`, `string`. JSON types: `number`, `bool`, `string`, `list`, `enum`, `u16`, `i16`, `u32`, `i32`.
+
+Register addresses are 0..65535. Only a `bitfield` can have a list of addresses, at most 3. A status cannot have the type `string`, and `nonempty` needs the type `list`. A `product` cannot use a product.
 
 **Transforms:** `scale`, `offset`, `invert`, `sign_from`, `sum: [paths]`, `derive`.
 

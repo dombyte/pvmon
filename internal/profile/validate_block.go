@@ -82,12 +82,15 @@ func validateUnits(path, name string, c Channel, ps *problems) {
 func validateProduct(p *Profile, path string, c Channel, ps *problems) {
 	ps.addf(len(c.Product) != 0 && len(c.Product) != 2, path+".product", "needs two channels")
 	for _, ref := range c.Product {
-		_, ok := p.channel(ref)
+		src, ok := p.channel(ref)
 		ps.addf(!ok, path+".product", "unknown channel %q", ref)
+		ps.addf(len(src.Product) > 0, path+".product", "%q is a product itself", ref)
 	}
 }
 
 func validateSum(p *Profile, path string, c Channel, ps *problems) {
+	ps.addf(len(c.Sum) > 0 && p.Transport == TransportModbus, path+".sum",
+		"is for http profiles only")
 	for _, sp := range c.Sum {
 		ps.addf(p.Transport == TransportHTTP && !ValidPath(sp), path+".sum",
 			"%q is not a supported JSONPath", sp)
@@ -160,12 +163,19 @@ func validateOneStatus(p *Profile, path string, s Status, ps *problems) {
 	ps.addf(s.kinds() != 1, path, "needs exactly one of map, level, nonempty, false, nonzero")
 	_, mapOK := p.Maps[s.Map]
 	ps.addf(s.Map != "" && !mapOK, path+".map", "unknown map %q", s.Map)
+	validateStatusType(path, s, ps)
 	for _, lvl := range s.levels() {
 		ps.addf(lvl != "" && !in(lvl, LevelOK, LevelNotice, LevelFault), path,
 			"unknown level %q", lvl)
 	}
 	ps.addf(s.Map == "" && s.Level == "" && !complete(s.Text), path+".text",
 		"needs %s", strings.Join(Languages(), " and "))
+}
+
+// validateStatusType refuses values that a status code cannot be read from.
+func validateStatusType(path string, s Status, ps *problems) {
+	ps.addf(s.Type == "string", path+".type", "a status needs a number, bool or list")
+	ps.addf(s.NonEmpty != "" && s.Type != "list", path+".nonempty", "needs type list")
 }
 
 func complete(t Text) bool {
