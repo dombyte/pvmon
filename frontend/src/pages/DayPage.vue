@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useToday } from '@/composables/useToday'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLayout } from '@/layout/mode'
@@ -24,7 +25,7 @@ import DayEnergy from '@/day/DayEnergy.vue'
 import { useDay } from '@/day/useDay'
 import { numberOf } from '@/energy/rows'
 import { formatEnergy, formatLocalDate, formatPercent, type Lang } from '@/format'
-import { addDays, parseLocalDate, todayIn } from '@/format/localdate'
+import { addDays, parseLocalDate } from '@/format/localdate'
 import { useSiteStore } from '@/stores/site'
 
 const { t, locale } = useI18n()
@@ -34,7 +35,7 @@ const route = useRoute()
 const router = useRouter()
 
 const { mode, phone } = useLayout()
-const today = computed(() => (site.model ? todayIn(site.model.tz) : ''))
+const today = useToday(() => site.model?.tz)
 /** The date from ?date=, never after today; today without a valid one. */
 const date = computed(() => {
   const q = route.query.date

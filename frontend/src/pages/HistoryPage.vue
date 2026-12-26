@@ -12,7 +12,7 @@ import SeriesChips from '@/components/SeriesChips.vue'
 import { useChart } from '@/charts/useChart'
 import { useEnergy } from '@/energy/useEnergy'
 import { formatDayList, formatEnergy, formatPercent, missing, type Lang } from '@/format'
-import { todayIn } from '@/format/localdate'
+import { useToday } from '@/composables/useToday'
 import { historyOption, ratioOption, splitKeys, type HistoryText } from '@/history/historyOption'
 import { axisLabel, periodTitle, rangeLabel } from '@/history/labels'
 import {
@@ -38,7 +38,7 @@ const lang = computed(() => locale.value as Lang)
 const site = useSiteStore()
 const { phone } = useLayout()
 
-const today = computed(() => (site.model ? todayIn(site.model.tz) : ''))
+const today = useToday(() => site.model?.tz)
 const { range, custom, setGranularity, setLength, setCustom, move } = useHistoryRange(today)
 const keys = computed(() => (site.model ? historyKeys(site.model) : []))
 const { series, error } = useEnergy(() =>

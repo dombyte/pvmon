@@ -10,7 +10,7 @@ import { fetchDevices, fetchQuality } from '@/api/client'
 import type { DeviceInfo } from '@/api/types'
 import { usePolled } from '@/composables/usePolled'
 import { formatDateTime, formatDuration, formatNumber, type Lang } from '@/format'
-import { todayIn } from '@/format/localdate'
+import { useToday } from '@/composables/useToday'
 import { useSiteStore } from '@/stores/site'
 import {
   barFill,
@@ -28,10 +28,10 @@ const lang = computed(() => locale.value as Lang)
 const site = useSiteStore()
 const refreshMs = 60_000
 
+const today = useToday(() => site.model?.tz)
 const range = computed(() => {
-  if (!site.model) return null
-  const today = todayIn(site.model.tz)
-  return props.range ?? { from: today, to: today }
+  if (!today.value) return null
+  return props.range ?? { from: today.value, to: today.value }
 })
 const quality = usePolled(range, fetchQuality, refreshMs)
 const q = computed(() => (quality.data.value ? summarize(quality.data.value) : null))

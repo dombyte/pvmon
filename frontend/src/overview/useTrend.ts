@@ -1,12 +1,12 @@
 import { computed, type Ref } from 'vue'
 import type { SiteModel } from '@/api/types'
 import { useEnergy } from '@/energy/useEnergy'
-import { todayIn } from '@/format/localdate'
+import { useToday } from '@/composables/useToday'
 import { dayPoints, rangeStart, trendDays, trendKeys, trendSeries } from './trend'
 
 /** The last 14 days of PV, consumption, grid and self-sufficiency (one request). */
 export function useTrend(site: Ref<SiteModel | null>) {
-  const today = computed(() => (site.value ? todayIn(site.value.tz) : ''))
+  const today = useToday(() => site.value?.tz)
   const from = computed(() => (today.value ? rangeStart(today.value, trendDays) : ''))
   const { series, error } = useEnergy(() =>
     site.value
