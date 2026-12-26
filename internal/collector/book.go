@@ -460,6 +460,10 @@ func (r *deviceRun) seedStatus(last map[string]storage.StatusEvent) {
 	for name, e := range last {
 		if name == storage.ConnectionRegister {
 			r.conn = e.Code
+			// Without counters only this tells how long pvmon did not run.
+			if e.Code == storage.ConnectionStopped && r.lastOK.IsZero() {
+				r.lastOK = time.UnixMilli(e.At)
+			}
 			continue
 		}
 		r.status[name] = e.Code

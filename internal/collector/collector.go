@@ -16,6 +16,7 @@ import (
 	"github.com/dombyte/pvmon/internal/livecache"
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
+	"github.com/dombyte/pvmon/internal/transport/modbus"
 	"github.com/dombyte/pvmon/internal/util"
 )
 
@@ -64,11 +65,12 @@ type Deps struct {
 
 // Collector polls the devices of one connection (health.Component).
 type Collector struct {
-	s     Settings
-	d     Deps
-	cache LiveCache
-	acc   *Accumulator
-	devs  []*deviceRun
+	unsaved []storage.StatusEvent // status changes not stored yet; loop-owned
+	s       Settings
+	d       Deps
+	cache   LiveCache
+	acc     *Accumulator
+	devs    []*deviceRun
 
 	cancel    context.CancelFunc
 	startCtx  context.Context
@@ -245,6 +247,7 @@ func (c *Collector) step(ctx context.Context, r *deviceRun) {
 		if err := c.flush(fctx, now); err != nil {
 			c.d.Log.Warn().Err(err).Msg("flush failed, retrying")
 		}
+		c.saveStatus(fctx, nil)
 		cancel()
 		c.nextFlush = flushTime(now)
 	}
@@ -259,13 +262,10 @@ func (c *Collector) afterPoll(ctx context.Context, r *deviceRun, res pollResult,
 		log.Debug().Err(err).Msg("poll failed")
 	}
 	for _, msg := range res.logs {
-		if !r.logged[msg] {
-			r.logged[msg] = true
-			log.Info().Msg(msg)
-		}
+		log.Info().Msg(msg) // each is reported once per occurrence
 	}
 	events := res.statusEvents
-	if e, ok := c.reportDevice(r, now); ok {
+	if e, ok := c.reportDevice(r, now, err); ok {
 		events = append(events, e)
 	}
 	c.storeStatus(ctx, r, events, log)
@@ -275,12 +275,7 @@ func (c *Collector) afterPoll(ctx context.Context, r *deviceRun, res pollResult,
 func (c *Collector) storeStatus(ctx context.Context, r *deviceRun,
 	events []storage.StatusEvent, log zerolog.Logger,
 ) {
-	if len(events) == 0 {
-		return
-	}
-	if err := c.d.Store.AddStatus(ctx, events); err != nil {
-		log.Warn().Err(err).Msg("store status")
-	}
+	c.saveStatus(ctx, events)
 	for _, e := range events {
 		if e.Register == storage.ConnectionRegister {
 			continue // published as DeviceState
@@ -302,27 +297,55 @@ func (c *Collector) storeStopped(ctx context.Context, now time.Time) {
 			events = append(events, e)
 		}
 	}
-	if len(events) == 0 {
+	c.saveStatus(ctx, events)
+}
+
+// maxUnsaved bounds the status changes kept while the database refuses writes.
+const maxUnsaved = 1000
+
+// saveStatus stores events and those an earlier call could not store: a status is
+// written only when it changes, so a lost one would stay wrong.
+func (c *Collector) saveStatus(ctx context.Context, events []storage.StatusEvent) {
+	c.unsaved = append(c.unsaved, events...)
+	c.unsaved = c.unsaved[max(0, len(c.unsaved)-maxUnsaved):]
+	if len(c.unsaved) == 0 {
 		return
 	}
-	if err := c.d.Store.AddStatus(ctx, events); err != nil {
-		c.d.Log.Warn().Err(err).Msg("store stopped")
+	if err := c.d.Store.AddStatus(ctx, c.unsaved); err != nil {
+		c.d.Log.Warn().Err(err).Msg("store status")
+		return
 	}
+	c.unsaved = nil
 }
 
 // reportDevice reports online / offline (no success for 3 intervals) on change and
 // returns the connection event to store when it differs from the stored one.
-func (c *Collector) reportDevice(r *deviceRun, now time.Time) (storage.StatusEvent, bool) {
+func (c *Collector) reportDevice(r *deviceRun, now time.Time, err error,
+) (storage.StatusEvent, bool) {
 	state, code := health.DeviceOnline, storage.ConnectionOnline
 	if r.failed && (r.lastOK.IsZero() || now.Sub(r.lastOK) > staleAfter(r.dev.Interval)) {
 		state, code = health.DeviceOffline, storage.ConnectionOffline
 	}
 	if state != r.state {
 		r.state = state
+		c.logState(r, err)
 		c.d.Reporter.DeviceState(r.dev.ID, state)
 		c.d.Bus.Publish(eventbus.DeviceState{Device: r.dev.ID, State: state})
 	}
 	return r.connectionChange(code, now)
+}
+
+// logState reports a changed device state; the failed polls in between stay at debug.
+func (c *Collector) logState(r *deviceRun, err error) {
+	if r.state == health.DeviceOnline {
+		c.d.Log.Info().Str("device", r.dev.ID).Msg("device online")
+		return
+	}
+	e := c.d.Log.Warn().Str("device", r.dev.ID).Err(err)
+	if errors.Is(err, modbus.ErrIllegalAddress) {
+		e = e.Str("hint", "the device refused a register; try read: direct for this device")
+	}
+	e.Msg("device offline")
 }
 
 func (c *Collector) updateState() {
