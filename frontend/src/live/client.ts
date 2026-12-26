@@ -157,6 +157,8 @@ export class LiveClient {
     this.socket = null
     this.connected.value = false
     this.clearTimers()
+    // Old values would look current; the snapshot after the reconnect refills them.
+    for (const k of Object.keys(this.values)) delete this.values[k]
     if (!this.running) return
     this.reconnectTimer = setTimeout(() => this.connect(), this.backoff)
     this.backoff = Math.min(this.backoff * 2, backoffMaxMs)
@@ -178,7 +180,9 @@ export class LiveClient {
   private handle(frame: ServerFrame): void {
     switch (frame.type) {
       case 'snapshot':
-        for (const [k, v] of Object.entries(frame.values)) this.values[k] = v
+        for (const [k, v] of Object.entries(frame.values)) {
+          if (this.counts.has(k)) this.values[k] = v
+        }
         break
       case 'update':
         this.applyUpdate(frame)
