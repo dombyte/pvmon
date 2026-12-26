@@ -41,6 +41,10 @@ watch(
     month.value = v
   },
 )
+// The arrows turn the month only: the tab stop follows, else Tab skips the grid.
+watch(month, (m) => {
+  if (focused.value.slice(0, 7) !== m.slice(0, 7)) focused.value = clampDate(m, props.min, props.max)
+})
 const cells = computed(() => monthGrid(month.value))
 const title = computed(() =>
   formatLocalDate(`${month.value.slice(0, 7)}-01`, lang.value, { month: 'long', year: 'numeric' }),

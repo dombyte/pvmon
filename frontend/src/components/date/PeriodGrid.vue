@@ -59,6 +59,11 @@ const canNext = computed(
     !props.max ||
     periodSelectable(props.unit, shiftPeriod(props.unit, cells.value.at(-1)!, 1), undefined, props.max),
 )
+// The arrows turn the page only: the tab stop follows, else Tab skips the grid.
+watch(cells, (c) => {
+  if (c.includes(focused.value)) return
+  focused.value = c.find((d) => periodSelectable(props.unit, d, props.min, props.max)) ?? c[0]!
+})
 function turn(dir: -1 | 1): void {
   page.value = shiftPeriod(props.unit, page.value, dir * pageStep.value)
 }

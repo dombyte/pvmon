@@ -2,7 +2,7 @@
 // The one select of the app (spec 11.7): a button with a themed listbox popup (WAI-ARIA
 // select-only combobox), so the open list matches the theme instead of the platform's.
 import { Check, ChevronDown } from '@lucide/vue'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { moveIndex, opensUp, typeAhead } from './listbox'
 
 const props = defineProps<{ options: { value: T; label: string }[]; label: string }>()
@@ -76,6 +76,11 @@ function unlisten(): void {
   document.removeEventListener('scroll', dismiss, true)
 }
 onBeforeUnmount(unlisten)
+watch([open, active], async () => {
+  if (!open.value) return
+  await nextTick()
+  document.getElementById(`${id}-${active.value}`)?.scrollIntoView?.({ block: 'nearest' })
+})
 
 function onButtonKey(e: KeyboardEvent): void {
   if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) {
@@ -108,7 +113,8 @@ function onListKey(e: KeyboardEvent): void {
     e.preventDefault()
     close()
   } else if (e.key === 'Tab') {
-    close(false)
+    // From the button, so Tab goes on to the next field and not on from the list's place.
+    close()
   } else if (e.key.length === 1) {
     onType(e.key)
   }
