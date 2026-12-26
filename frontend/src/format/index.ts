@@ -38,7 +38,7 @@ export function formatNumber(
 /** Power: below 1 kW whole watts, otherwise kW with one decimal. */
 export function formatPower(watts: number | null | undefined, lang: Lang): string {
   if (watts == null || !Number.isFinite(watts)) return missing
-  if (Math.abs(watts) < WATTS_PER_KW) return `${nf(lang, 0).format(watts)}${NBSP}W`
+  if (Math.round(Math.abs(watts)) < WATTS_PER_KW) return `${nf(lang, 0).format(watts)}${NBSP}W`
   return `${nf(lang, KW_DECIMALS).format(watts / WATTS_PER_KW)}${NBSP}kW`
 }
 

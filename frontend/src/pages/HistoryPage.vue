@@ -190,7 +190,6 @@ const tiles = computed(() => {
 
 <template>
   <Page :title="t('nav.history')" :range="range ? bounds(range) : undefined">
-    <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <RangePicker
       v-if="range && site.model"
@@ -272,6 +271,9 @@ const tiles = computed(() => {
             <dd class="font-semibold tabular-nums">{{ percent(sum[r]) }}</dd>
           </div>
         </dl>
+        <p v-if="sum.empty" class="mt-1 text-xs text-ink-2">
+          {{ t('history.empty', { n: sum.empty, total: sum.total }) }}
+        </p>
       </Card>
       <Card v-if="current" class="col-span-full" aria-live="polite">
         <h2 class="mb-3 font-semibold">

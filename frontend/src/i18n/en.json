@@ -152,6 +152,7 @@
     "close": "Clear selection"
   },
   "history": {
+    "empty": "Without data: {n} of {total}",
     "granularity": "Granularity",
     "days": "Days",
     "months": "Months",

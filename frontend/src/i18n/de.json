@@ -152,6 +152,7 @@
     "close": "Auswahl aufheben"
   },
   "history": {
+    "empty": "Ohne Daten: {n} von {total}",
     "granularity": "Zeiteinheit",
     "days": "Tage",
     "months": "Monate",

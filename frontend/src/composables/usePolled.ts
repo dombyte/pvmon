@@ -4,7 +4,8 @@ import { useVisibility } from './useVisibility'
 
 /**
  * Loads `fetcher(query)` for a reactive query (null = nothing to load) and reloads it
- * every `everyMs` while the tab is visible (0 = only on query change and tab focus). The
+ * every `everyMs` while the tab is visible (0 = only on query change and tab focus) and
+ * the data is still `changing`. The
  * last answer stays until the next one, so pages do not flicker; a failed new query clears
  * it. A newer query aborts an older request.
  */
@@ -12,6 +13,7 @@ export function usePolled<Q, T>(
   query: MaybeRefOrGetter<Q | null>,
   fetcher: (q: Q, signal: AbortSignal) => Promise<T>,
   everyMs: number,
+  changing: () => boolean = () => true,
 ) {
   const data = shallowRef<T | null>(null)
   const error = ref<string | null>(null)
@@ -41,7 +43,7 @@ export function usePolled<Q, T>(
   watch(visible, (v) => {
     if (v) void load()
   })
-  const timer = everyMs > 0 ? setInterval(() => visible.value && void load(), everyMs) : undefined
+  const timer = everyMs > 0 ? setInterval(() => visible.value && changing() && void load(), everyMs) : undefined
   onScopeDispose(() => {
     clearInterval(timer)
     ctrl?.abort()

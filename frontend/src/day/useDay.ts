@@ -33,12 +33,18 @@ const daySums = (site: SiteModel, req: DayRequest) => [
 ]
 
 /** Everything the day view shows for one local date (refreshed while it is today). */
-export function useDay(site: Ref<SiteModel | null>, date: Ref<LocalDate>) {
+export function useDay(
+  site: Ref<SiteModel | null>,
+  date: Ref<LocalDate>,
+  today: Ref<LocalDate>,
+) {
+  const changing = () => date.value >= today.value
   const req = computed(() => (site.value ? dayRequest(site.value) : null))
   const buckets = useEnergy(() =>
     req.value && date.value
       ? { series: req.value.energy, level: 'bucket', from: date.value, to: date.value }
       : null,
+    changing,
   )
   const sums = useEnergy(() =>
     site.value && req.value && date.value
@@ -49,6 +55,7 @@ export function useDay(site: Ref<SiteModel | null>, date: Ref<LocalDate>) {
           to: date.value,
         }
       : null,
+    changing,
   )
   const gauge = usePolled(
     () =>
@@ -57,6 +64,7 @@ export function useDay(site: Ref<SiteModel | null>, date: Ref<LocalDate>) {
         : null,
     fetchGauge,
     refreshMs,
+    changing,
   )
   const gauges = computed<Record<string, GaugeSeries>>(() =>
     Object.fromEntries((gauge.data.value?.series ?? []).map((s) => [s.name, s])),

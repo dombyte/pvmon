@@ -24,7 +24,7 @@ import {
 import DayEnergy from '@/day/DayEnergy.vue'
 import { useDay } from '@/day/useDay'
 import { numberOf } from '@/energy/rows'
-import { formatEnergy, formatLocalDate, formatPercent, type Lang } from '@/format'
+import { formatEnergy, formatPower, formatLocalDate, formatPercent, type Lang } from '@/format'
 import { addDays, parseLocalDate } from '@/format/localdate'
 import { useSiteStore } from '@/stores/site'
 
@@ -49,6 +49,7 @@ function go(d: string): void {
 const { req, slots, buckets, soc, sums, error } = useDay(
   computed(() => site.model),
   date,
+  today,
 )
 /** Power curves or the day's energies. */
 const view = ref<'power' | 'energy'>('power')
@@ -236,7 +237,6 @@ const summary = computed(() =>
 
 <template>
   <Page :title="t('nav.day')" :range="date ? { from: date, to: date } : undefined">
-    <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
     <div v-if="site.model && date" class="flex flex-wrap items-center gap-2">
       <div class="seg flex w-full md:w-auto" role="group" :aria-label="t('day.view')">
@@ -390,8 +390,8 @@ const summary = computed(() =>
           <tbody>
             <tr v-for="s in slots" :key="s.at">
               <th scope="row">{{ s.time }}</th>
-              <td>{{ s.pv ?? '–' }}</td>
-              <td>{{ s.consumption ?? '–' }}</td>
+              <td>{{ formatPower(s.pv, lang) }}</td>
+              <td>{{ formatPower(s.consumption, lang) }}</td>
             </tr>
           </tbody>
         </table>

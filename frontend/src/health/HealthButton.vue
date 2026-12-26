@@ -11,6 +11,7 @@ import type { DeviceInfo } from '@/api/types'
 import { usePolled } from '@/composables/usePolled'
 import { formatDateTime, formatDuration, formatNumber, type Lang } from '@/format'
 import { useToday } from '@/composables/useToday'
+import { todayIn } from '@/format/localdate'
 import { useSiteStore } from '@/stores/site'
 import {
   barFill,
@@ -33,7 +34,8 @@ const range = computed(() => {
   if (!today.value) return null
   return props.range ?? { from: today.value, to: today.value }
 })
-const quality = usePolled(range, fetchQuality, refreshMs)
+// A finished range does not change any more.
+const quality = usePolled(range, fetchQuality, refreshMs, () => !!range.value && range.value.to >= today.value)
 const q = computed(() => (quality.data.value ? summarize(quality.data.value) : null))
 
 const { phone } = useLayout()
@@ -132,8 +134,13 @@ const dataSection = computed<Section | null>(() =>
   q.value?.slots ? { title: t('health.data'), rows: q.value.meters.map(meterRow) } : null,
 )
 const stateText = (d: DeviceInfo) => {
+  // The date too when the last answer is not from today.
+  const old = d.last_poll && site.model && todayIn(site.model.tz, new Date(d.last_poll.at))
   const at = d.last_poll && site.model
-    ? formatDateTime(d.last_poll.at, lang.value, site.model.tz, { timeStyle: 'medium' })
+    ? formatDateTime(d.last_poll.at, lang.value, site.model.tz, {
+        timeStyle: 'medium',
+        ...(old !== today.value && { dateStyle: 'medium' }),
+      })
     : ''
   if (d.state === 'online') return at
   const state = {

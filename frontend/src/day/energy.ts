@@ -121,11 +121,14 @@ export function elapsedSlots(slots: EnergySlot[]): number {
 
 /** The sources per hour in Wh, null for an hour without any slot. */
 export function hourlySources(slots: EnergySlot[]): { time: string; parts: Parts | null }[] {
-  const hours = new Map<string, Parts | null>()
+  // By position, not by name: the repeated hour of the autumn change stays two hours.
+  const hours: { time: string; parts: Parts | null }[] = []
   for (const s of slots) {
-    const time = `${s.time.slice(0, 2)}:00`
-    const sum = hours.get(time) ?? null
-    hours.set(time, sum)
+    if (s.time.endsWith(':00') || !hours.length) {
+      hours.push({ time: `${s.time.slice(0, 2)}:00`, parts: null })
+    }
+    const hour = hours.at(-1)!
+    const sum = hour.parts
     if (s.consumption === null) continue
     const t = {
       pv: s.pv ?? 0,
@@ -136,13 +139,13 @@ export function hourlySources(slots: EnergySlot[]): { time: string; parts: Parts
       discharge: s.discharge ?? 0,
     }
     const p = sources(t, boughtCharge(t.charge, t.gridIn))
-    hours.set(time, {
+    hour.parts = {
       solar: (sum?.solar ?? 0) + p.solar,
       battery: (sum?.battery ?? 0) + p.battery,
       grid: (sum?.grid ?? 0) + p.grid,
-    })
+    }
   }
-  return [...hours].map(([time, parts]) => ({ time, parts }))
+  return hours
 }
 
 /** A power in W and the slot it was in. */

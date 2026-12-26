@@ -58,7 +58,6 @@ const selectedLabel = computed(() =>
 
 <template>
   <Page :title="t('nav.overview')">
-    <p v-if="site.error" class="text-sm" style="color: var(--fault)">{{ t(site.error) }}</p>
     <p v-if="errorKey" class="text-sm" style="color: var(--fault)">
       {{ t(errorKey) }}
     </p>
