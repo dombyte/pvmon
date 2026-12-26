@@ -531,7 +531,9 @@ paths:
       tags: [Configuration]
       operationId: putConfig
       summary: Change several objects as one revision (admin)
-      description: pvmon examines the full configuration before it saves the changes.
+      description: >-
+        pvmon examines the full configuration before it saves the changes. With
+        `config_rev`, pvmon refuses the changes (409) if the revision is not the current one.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true
@@ -540,7 +542,9 @@ paths:
             schema:
               type: object
               required: [objects]
+              additionalProperties: false
               properties:
+                config_rev: { type: integer }
                 objects: { type: array, items: { $ref: "#/components/schemas/Change" } }
       responses:
         "200":

@@ -175,6 +175,16 @@ func TestConfigAPI(t *testing.T) {
 	status, _ = c.do(http.MethodDelete, "/api/v1/config/device/meter", "")
 	assert.Equal(t, http.StatusConflict, status)
 
+	status, body = c.do(http.MethodPut, "/api/v1/config", `{"config_rev":1,"objects":[]}`)
+	assert.Equal(t, http.StatusConflict, status, "outdated revision: "+body)
+	status, body = c.do(http.MethodPut, "/api/v1/config/device/ev",
+		strings.Replace(newDevice, "{", `{"unit":"abc",`, 1))
+	assert.Equal(t, http.StatusUnprocessableEntity, status, "wrong type: "+body)
+	status, body = c.do(http.MethodPut, "/api/v1/config/device/ev",
+		strings.Replace(newDevice, "{", `{"auth.password":"x",`, 1))
+	assert.Equal(t, http.StatusUnprocessableEntity, status, "dotted key: "+body)
+	assert.Contains(t, body, "must not contain a dot")
+
 	stop()
 }
 

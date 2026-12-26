@@ -227,7 +227,7 @@ func TestConfigPutObjects(t *testing.T) {
 		{Kind: "device", ID: "wr1", Body: map[string]any{"unit": float64(2)}},
 		{Kind: "meter", ID: "old"},
 	}
-	svc.EXPECT().PutObjects(mock.Anything, "user:root", want).
+	svc.EXPECT().PutObjects(mock.Anything, "user:root", (*int64)(nil), want).
 		Return(configstore.Overview{Rev: 3}, nil).Once()
 	rec := call(h.PutObjects, http.MethodPut, `{"objects":[`+
 		`{"kind":"device","id":"wr1","body":{"unit":2}},{"kind":"meter","id":"old","body":null}]}`,
@@ -237,7 +237,10 @@ func TestConfigPutObjects(t *testing.T) {
 
 	rec = call(h.PutObjects, http.MethodPut, `[`, asAdmin)
 	assert.Equal(t, http.StatusBadRequest, rec.Code)
-	svc.EXPECT().PutObjects(mock.Anything, "user:root", mock.Anything).
+	rec = call(h.PutObjects, http.MethodPut,
+		`{"objects":[{"kind":"meter","id":"a","bdy":{}}]}`, asAdmin)
+	assert.Equal(t, http.StatusBadRequest, rec.Code, "an unknown field is no delete")
+	svc.EXPECT().PutObjects(mock.Anything, "user:root", mock.Anything, mock.Anything).
 		Return(configstore.Overview{}, &configstore.ValidationError{
 			Problems: []configstore.Problem{{Path: "meters", Message: "no grid"}},
 		}).Once()

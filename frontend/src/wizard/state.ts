@@ -15,6 +15,8 @@ import {
 /** The state the wizard steps share (spec 11.14). */
 export interface Wizard {
   orig: Ref<ConfigObject[]>
+  /** The revision of orig; saving on an outdated one is refused. */
+  rev: Ref<number>
   draft: Ref<DraftObject[]>
   profiles: Ref<ProfileInfo[]>
   /** The poll interval of devices without their own, for the "default" choice. */
@@ -31,7 +33,7 @@ export interface Wizard {
   setMeter: (m: DraftObject) => void
   dropMeter: (id: string) => void
   probe: (device: string) => Promise<void>
-  reset: (objects: ConfigObject[]) => void
+  reset: (objects: ConfigObject[], rev?: number) => void
 }
 
 const key: InjectionKey<Wizard> = Symbol('wizard')
@@ -44,6 +46,7 @@ export function probeOf(w: Wizard, device: string): ProbeResult | undefined {
 
 export function createWizard(): Wizard {
   const orig = ref<ConfigObject[]>([])
+  const rev = ref(0)
   const draft = ref<DraftObject[]>([])
   const profiles = ref<ProfileInfo[]>([])
   const siteInterval = ref('')
@@ -80,6 +83,7 @@ export function createWizard(): Wizard {
 
   const w: Wizard = {
     orig,
+    rev,
     draft,
     profiles,
     siteInterval,
@@ -117,7 +121,8 @@ export function createWizard(): Wizard {
         probes.value = { ...probes.value, [device]: { failed: errorKey(err) } }
       }
     },
-    reset(objects) {
+    reset(objects, at = rev.value) {
+      rev.value = at
       orig.value = objects
       draft.value = draftOf(objects)
       probes.value = {}

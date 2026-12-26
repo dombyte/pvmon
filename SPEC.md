@@ -828,7 +828,7 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET /api/v1/status?start=&end=` | read | generic level of every device over time (status page) |
 | `GET /api/v1/profiles` | admin | available profiles |
 | `GET /api/v1/config`, `GET\|PUT\|DELETE /api/v1/config/{kind}/{id}`, `GET\|PUT /api/v1/config/settings` | admin | UI configuration; file-owned objects return `locked: true` and reject writes with 409 |
-| `PUT /api/v1/config` | admin | several object changes `{objects: [{kind, id, body}]}` as one revision (a `null` body deletes); validated as a whole, so the setup wizard saves a site that is only valid together |
+| `PUT /api/v1/config` | admin | several object changes `{config_rev, objects: [{kind, id, body}]}` as one revision (a `null` body deletes; an outdated `config_rev` is a conflict; unknown fields are refused); validated as a whole, so the setup wizard saves a site that is only valid together |
 | `POST /api/v1/config/probe` | admin | `{objects, device}`: read every meter block of a device once with the draft changes applied (nothing is stored), return normalised values; Modbus reads go through the connection of the running collector, only an address without a collector gets its own connection for the probe; an unreachable device is a 200 with `error` |
 | `GET /api/v1/config/export` | admin | effective configuration as YAML, secrets masked |
 | `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | open / session | session handling |

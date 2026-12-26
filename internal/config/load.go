@@ -338,7 +338,9 @@ func decode(k *koanf.Koanf, cfg *Config, src Source) error {
 		TagName:          "koanf",
 	}
 	if err := k.UnmarshalWithConf("", cfg, koanf.UnmarshalConf{DecoderConfig: dc}); err != nil {
-		return fmt.Errorf("config: decode: %w", err)
+		// A wrong type is a fault of the configuration, not of pvmon.
+		p := Problem{Path: "config", Message: "decode: " + err.Error()}
+		return &ValidationError{Problems: Problems{p}}
 	}
 	return nil
 }

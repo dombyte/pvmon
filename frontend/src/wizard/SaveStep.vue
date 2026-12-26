@@ -37,8 +37,8 @@ async function save(): Promise<void> {
   busy.value = true
   error.value = null
   try {
-    const ov = await putObjects(changes.value)
-    w.reset(ov.objects)
+    const ov = await putObjects(w.rev.value, changes.value)
+    w.reset(ov.objects, ov.config_rev)
     await site.load()
     emit('saved')
   } catch (err) {

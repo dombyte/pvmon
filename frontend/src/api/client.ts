@@ -269,9 +269,9 @@ export const putSettings = (set: Record<string, unknown>) =>
     set,
   )
 
-/** Several object changes as one revision (spec 9.1). */
-export const putObjects = (objects: ConfigChange[]) =>
-  send<ConfigOverview>('PUT', '/api/v1/config', { objects })
+/** Several object changes on revision config_rev, saved as one revision (spec 9.1). */
+export const putObjects = (config_rev: number, objects: ConfigChange[]) =>
+  send<ConfigOverview>('PUT', '/api/v1/config', { config_rev, objects })
 
 /** Reads a device once with the draft changes applied; nothing is stored. */
 export const probeDevice = (objects: ConfigChange[], device: string) =>

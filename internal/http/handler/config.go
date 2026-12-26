@@ -24,7 +24,7 @@ type ConfigService interface {
 	PutSettings(ctx context.Context, by string, set map[string]any,
 	) (configstore.Overview, error)
 	Export(ctx context.Context) ([]byte, error)
-	PutObjects(ctx context.Context, by string, cs []configstore.Change,
+	PutObjects(ctx context.Context, by string, base *int64, cs []configstore.Change,
 	) (configstore.Overview, error)
 	Probe(ctx context.Context, by string, cs []configstore.Change, device string,
 	) (service.ProbeResult, error)
@@ -127,17 +127,19 @@ func (h *Config) PutObject(w http.ResponseWriter, r *http.Request) {
 
 // batchBody is the body of PUT /api/v1/config.
 type batchBody struct {
+	// Rev is the revision the changes were made on; without it the last writer wins.
+	Rev     *int64               `json:"config_rev"`
 	Objects []configstore.Change `json:"objects"`
 }
 
-// PutObjects serves PUT /api/v1/config: {objects: [{kind, id, body}]} as one revision; a
-// null body deletes the object. Answers like GET /api/v1/config.
+// PutObjects serves PUT /api/v1/config: {config_rev, objects: [{kind, id, body}]} as one
+// revision; a null body deletes the object. Answers like GET /api/v1/config.
 func (h *Config) PutObjects(w http.ResponseWriter, r *http.Request) {
 	var b batchBody
 	if !h.decode(w, r, &b) {
 		return
 	}
-	ov, err := h.svc.PutObjects(r.Context(), actor(r), b.Objects)
+	ov, err := h.svc.PutObjects(r.Context(), actor(r), b.Rev, b.Objects)
 	if err != nil {
 		h.writeError(w, err)
 		return
@@ -209,6 +211,7 @@ func actor(r *http.Request) string {
 // decode reads a JSON object of at most maxBody bytes.
 func (h *Config) decode(w http.ResponseWriter, r *http.Request, v any) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec.DisallowUnknownFields() // a misspelled "body" would delete the object
 	if err := dec.Decode(v); err != nil {
 		fail(w, apiError{http.StatusBadRequest, "invalid_param", "invalid JSON body", nil},
 			h.log)

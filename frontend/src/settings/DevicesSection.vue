@@ -35,7 +35,7 @@ const saved = ref(false)
 onMounted(async () => {
   try {
     const [cfg, prof] = await Promise.all([fetchConfig(true), fetchProfiles(true)])
-    w.reset(cfg.objects)
+    w.reset(cfg.objects, cfg.config_rev)
     w.profiles.value = prof.profiles
     w.siteInterval.value = String(cfg.settings['site.interval']?.value ?? '')
     loaded.value = true
