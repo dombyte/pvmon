@@ -32,7 +32,7 @@ type Cache interface {
 
 // Bus is the part of the event bus the calculator subscribes to.
 type Bus interface {
-	Subscribe(size int, policy eventbus.Overflow) *eventbus.Subscription
+	Subscribe(size int) *eventbus.Subscription
 	Unsubscribe(s *eventbus.Subscription)
 }
 
@@ -61,7 +61,7 @@ func New(s *site.Site, cache Cache, bus Bus, clock util.Clock) (*Calculator, err
 func (c *Calculator) Start(ctx context.Context) error {
 	c.beat.Set(c.clock.Now())
 	ctx, c.cancel = context.WithCancel(ctx)
-	sub := c.bus.Subscribe(busSize, eventbus.DropOldest)
+	sub := c.bus.Subscribe(busSize)
 	c.wg.Add(1)
 	go c.run(ctx, sub)
 	return nil

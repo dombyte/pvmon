@@ -9,21 +9,17 @@ import (
 func TestPublishSubscribe(t *testing.T) {
 	t.Parallel()
 	b := New()
-	newest := b.Subscribe(1, DropNewest)
-	oldest := b.Subscribe(0, DropOldest)
+	sub := b.Subscribe(0) // a buffer of at least 1
 	b.Publish(ValueChanged{Key: "a"})
 	b.Publish(DeviceState{Device: "d", State: "offline"})
 	b.Publish(StatusChanged{Device: "d"})
+	assert.Equal(t, StatusChanged{Device: "d"}, <-sub.C(), "the oldest are dropped")
 
-	assert.Equal(t, ValueChanged{Key: "a"}, <-newest.C())
-	assert.Equal(t, uint64(2), newest.Dropped())
-	assert.Equal(t, StatusChanged{Device: "d"}, <-oldest.C())
-	assert.Equal(t, uint64(2), oldest.Dropped())
-
-	b.Unsubscribe(newest)
-	b.Unsubscribe(newest)
-	_, open := <-newest.C()
+	gone := b.Subscribe(1)
+	b.Unsubscribe(gone)
+	b.Unsubscribe(gone)
+	_, open := <-gone.C()
 	assert.False(t, open)
 	b.Publish(ValueChanged{Key: "b"}) // no panic on removed subscriber
-	assert.Equal(t, ValueChanged{Key: "b"}, <-oldest.C())
+	assert.Equal(t, ValueChanged{Key: "b"}, <-sub.C())
 }

@@ -141,7 +141,7 @@ func (f *Fetcher) fetchModbus(ctx context.Context, n profile.Needs) (map[int]uin
 func (f *Fetcher) fetchHTTP(ctx context.Context, now time.Time, n profile.Needs, all bool,
 ) (map[string]json.RawMessage, error) {
 	out := map[string]json.RawMessage{}
-	for _, e := range f.dev.Profile.Endpoints(n, func(profile.Endpoint) bool { return true }) {
+	for _, e := range f.dev.Profile.Endpoints(n) {
 		if !all && !f.due(e, now) {
 			out[e.ID] = f.slow[e.ID].body
 			continue

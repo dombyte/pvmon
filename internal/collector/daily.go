@@ -341,7 +341,7 @@ func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
 		return Delta{Held: true}
 	}
 	d.base, d.peak, d.held = &reading{v, at}, 0, nil
-	return Delta{Wh: diff, Gap: gap}
+	return Delta{Wh: diff}
 }
 
 // hold keeps an implausible jump out of the books; a next reading consistent with it
@@ -364,5 +364,5 @@ func (d *Daily) afterReset(v float64, at time.Time, gap bool) Delta {
 		wh += d.peak - d.base.v
 	}
 	d.base, d.peak, d.held, d.fell = &reading{v, at}, 0, nil, false
-	return Delta{Wh: wh, Gap: gap, ResetSeen: true}
+	return Delta{Wh: wh, ResetSeen: true}
 }

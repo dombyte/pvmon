@@ -97,7 +97,7 @@ internal/
   livecache/         newest value per channel; publishes change events
   sitecalc/          live site quantities (debounced)
   derive/            periods, site quantities, ratios, derived_cache, warm-up, retention + carry
-  eventbus/          typed events; Publish never blocks; per-subscriber overflow policy
+  eventbus/          typed events; Publish never blocks; a full subscriber loses its oldest event
   health/            supervisor, component contract, restart budget, ErrHealthFatal, snapshot
   storage/           sole SQLite owner; write-domain interfaces; read store
   database/          migrations, backups, integrity checks

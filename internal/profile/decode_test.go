@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"math"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -238,11 +237,8 @@ func TestRequests(t *testing.T) {
 	assert.Len(t, direct, 12)
 	h := parseTestdata(t, "http.yaml")
 	assert.Nil(t, h.Requests(ReadRange, nil))
-	eps := h.Endpoints(nil, func(Endpoint) bool { return false })
-	require.Len(t, eps, 1)
-	assert.Equal(t, "live", eps[0].ID)
-	assert.Len(t, h.Endpoints(nil, func(e Endpoint) bool { return e.Interval == Interval(time.Hour) }), 2)
-	assert.Nil(t, p.Endpoints(nil, nil))
+	assert.Len(t, h.Endpoints(nil), 2)
+	assert.Nil(t, p.Endpoints(nil), "not an HTTP profile")
 }
 
 func TestRequestsOnlyWhatIsNeeded(t *testing.T) {

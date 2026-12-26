@@ -1,8 +1,9 @@
 package collector
 
 import (
+	"cmp"
 	"math"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/storage"
@@ -191,34 +192,23 @@ func (a *Accumulator) Batch(todayStart int64) storage.Batch {
 			SeriesID: k.series, First: k.first, Last: k.last, Wh: wh,
 		})
 	}
-	sort.Slice(b.Spans, func(i, j int) bool {
-		return less(b.Spans[i].SeriesID,
-			b.Spans[i].First, b.Spans[j].SeriesID, b.Spans[j].First)
+	slices.SortFunc(b.Spans, func(x, y storage.Span) int {
+		return cmp.Or(cmp.Compare(x.SeriesID, y.SeriesID), cmp.Compare(x.First, y.First))
 	})
-	sort.Slice(b.Gauges, func(i, j int) bool {
-		return less(b.Gauges[i].SeriesID,
-			b.Gauges[i].Slot, b.Gauges[j].SeriesID, b.Gauges[j].Slot)
+	slices.SortFunc(b.Gauges, func(x, y storage.GaugeBucket) int {
+		return cmp.Or(cmp.Compare(x.SeriesID, y.SeriesID), cmp.Compare(x.Slot, y.Slot))
 	})
-	sort.Slice(b.Energy, func(i, j int) bool {
-		return less(b.Energy[i].SeriesID,
-			b.Energy[i].Slot, b.Energy[j].SeriesID, b.Energy[j].Slot)
+	slices.SortFunc(b.Energy, func(x, y storage.EnergyBucket) int {
+		return cmp.Or(cmp.Compare(x.SeriesID, y.SeriesID), cmp.Compare(x.Slot, y.Slot))
 	})
-	sort.Slice(b.Counters, func(i, j int) bool {
-		return b.Counters[i].SeriesID <
-			b.Counters[j].SeriesID
+	slices.SortFunc(b.Counters, func(x, y storage.CounterState) int {
+		return cmp.Compare(x.SeriesID, y.SeriesID)
 	})
 	clear(a.gauges)
 	clear(a.energy)
 	clear(a.counters)
 	clear(a.spans)
 	return b
-}
-
-func less(s1, t1, s2, t2 int64) bool {
-	if s1 != s2 {
-		return s1 < s2
-	}
-	return t1 < t2
 }
 
 // Restore puts a batch that failed to write back, so no energy is lost; newer pending

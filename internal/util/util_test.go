@@ -50,8 +50,6 @@ func TestMath(t *testing.T) {
 	assert.InDelta(t, -1.24, Round(-1.235, 2), 1e-9)
 	assert.InDelta(t, 2.0, Clamp(3, 0, 2), 0)
 	assert.InDelta(t, 0.0, Clamp(-1, 0, 2), 0)
-	assert.True(t, AlmostEqual(1, 1.005, 0.01))
-	assert.False(t, AlmostEqual(1, 1.02, 0.01))
 }
 
 func TestRealClock(t *testing.T) {

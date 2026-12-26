@@ -26,7 +26,7 @@ var errFull = errors.New("ws: too many clients")
 
 // Bus is the part of the event bus the hub subscribes to.
 type Bus interface {
-	Subscribe(size int, policy eventbus.Overflow) *eventbus.Subscription
+	Subscribe(size int) *eventbus.Subscription
 	Unsubscribe(s *eventbus.Subscription)
 }
 
@@ -65,7 +65,7 @@ func NewHub(s *site.Site, cache Cache, bus Bus, clock util.Clock, slot *util.Slo
 func (h *Hub) Start(ctx context.Context) error {
 	h.beat.Set(h.clock.Now())
 	ctx, h.cancel = context.WithCancel(ctx)
-	sub := h.bus.Subscribe(busSize, eventbus.DropOldest)
+	sub := h.bus.Subscribe(busSize)
 	h.wg.Add(1)
 	go h.run(ctx, sub)
 	h.slot.Store(h)
