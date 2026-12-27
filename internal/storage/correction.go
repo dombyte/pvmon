@@ -262,7 +262,14 @@ func excludeRange(ctx context.Context, tx *sql.Tx, ts []target, cor Correction) 
 		a := []any{id, cor.From, cor.To}
 		err := execAll(ctx, tx,
 			// A span that goes leaves a gap also outside the range, where only the span
-			// marked its periods incomplete.
+			// marked its periods incomplete. Its empty rows go: a row means "measured",
+			// and a day of such rows would read 0 kWh.
+			statement{
+				`DELETE FROM b15_energy WHERE series_id=?1 AND wh=0 AND flags & ?4 <> 0
+				AND EXISTS(SELECT 1 FROM unplaced_energy u WHERE u.series_id=?1 AND u.first<?3
+				AND u.last>=?2 AND b15_energy.slot BETWEEN u.first AND u.last)`,
+				append(a[:3:3], FlagUnplaced),
+			},
 			statement{
 				`UPDATE b15_energy SET flags = flags | ?4 WHERE series_id=?1 AND EXISTS(
 				SELECT 1 FROM unplaced_energy u WHERE u.series_id=?1 AND u.first<?3

@@ -93,8 +93,17 @@ func TestExcludeMarksGapOutsideRange(t *testing.T) {
 	s, db, old, ids := correctionFixture(t)
 	in := ids[SeriesKey{"grid", "energy_in"}]
 	require.NoError(t, s.Collector().Flush(ctx, Batch{
-		Energy: []EnergyBucket{{SeriesID: in, Slot: old + 2, Wh: 1, Flags: FlagUnplaced}},
+		Energy: []EnergyBucket{
+			{SeriesID: in, Slot: old + 2, Wh: 1, Flags: FlagUnplaced},
+			{SeriesID: in, Slot: old + 10, Flags: FlagUnplaced},
+		},
+		Spans: []Span{{SeriesID: in, First: old + 10, Last: old + 200, Wh: 9}},
 	}))
+	require.NoError(t, s.Correction().Correct(ctx, Correction{
+		Meter: "grid", Channel: "energy_in", From: old + 100, To: old + 101,
+	}, AuditEntry{At: 1}))
+	assert.Zero(t, count(t, db, `SELECT count(*) FROM b15_energy WHERE slot = ?`, old+10),
+		"an empty row of the span would read as 0 kWh")
 	cor := Correction{Meter: "grid", Channel: "energy_in", From: old + 3, To: old + 4}
 	require.NoError(t, s.Correction().Correct(ctx, cor, AuditEntry{At: 1}))
 	assert.Equal(t, int64(1), count(t, db, `SELECT count(*) FROM b15_energy
