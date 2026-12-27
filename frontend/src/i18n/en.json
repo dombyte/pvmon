@@ -551,6 +551,7 @@
     },
     "meters": {
       "intro": "Each block of a profile can become a meter. Switch on what you use and pick the role where the profile allows a choice.",
+      "reverse": "Reverse direction (CT or wiring the wrong way round)",
       "gridTaken": "There is a grid meter already, and this block can have no other role.",
       "noBlocks": "The profile is not known yet: test the device first.",
       "role": "Role",
@@ -575,7 +576,7 @@
       "power": "Power now",
       "sum": "PV {pv} + grid {grid} + battery {battery} = consumption {consumption}",
       "ok": "The balance is plausible.",
-      "negative": "The consumption comes out negative: a meter probably reports the wrong direction (grid: import positive; battery: discharging positive).",
+      "negative": "The consumption comes out negative: a meter probably reports the wrong direction (grid: import positive; battery: discharging positive). You can reverse its direction in the meter step.",
       "loads": "The consumers ({loads}) draw more than the whole site consumes: check their hierarchy and directions.",
       "missing": "No value for: {meters}"
     },

@@ -63,6 +63,7 @@ type MeterSpec struct {
 	KWp        float64
 	CapacityWh float64
 	Critical   bool
+	Reverse    bool // the CT or wiring of the meter is the wrong way round
 }
 
 // Site is the effective, validated site model.
@@ -88,7 +89,8 @@ type Device struct {
 	ID         string
 	Connection string // Connection address key
 	Unit       int
-	Profile    *profile.Loaded
+	Profile    *profile.Loaded // with the blocks of reversed meters flipped
+	Unreversed *profile.Loaded // as loaded: what the device itself delivers
 	Interval   time.Duration
 	Timeout    time.Duration
 	Read       string // effective read mode (modbus)

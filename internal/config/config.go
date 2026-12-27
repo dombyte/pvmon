@@ -105,4 +105,5 @@ type Meter struct {
 	KWp      float64 `koanf:"kwp"`
 	Capacity Energy  `koanf:"capacity"`
 	Critical bool    `koanf:"critical"`
+	Reverse  bool    `koanf:"reverse"`
 }

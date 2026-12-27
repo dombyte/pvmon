@@ -158,7 +158,7 @@ func meterSpec(m config.Meter) site.MeterSpec {
 	return site.MeterSpec{
 		Device: m.Device, Source: m.Source, Role: m.Role, Category: m.Category,
 		Parent: m.Parent, Label: m.Label, KWp: m.KWp, CapacityWh: m.Capacity.Wh(),
-		Critical: m.Critical,
+		Critical: m.Critical, Reverse: m.Reverse,
 	}
 }
 

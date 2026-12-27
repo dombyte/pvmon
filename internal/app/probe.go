@@ -94,8 +94,9 @@ func (r *runtime) Probe(ctx context.Context, by string, cs []configstore.Change,
 		return service.ProbeResult{}, configstore.ErrNotFound
 	}
 	all := *d
+	all.Profile = d.Unreversed // the wizard applies reverse to the draft's meters itself
 	all.Blocks = nil
-	for name := range d.Profile.Blocks {
+	for name := range all.Profile.Blocks {
 		all.Blocks = append(all.Blocks, name)
 	}
 	r.probeMu.Lock()

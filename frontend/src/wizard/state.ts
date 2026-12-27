@@ -4,6 +4,7 @@ import type { ConfigObject, ProbeResult, ProfileInfo } from '@/api/types'
 import {
   changesOf,
   detach,
+  diagnostic,
   draftOf,
   proposeMeters,
   regrid,
@@ -103,7 +104,7 @@ export function createWizard(): Wizard {
         body.parent = before!.parent
       } else if (gridBack && !ids.has(o.id) && roleOf(o, blocksOf) === 'grid') {
         // It stood in for the grid meter that is back now.
-        body.role = 'inverter'
+        return { ...o, body: diagnostic(body) }
       }
       return { ...o, body }
     })

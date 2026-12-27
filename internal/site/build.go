@@ -186,8 +186,9 @@ func (b *builder) addDevice(id string, d DeviceSpec) {
 	}
 	conn := b.site.Connections[key]
 	dev := &Device{
-		ID: id, Connection: key, Unit: d.Unit, Profile: d.Profile, Interval: d.Interval,
-		Timeout: d.Timeout, Rollover: d.Rollover, History: d.History, User: d.User,
+		ID: id, Connection: key, Unit: d.Unit, Profile: d.Profile, Unreversed: d.Profile,
+		Interval: d.Interval,
+		Timeout:  d.Timeout, Rollover: d.Rollover, History: d.History, User: d.User,
 		Password: d.Password, Insecure: d.Insecure,
 	}
 	if dev.Timeout <= 0 {

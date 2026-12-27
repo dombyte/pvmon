@@ -1,6 +1,7 @@
 package site
 
 import (
+	"maps"
 	"slices"
 	"sort"
 
@@ -37,7 +38,49 @@ func (b *builder) addMeter(id string, m MeterSpec) {
 	if meter.Label == "" {
 		meter.Label = id
 	}
+	if m.Reverse {
+		b.reverse(path+".reverse", meter)
+	}
+	b.checkShared(path+".reverse", id, m)
 	b.site.Meters[id] = meter
+}
+
+// reverse flips the direction of a meter: import and export swap and the power changes
+// sign. The collector reads the device's profile, so the device gets a changed copy.
+func (b *builder) reverse(path string, m *Meter) {
+	in, hasIn := m.Block.Channels["energy_in"]
+	out, hasOut := m.Block.Channels["energy_out"]
+	role := m.Role == profile.RoleGrid || m.Role == profile.RoleConsumer
+	b.addf(!role, path, "only grid and consumer meters can be reversed")
+	b.addf(hasIn != hasOut, path, "block %s counts one direction only", m.Source)
+	dev, ok := b.site.Devices[m.Device]
+	if !ok || !role || hasIn != hasOut {
+		return
+	}
+	channels := maps.Clone(m.Block.Channels)
+	if hasIn {
+		channels["energy_in"], channels["energy_out"] = out, in
+	}
+	if p, ok := channels["power"]; ok {
+		p.Invert = !p.Invert
+		channels["power"] = p
+	}
+	m.Block.Channels = channels
+	prof := *dev.Profile.Profile
+	prof.Blocks = maps.Clone(prof.Blocks)
+	prof.Blocks[m.Source] = m.Block
+	loaded := *dev.Profile
+	loaded.Profile = &prof
+	dev.Profile = &loaded
+}
+
+// checkShared: meters of one block read the same channels, so they agree on reverse.
+func (b *builder) checkShared(path, id string, m MeterSpec) {
+	for _, other := range sorted(b.spec.Meters) {
+		o := b.spec.Meters[other]
+		b.addf(other < id && o.Device == m.Device && o.Source == m.Source && o.Reverse != m.Reverse,
+			path, "differs from meter %q of the same block", other)
+	}
 }
 
 func (b *builder) applyCategory(path string, m *Meter) {

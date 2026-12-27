@@ -4,7 +4,7 @@ import { computed, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FieldSelect from './FieldSelect.vue'
 import TextField from '@/components/TextField.vue'
-import type { BlockInfo, Body, DraftObject } from './draft'
+import { isReversed, reversible, type BlockInfo, type Body, type DraftObject } from './draft'
 import { useRoleLabel } from './roles'
 import { useWizard } from './state'
 
@@ -68,12 +68,19 @@ function setRole(m: DraftObject, value: string): void {
   } else {
     delete body.category
   }
+  if (value !== 'grid' && value !== 'consumer') delete body.reverse
   w.setMeter({ ...m, body })
 }
 
 function setLabel(m: DraftObject, value: string): void {
   const body: Body = { ...m.body, label: value }
   if (!value) delete body.label
+  w.setMeter({ ...m, body })
+}
+
+function setReverse(m: DraftObject, on: boolean): void {
+  const body: Body = { ...m.body, reverse: on }
+  if (!on) delete body.reverse
   w.setMeter({ ...m, body })
 }
 
@@ -138,6 +145,18 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '')
               :label="t('wizard.meters.label')"
               @update:model-value="(v: string) => setLabel(r.meter!, v)"
             />
+            <label
+              v-if="!r.meter.locked && reversible(w.roleOf(r.meter), r.block)"
+              class="flex min-h-11 items-center gap-2 text-sm min-[768px]:col-span-3 min-[768px]:col-start-2"
+            >
+              <input
+                type="checkbox"
+                class="size-5 accent-accent"
+                :checked="isReversed(r.meter)"
+                @change="setReverse(r.meter!, ($event.target as HTMLInputElement).checked)"
+              />
+              {{ t('wizard.meters.reverse') }}
+            </label>
           </template>
         </li>
       </ul>

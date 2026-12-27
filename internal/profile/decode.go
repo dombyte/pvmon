@@ -114,7 +114,11 @@ func (p *Profile) productValue(c Channel, raw Raw) Value {
 		}
 		prod *= v.Num
 	}
-	return finite(normalise(c, prod))
+	n := normalise(c, prod)
+	if c.Invert {
+		n = -n
+	}
+	return finite(n)
 }
 
 func (p *Profile) rawChannel(c Channel, raw Raw) (Value, error) {

@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatPower } from '@/format'
 import { usePreferencesStore } from '@/stores/preferences'
-import { balance, blockPower, type DraftObject } from './draft'
+import { balance, meterPower, type DraftObject } from './draft'
 import { useRoleLabel } from './roles'
 import { probeOf, useWizard } from './state'
 
@@ -27,7 +27,7 @@ async function measure(): Promise<void> {
 onMounted(() => void measure())
 
 function power(m: DraftObject): number | null {
-  return blockPower(probeOf(w, String(m.body.device)), String(m.body.source))
+  return meterPower(probeOf(w, String(m.body.device)), m)
 }
 const result = computed(() => balance(w.draft.value, power, w.roleOf))
 const ok = computed(() => result.value.problems.length === 0 && result.value.missing.length === 0)
