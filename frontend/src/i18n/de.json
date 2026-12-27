@@ -551,6 +551,7 @@
     },
     "meters": {
       "intro": "Jeder Block eines Profils kann ein Zähler werden. Schalte ein, was du nutzt, und wähle die Rolle, wo das Profil eine Wahl erlaubt.",
+      "reverse": "Richtung umkehren (Wandler oder Verdrahtung verkehrt herum)",
       "gridTaken": "Es gibt schon einen Netzzähler, und dieser Block kann keine andere Rolle haben.",
       "noBlocks": "Das Profil ist noch nicht bekannt: teste das Gerät zuerst.",
       "role": "Rolle",
@@ -570,12 +571,15 @@
     "check": {
       "intro": "Jedes Gerät wird noch einmal gelesen. Passen die Werte zu dem, was die Geräte selbst anzeigen?",
       "again": "Neu lesen",
+      "nettingApp": "Der Zähler zählt jede Phase einzeln. Die Saldierung durch pvmon ist richtig.",
+      "nettingMeter": "Der Zähler saldiert die Phasen selbst. Eine Saldierung durch pvmon ist nicht nötig.",
+      "useNetting": "Netting verwenden: {value}",
       "deviceFailed": "{device}: {error}",
       "meter": "Zähler",
       "power": "Leistung jetzt",
       "sum": "PV {pv} + Netz {grid} + Batterie {battery} = Verbrauch {consumption}",
       "ok": "Die Bilanz ist plausibel.",
-      "negative": "Der Verbrauch ergibt sich negativ: vermutlich meldet ein Zähler die falsche Richtung (Netz: Bezug positiv; Batterie: Entladen positiv).",
+      "negative": "Der Verbrauch ergibt sich negativ: vermutlich meldet ein Zähler die falsche Richtung (Netz: Bezug positiv; Batterie: Entladen positiv). Die Richtung lässt sich im Schritt „Zähler“ umkehren.",
       "loads": "Die Verbraucher ({loads}) ziehen mehr, als die ganze Anlage verbraucht: prüfe Hierarchie und Richtungen.",
       "missing": "Kein Wert für: {meters}"
     },

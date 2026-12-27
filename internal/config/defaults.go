@@ -54,6 +54,7 @@ func ObjectDefaults() map[string]map[string]any {
 		"meters": {
 			"device": "", "source": "", "role": "", "category": "", "parent": "",
 			"label": "", "kwp": 0.0, "capacity": "0Wh", "critical": false,
+			"reverse": false,
 		},
 	}
 }

@@ -59,6 +59,8 @@ func connectionLevel(code int64) string {
 		return profile.LevelOK
 	case storage.ConnectionOffline:
 		return LevelOffline
+	case storage.ConnectionStale:
+		return profile.LevelFault
 	default:
 		return LevelNone
 	}
@@ -110,8 +112,8 @@ func deviceLevel(levels map[string]string) string {
 		return conn
 	}
 	worst := profile.LevelOK
-	for reg, l := range levels {
-		if reg != storage.ConnectionRegister && levelRank(l) > levelRank(worst) {
+	for _, l := range levels {
+		if levelRank(l) > levelRank(worst) {
 			worst = l
 		}
 	}

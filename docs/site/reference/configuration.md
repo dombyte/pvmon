@@ -73,3 +73,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `kwp` | | Peak power of a PV meter in kWp |
 | `capacity` | | Capacity of a battery, for example `10kWh` |
 | `critical` | `false` | `GET /health` gives an error if this meter is offline too long |
+| `reverse` | `false` | For a current transformer or wiring the wrong way round: swaps import and export and changes the sign of the power. Only for grid and consumer meters |
+
+A change of `reverse` does not change stored data. The values of the day of the change can
+be wrong.

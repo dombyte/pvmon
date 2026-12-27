@@ -41,6 +41,9 @@ type deviceRun struct {
 	netInt  Integrator
 	netHeld float64 // Wh of method 1 net below nettingDeadband, not booked yet
 	netMode string
+	drift   drift
+	still   map[ref]*stillCounter
+	stale   bool             // a PV counter is frozen
 	status  map[string]int64 // last stored code per status register
 	conn    int64            // last stored connection code, -1 none
 	lastOK  time.Time
@@ -80,7 +83,7 @@ func newDeviceRun(in runInput) *deviceRun {
 		groups: map[string]*groupRun{}, integ: map[ref]*Integrator{},
 		shapes: map[ref]*Shape{}, gapFrom: map[ref]time.Time{}, booked: map[ref]time.Time{},
 		status: map[string]int64{}, conn: -1,
-		read: map[ref]time.Time{},
+		read: map[ref]time.Time{}, still: map[ref]*stillCounter{},
 	}
 	for _, cp := range pl.counters {
 		r.restoreCounter(cp, states[ids[cp.input]], loc, rollover)

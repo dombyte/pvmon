@@ -14,6 +14,10 @@ import {
   upsert,
   type BlockInfo,
   type DraftObject,
+  diagnostic,
+  meterPower,
+  nettingHint,
+  reversible,
 } from './draft'
 
 const obj = (
@@ -402,5 +406,49 @@ describe('balance', () => {
     )
     expect(b.problems).toEqual(['negative', 'loads'])
     expect(b.missing).toEqual(['battery'])
+  })
+})
+
+describe('reverse and netting', () => {
+  const probe = {
+    device: 'wr1',
+    profile: 'p',
+    verified: true,
+    at: '',
+    took_ms: 1,
+    netting: 'meter',
+    netting_check: 'app',
+    blocks: [
+      { name: 'grid', role: 'grid', roles_allowed: [], channels: [{ name: 'power', value: 100 }] },
+    ],
+  }
+  const meter = (reverse?: boolean) => ({
+    kind: 'meter' as const,
+    id: 'grid',
+    body: { device: 'wr1', source: 'grid', reverse },
+    locked: false,
+  })
+
+  it('flips the probed power of a reversed meter', () => {
+    expect(meterPower(probe, meter())).toBe(100)
+    expect(meterPower(probe, meter(true))).toBe(-100)
+    expect(meterPower(undefined, meter(true))).toBeNull()
+    const env = { ...meter(), body: { source: 'grid', reverse: 'true' } }
+    expect(meterPower(probe, env)).toBe(-100)
+    expect(diagnostic(env.body)).toEqual({ source: 'grid', role: 'inverter' })
+  })
+
+  it('offers a direction only where the server accepts it', () => {
+    const block = (...channels: string[]) => ({ name: 'b', role: 'grid', roles_allowed: [], channels })
+    expect(reversible('grid', block('power', 'energy_in', 'energy_out'))).toBe(true)
+    expect(reversible('consumer', block('power'))).toBe(true)
+    expect(reversible('consumer', block('energy_in'))).toBe(false)
+    expect(reversible('pv', block('power'))).toBe(false)
+  })
+
+  it('hints only at a netting that is not in effect', () => {
+    expect(nettingHint(probe)).toBe('app')
+    expect(nettingHint({ ...probe, netting: 'app' })).toBeNull()
+    expect(nettingHint({ ...probe, netting_check: undefined })).toBeNull()
   })
 })

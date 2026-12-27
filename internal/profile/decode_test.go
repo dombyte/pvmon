@@ -259,14 +259,15 @@ func TestNeedsFollowDependencies(t *testing.T) {
 	assert.True(t, n.Has("pv1", "power"))
 	assert.True(t, n.Has("pv1", "voltage"), "product input")
 	assert.True(t, n.Has("pv", "energy_out"), "shared counter")
-	assert.False(t, n.Has("pv", "power"))
+	assert.True(t, n.Has("pv", "power"), "places the shared counter's delta")
 	assert.False(t, n.Has("pv", "total"))
 	assert.False(t, n.Has("battery", "power"))
 	assert.Equal(t, []string{"pv", "pv1"}, n.Blocks())
 	assert.True(t, Needs(nil).Has("x", "y"), "nil needs everything")
 	assert.Equal(t, [][2]string{{"pv1", "power"}}, p.Sharers("pv.energy_out"))
-	// pv.energy_out 102, pv1 105–106; status 108, 109, 202–203: small gaps are read along.
-	assert.Equal(t, []Request{{102, 8}, {202, 2}}, p.Requests(ReadRange, n))
+	// pv.power 100, pv.energy_out 102, pv1 105–106; status 108, 109, 202–203: small gaps
+	// are read along.
+	assert.Equal(t, []Request{{100, 10}, {202, 2}}, p.Requests(ReadRange, n))
 }
 
 func TestSpansSplitLargeGaps(t *testing.T) {
@@ -288,4 +289,17 @@ func TestNonFiniteIsMissing(t *testing.T) {
 		assert.False(t, p.channelValue(c, raw(s)).Valid, s)
 	}
 	assert.Equal(t, Value{Num: 5, Valid: true}, p.channelValue(c, raw("5")))
+}
+
+func TestInvertedProduct(t *testing.T) {
+	t.Parallel()
+	p := parseTestdata(t, "modbus.yaml")
+	c := p.Blocks["pv1"].Channels["power"]
+	require.NotEmpty(t, c.Product)
+	raw := Raw{Words: map[int]uint16{105: 2000, 106: 30}}
+	was := p.Channels("pv1", raw)["power"]
+	require.True(t, was.Valid)
+	c.Invert = true
+	p.Blocks["pv1"].Channels["power"] = c
+	assert.InDelta(t, -was.Num, p.Channels("pv1", raw)["power"].Num, 0)
 }

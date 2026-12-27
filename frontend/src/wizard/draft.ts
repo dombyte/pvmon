@@ -332,9 +332,32 @@ export interface Proposal {
 const topRoles = ['grid', 'battery', 'pv', 'backup']
 
 /** The power of a block in a probe, null without a value. */
-export function blockPower(probe: ProbeResult | undefined, block: string): number | null {
+function blockPower(probe: ProbeResult | undefined, block: string): number | null {
   const b = probe?.blocks.find((x) => x.name === block)
   return b?.channels.find((c) => c.name === 'power')?.value ?? null
+}
+
+/** Values from env arrive as strings. */
+export const isReversed = (m: DraftObject) => String(m.body.reverse) === 'true'
+
+/** The power of a meter; the probe reads the device, so `reverse` is applied here. */
+export function meterPower(probe: ProbeResult | undefined, m: DraftObject): number | null {
+  const p = blockPower(probe, String(m.body.source))
+  return p !== null && isReversed(m) ? -p : p
+}
+
+/** Only grid and consumer meters have a direction, of both counters or of neither. */
+export function reversible(role: string, block: BlockInfo): boolean {
+  return (
+    (role === 'grid' || role === 'consumer') &&
+    block.channels.includes('energy_in') === block.channels.includes('energy_out')
+  )
+}
+
+/** The netting the counters suggest for a grid meter's device, when it is not in effect. */
+export function nettingHint(probe: ProbeResult | undefined): 'app' | 'meter' | null {
+  const check = probe?.netting_check
+  return (check === 'app' || check === 'meter') && check !== probe?.netting ? check : null
 }
 
 /** A PV string: its power is computed from voltage and current. */
@@ -422,6 +445,13 @@ export function proposeMeters(
   return { proposals, demote }
 }
 
+/** A grid meter turned diagnostic; only grid and consumer meters have a direction. */
+export function diagnostic(grid: Body): Body {
+  const body: Body = { ...grid, role: 'inverter' }
+  delete body.reverse
+  return body
+}
+
 /** The role of a new grid block: grid, inverter (diagnostic), consumer, or none. */
 function gridRole(
   b: BlockInfo,
@@ -440,7 +470,7 @@ function gridRole(
       : freeID(`${String(grid.body.device)}-grid`, 'meter', rest)
     return {
       role: 'grid',
-      demote: { from: grid.id, meter: { ...grid, id, body: { ...grid.body, role: 'inverter' } } },
+      demote: { from: grid.id, meter: { ...grid, id, body: diagnostic(grid.body) } },
     }
   }
   if (b.roles_allowed.includes('inverter')) return { role: 'inverter' }

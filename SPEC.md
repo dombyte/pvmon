@@ -461,7 +461,7 @@ The config always wins. A model variant that behaves differently gets its own pr
 
 When the counters become too coarse, the device switches to method 2 and logs it once. Solis 0.1 kWh dailies and 0.01 kWh meter totals are coarse counters. They rarely move between 5 s polls. They step at *different* polls. Method 1 would then book both sides.
 
-The difference of the two counters stays the exact net over a long span. Once each day, the app compares this difference with the net of its own totals and logs the drift. An automatic correction will be built only if measurements show that it is necessary.
+The difference of the two counters stays the exact net over a long span. At the change of the local day, the app compares this difference with the net that it booked and logs the drift. These sums are only in memory, so a restart starts them again. An automatic correction will be built only if measurements show that it is necessary.
 
 **State.** With `app`, the device counters are inputs. They are the hidden series `grid_import_raw` and `grid_export_raw` (`series.hidden = 1`). They have their own `counter_state` and the counter rules of 5.3. They have no buckets. Pvmon commits them in the same transaction as the netted `energy_in` and `energy_out` buckets.
 
@@ -581,7 +581,7 @@ CREATE TABLE counter_state (
 CREATE TABLE status_event (
   device_id TEXT NOT NULL, register TEXT NOT NULL, at INTEGER NOT NULL,
   code INTEGER NOT NULL,                 -- raw code; level and texts from the profile
-  PRIMARY KEY (device_id, register, at)  -- register "@connection": 0 online, 1 offline, 2 stopped
+  PRIMARY KEY (device_id, register, at)  -- register "@connection": 0 online, 1 offline, 2 stopped, 3 stale
 ) WITHOUT ROWID;
 
 CREATE TABLE carry (
@@ -788,7 +788,7 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
 - Health per device is one of these values:
   - `online`
   - `offline` (no successful poll for 3 intervals)
-  - `stale` (the device answers, but values are frozen: an energy counter is unchanged for 2 h while PV power > 0)
+  - `stale` (the device answers, but values are frozen). A PV counter is unchanged for 2 h, and the PV power in that time is at least 2 counter resolutions (at least 20 Wh). An outage or a restart starts the 2 h again
   - `unconfigured`
 - `GET /health` answers 200 with `ok` or `degraded`. `degraded` means a device is offline or a component is recovering. It answers 503 in these cases:
   - a required part failed
@@ -884,7 +884,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
   - `blocks` (per meter: `meter`, `label`, `role`, `block`, `channels[{name, key, unit}]`; the keys are for `/ws`)
 - `GET /api/v1/devices/{id}/status?start=&end=` answers `{ "events": [ { "register", "at", "code", "level", "texts": [{ "de", "en" }] } ] }`. It lists the changes in the range, newest first, at most 1000. After them it lists the change of each register that was active at `start`. The default range is the last 90 days.
 - The service evaluates levels and texts with the current profile.
-- The register `@connection` carries the connection. Its levels are `ok` (online), `offline` and `none` (pvmon stopped). It has no texts.
+- The register `@connection` carries the connection. Its levels are `ok` (online), `fault` (stale), `offline` and `none` (pvmon stopped). It has no texts.
 - `GET /api/v1/status?start=&end=` answers `{ "devices": [ { "id", "changes": [ { "at", "level" } ] } ] }`. For each device it lists the generic level (`ok`, `notice`, `fault`, `offline`, `none`), oldest first, only where it changes. The first entry is the level active at `start`.
 - The generic level is `offline` or `none` from the connection. Otherwise it is the worst level of the status registers.
 - The API never returns addresses or credentials.
@@ -1221,7 +1221,7 @@ defineWidget({
 2. **Device:** choose a built-in profile from a searchable list or enter the path of a local profile file.
 3. **Connection:** the profile limits the choice (Modbus TCP or RTU, or HTTP; a local file allows all). A stored connection can be shared. The poll interval is the site's unless the device sets its own. "Test" shows normalised live values before saving; try unit IDs.
 4. **Meters, hierarchy and categories:** pvmon proposes meters from the profile (hybrid inverter → PV strings, battery, grid, backup). If a dedicated meter exists, it proposes it as `grid`, and the inverter grid channel becomes diagnostic. Each consumer gets a category and a parent.
-5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per meter. This step also runs the netting check for grid meters.
+5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per grid or consumer meter in step 4. It sets `meters.<id>.reverse`, which swaps `energy_in` and `energy_out` and inverts `power`. It does not change stored data. This step also shows the netting check for grid meters.
 6. **Save:** to the DB layer, as one revision. More devices can join the draft first, because a save needs exactly one grid meter. File-owned objects are locked and marked. `pvmon config export` produces the matching YAML at any time.
 
 Steps 2 to 6 are the four steps of "Add device" under Settings. The first start links to it. A stored device is edited in its row of the device list.
@@ -1266,7 +1266,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
   - `offline`: fault during daylight after `status.offline_after`, notice at night
   - `stale`: fault
 - The collector stores a status change as `status_event` only on change, with the raw code. Level and texts come from the profile at read time, so a profile fix also corrects the history. A collector restores the last stored code per register at start, so a restart stores nothing unchanged.
-- The collector stores the connection of each device in the same way under the register `@connection` (online, offline, and stopped when pvmon stops polling). The status page therefore shows offline times, and shows the time that pvmon did not run as no data.
+- The collector stores the connection of each device in the same way under the register `@connection` (online, offline, stale, and stopped when pvmon stops polling). The status page therefore shows offline times, and shows the time that pvmon did not run as no data.
 - A profile status entry may carry a `label` {de, en}. It is the register name on the device page. Status keys are identifiers (`[a-z][a-z0-9_]*`).
 - Notifications: browser notifications only (section 11.12). Webhooks and MQTT come later through the `export` interface.
 
