@@ -34,6 +34,17 @@ export function levelColor(l: StatusLevel | null): string {
   }
 }
 
+/**
+ * The fill of a day bar or legend mark. Warning and fault also differ by their pattern,
+ * so that colour is not the only cue.
+ */
+export function levelFill(l: StatusLevel | null): string {
+  const angle = l === 'notice' ? 45 : l === 'fault' ? 0 : null
+  if (angle === null) return levelColor(l)
+  const c = levelColor(l)
+  return `repeating-linear-gradient(${angle}deg, ${c} 0 3px, color-mix(in srgb, ${c} 45%, transparent) 3px 5px)`
+}
+
 /** Days of a range of n days ending today, oldest first. */
 export function statusDays(today: LocalDate, n: number): LocalDate[] {
   return Array.from({ length: n }, (_, i) => addDays(today, i + 1 - n))

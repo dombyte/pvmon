@@ -1156,7 +1156,7 @@ defineWidget({
 
 **Rules (MUST):**
 
-- The style is modern and calm: flat neutral surfaces, one soft shadow (`0 1px 2px`), 1 px hairline borders. Colour is in marks, icons and bars. Do not use gloss, highlights, bevels, inner shadows, gradients on controls or bars, or stacked shadows. The one exception is the hatched bar of a compared period in reports.
+- The style is modern and calm: flat neutral surfaces, one soft shadow (`0 1px 2px`), 1 px hairline borders. Colour is in marks, icons and bars. Do not use gloss, highlights, bevels, inner shadows, gradients on controls or bars, or stacked shadows. The exceptions are the hatched bar of a compared period in reports and the striped status bars of warning and fault.
 - Cards and the sidebar are opaque. Only the bottom navigation is translucent (`backdrop-filter`), and it is opaque with `prefers-reduced-transparency`.
 - **Rounded containers never get a coloured border.** Colour accents are flat fills or straight, inset lines.
 - Use colours only from tokens, never hex in components. Use role colours for marks and icons, not for body text.
@@ -1215,7 +1215,7 @@ defineWidget({
 - Give charts an accessible summary and a table view.
 - Primary controls have touch targets of at least 44 px.
 - Turn motion off with `prefers-reduced-motion`.
-- Never use colour as the only carrier of meaning (put labels next to every bar segment).
+- Never use colour as the only carrier of meaning (put labels next to every bar segment). A warning day bar has diagonal stripes, a fault day bar has horizontal stripes. The legend shows the same.
 
 ### 11.14 Setup and settings flow
 
