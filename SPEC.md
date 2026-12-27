@@ -143,7 +143,7 @@ Configuration has two layers with one schema. The first layer is `config.yaml` (
 | `storage.path` | `./data/pvmon.db` | database file |
 | `storage.retention` | `10y` | the single retention for all time-dependent data |
 | `storage.backup_interval` / `storage.max_backups` | `24h` / `3` | online backups |
-| `status.offline_after` | `15m` | daytime offline duration that counts as fault |
+| `status.offline_after` | `15m` | offline time of a `critical` meter before `/health` answers 503 |
 
 **Logging settings:**
 
@@ -1263,7 +1263,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
 
 - Profiles map device codes to `ok` / `notice` / `fault` with texts in de and en.
 - App-level states per device:
-  - `offline`: fault during daylight after `status.offline_after`, notice at night
+  - `offline`: shown as `offline` at any time of day. `status.offline_after` applies only to `/health` (8.2)
   - `stale`: fault
 - The collector stores a status change as `status_event` only on change, with the raw code. Level and texts come from the profile at read time, so a profile fix also corrects the history. A collector restores the last stored code per register at start, so a restart stores nothing unchanged.
 - The collector stores the connection of each device in the same way under the register `@connection` (online, offline, stale, and stopped when pvmon stops polling). The status page therefore shows offline times, and shows the time that pvmon did not run as no data.
