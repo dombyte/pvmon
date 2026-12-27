@@ -4,6 +4,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CalendarDays, Check, ChevronDown, Download } from '@lucide/vue'
 import { useLayout } from '@/layout/mode'
+import { useSiteStore } from '@/stores/site'
 import Page from '@/components/Page.vue'
 import SelectField from '@/components/select/SelectField.vue'
 import DateRangeField from '@/components/date/DateRangeField.vue'
@@ -24,6 +25,7 @@ import { useReport } from '@/reports/useReport'
 
 const { t, locale } = useI18n()
 const lang = computed(() => locale.value as Lang)
+const site = useSiteStore()
 const { today, query, report, error, update, download, downloading, downloadError } = useReport(
   () => locale.value,
 )
@@ -78,6 +80,16 @@ const compareOptions = computed(() => compares.map((c) => ({ value: c, label: co
 const compare = computed<Compare>({
   get: () => query.value?.compare ?? 'last_year',
   set: (c) => update({ compare: c }),
+})
+/** Why the whole report is empty: nothing stored yet, or all of it is later. */
+const noData = computed(() => {
+  const since = site.model?.data_since
+  const total = report.value?.summary.total
+  // data_since is from the last load of the site: figures in the report win.
+  if (!total || total.pv_kwh != null || total.consumption_kwh != null) return null
+  if (!query.value || since === undefined) return null
+  if (since === null) return t('reports.noData')
+  return query.value.to < since ? t('reports.beforeData', { date: day(since) }) : null
 })
 const maxDays = 12
 /** The days and meters the report misses or estimates, for the data quality popover. */
@@ -195,6 +207,7 @@ const note = computed<QualityNote | undefined>(() => {
       {{ t(error) }}
     </p>
     <template v-if="report">
+      <p v-if="noData" class="rounded-control bg-tile p-3 text-sm" role="status">{{ noData }}</p>
       <p v-if="report.today_excluded" class="text-sm text-ink-2">
         {{ t('reports.todayExcluded') }}
       </p>

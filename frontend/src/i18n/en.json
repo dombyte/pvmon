@@ -358,7 +358,9 @@
     "export": "Export",
     "comparedTo": "compared with",
     "before": "before {value}",
-    "noCompareData": "No data for the compared period {range}."
+    "noCompareData": "No data for the compared period {range}.",
+    "beforeData": "No data in this period. Data starts {date}.",
+    "noData": "No data yet. A report covers finished days only."
   },
   "date": {
     "prevMonth": "Previous month",
