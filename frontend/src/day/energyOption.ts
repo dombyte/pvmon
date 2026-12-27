@@ -85,6 +85,8 @@ export function sourcesOption(
   const data = keys.map((k) => hours.map((_, i) => kwh(at(i, k))))
   return {
     ...base(hours.map((h) => h.time), x, animate, rows),
+    // Changed bars grow again from zero (useChart); any other update is instant.
+    animationDurationUpdate: 0,
     series: keys.map((k, n) => ({
       type: 'bar',
       name: names[k],

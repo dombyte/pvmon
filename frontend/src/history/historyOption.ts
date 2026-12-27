@@ -94,6 +94,8 @@ export function historyOption(
       : stackGrowth([points.map((p) => barValue(p, k, keys))], 0)
   return {
     animation: animate,
+    // Changed bars grow again from zero (useChart); any other update is instant.
+    animationDurationUpdate: 0,
     grid: { ...margins(x.axisRight), top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
     // An incomplete period carries the same "*" as the energy table.
     xAxis: { type: 'category', data: points.map((p) => x.axis(p) + (p.missing.length ? '*' : '')) },

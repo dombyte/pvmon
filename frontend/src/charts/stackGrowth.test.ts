@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { drawMs, stackGrowth } from './stackGrowth'
+import { drawMs, regrows, stackGrowth } from './stackGrowth'
 
 const timing = (stack: (number | null)[][], i: number) =>
   stack.map((_, n) => {
@@ -34,5 +34,31 @@ describe('stackGrowth', () => {
       [0, 0],
       [0, 0],
     ])
+  })
+})
+
+describe('regrows', () => {
+  const chart = (labels: string[], data: unknown[], update: number | undefined = 0) => ({
+    animationDurationUpdate: update,
+    xAxis: { data: labels },
+    series: [{ name: 'PV', data }],
+  })
+  const before = chart(['1', '2', '3'], [1, 2, null])
+
+  it.each([
+    ['another range', chart(['4', '5', '6'], [1, 2, null]), true],
+    ['other values in two columns', chart(['1', '2', '3'], [2, 3, null]), true],
+    ['fewer columns', chart(['1'], [1]), true],
+    ['live data in one column', chart(['1', '2', '3'], [1, 2, 3]), false],
+    ['only the look of an item', chart(['1', '2', '3'], [{ value: 1 }, { value: 2 }, null]), false],
+    ['a chart that animates its updates', chart(['4', '5', '6'], [4, 5, 6], 300), false],
+  ])('%s', (_, after, want) => {
+    expect(regrows(before, after)).toBe(want)
+  })
+
+  it('grows one column into an empty chart, and leaves the first draw to ECharts', () => {
+    const none = chart(['1', '2', '3'], [null, null, null])
+    expect(regrows(none, chart(['1', '2', '3'], [null, 5, null]))).toBe(true)
+    expect(regrows(null, before)).toBe(false)
   })
 })
