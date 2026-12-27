@@ -50,7 +50,7 @@ const toggleText = computed(() => (prefs.sidebarMini ? t('nav.expand') : t('nav.
         <span v-if="!prefs.sidebarMini" aria-hidden="true">{{ toggleText }}</span>
       </button>
     </aside>
-    <main class="min-w-0 flex-1 overflow-y-auto">
+    <main class="relative min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
       <slot />
     </main>
   </div>

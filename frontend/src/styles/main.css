@@ -193,6 +193,15 @@ dialog.bottom-sheet::backdrop {
   background: rgb(0 0 0 / 0.3);
 }
 
+/* Only the top dialog scrolls: the page and a dialog under it stay still (spec 11.3). */
+body:has(dialog[open]) main,
+dialog:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  overscroll-behavior: contain;
+}
+
 /* A hidden chart series in a legend toggle. */
 .toggle-off {
   color: var(--ink-2);
