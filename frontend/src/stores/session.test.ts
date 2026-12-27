@@ -22,4 +22,14 @@ describe('session store', () => {
     await session.load()
     expect(remove).toHaveBeenCalledWith('pvmon-api')
   })
+
+  it('deletes them on the first load when reading is private and nobody is logged in', async () => {
+    setActivePinia(createPinia())
+    const remove = vi.fn(async () => true)
+    vi.stubGlobal('caches', { delete: remove })
+    const me = { user: null, public_read: false, setup_required: false }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(me))))
+    await useSessionStore().load()
+    expect(remove).toHaveBeenCalledWith('pvmon-api')
+  })
 })
