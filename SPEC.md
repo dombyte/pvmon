@@ -581,7 +581,7 @@ CREATE TABLE counter_state (
 CREATE TABLE status_event (
   device_id TEXT NOT NULL, register TEXT NOT NULL, at INTEGER NOT NULL,
   code INTEGER NOT NULL,                 -- raw code; level and texts from the profile
-  PRIMARY KEY (device_id, register, at)  -- register "@connection": 0 online, 1 offline, 2 stopped
+  PRIMARY KEY (device_id, register, at)  -- register "@connection": 0 online, 1 offline, 2 stopped, 3 stale
 ) WITHOUT ROWID;
 
 CREATE TABLE carry (
@@ -788,7 +788,7 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
 - Health per device is one of these values:
   - `online`
   - `offline` (no successful poll for 3 intervals)
-  - `stale` (the device answers, but values are frozen: an energy counter is unchanged for 2 h while PV power > 0)
+  - `stale` (the device answers, but values are frozen). A PV counter is unchanged for 2 h, and the PV power in that time is at least 2 counter resolutions (at least 20 Wh). An outage or a restart starts the 2 h again
   - `unconfigured`
 - `GET /health` answers 200 with `ok` or `degraded`. `degraded` means a device is offline or a component is recovering. It answers 503 in these cases:
   - a required part failed
@@ -884,7 +884,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
   - `blocks` (per meter: `meter`, `label`, `role`, `block`, `channels[{name, key, unit}]`; the keys are for `/ws`)
 - `GET /api/v1/devices/{id}/status?start=&end=` answers `{ "events": [ { "register", "at", "code", "level", "texts": [{ "de", "en" }] } ] }`. It lists the changes in the range, newest first, at most 1000. After them it lists the change of each register that was active at `start`. The default range is the last 90 days.
 - The service evaluates levels and texts with the current profile.
-- The register `@connection` carries the connection. Its levels are `ok` (online), `offline` and `none` (pvmon stopped). It has no texts.
+- The register `@connection` carries the connection. Its levels are `ok` (online), `fault` (stale), `offline` and `none` (pvmon stopped). It has no texts.
 - `GET /api/v1/status?start=&end=` answers `{ "devices": [ { "id", "changes": [ { "at", "level" } ] } ] }`. For each device it lists the generic level (`ok`, `notice`, `fault`, `offline`, `none`), oldest first, only where it changes. The first entry is the level active at `start`.
 - The generic level is `offline` or `none` from the connection. Otherwise it is the worst level of the status registers.
 - The API never returns addresses or credentials.
@@ -1266,7 +1266,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
   - `offline`: fault during daylight after `status.offline_after`, notice at night
   - `stale`: fault
 - The collector stores a status change as `status_event` only on change, with the raw code. Level and texts come from the profile at read time, so a profile fix also corrects the history. A collector restores the last stored code per register at start, so a restart stores nothing unchanged.
-- The collector stores the connection of each device in the same way under the register `@connection` (online, offline, and stopped when pvmon stops polling). The status page therefore shows offline times, and shows the time that pvmon did not run as no data.
+- The collector stores the connection of each device in the same way under the register `@connection` (online, offline, stale, and stopped when pvmon stops polling). The status page therefore shows offline times, and shows the time that pvmon did not run as no data.
 - A profile status entry may carry a `label` {de, en}. It is the register name on the device page. Status keys are identifiers (`[a-z][a-z0-9_]*`).
 - Notifications: browser notifications only (section 11.12). Webhooks and MQTT come later through the `export` interface.
 

@@ -47,10 +47,19 @@ func (n Needs) add(p *Profile, block, name string) {
 		n.addRef(p, r)
 	}
 	if c.Derive != "" {
-		n.addRef(p, c.Of)
-		for _, s := range p.Sharers(c.Of) {
-			n.add(p, s[0], s[1])
-		}
+		n.addShare(p, c.Of)
+	}
+}
+
+// addShare adds a shared counter, the power that places its delta in time and the weight
+// channel of every block sharing it.
+func (n Needs) addShare(p *Profile, of string) {
+	n.addRef(p, of)
+	if b, _, ok := ChannelRef(of); ok {
+		n.add(p, b, "power")
+	}
+	for _, s := range p.Sharers(of) {
+		n.add(p, s[0], s[1])
 	}
 }
 

@@ -536,7 +536,6 @@ Gaps between this document and the repository:
   - Missing: no "reverse direction" per meter. pvmon has no config key to flip the sign of a meter.
   - Missing: the setup has no netting check (SPEC.md section 11.14, step 5).
 - **CLI.** `data exclude` and `data swap` (SPEC.md section 13) are not built.
-- **Device health.** `stale` (SPEC.md section 8.2) is not detected yet.
 
 Known limits. These are accepted:
 

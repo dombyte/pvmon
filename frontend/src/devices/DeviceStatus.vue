@@ -67,6 +67,7 @@ const levels = computed(() => registerDays(events.value, shown.value, days.value
 function message(e: StatusEvent): string {
   if (e.register === connectionRegister) {
     if (e.level === 'ok') return t('status.online')
+    if (e.level === 'fault') return t('devices.state.stale')
     return e.level === 'offline' ? t('status.level.offline') : t('status.stopped')
   }
   const texts = (e.texts ?? []).map((x) => x[lang.value] ?? x.en ?? '').join(', ')

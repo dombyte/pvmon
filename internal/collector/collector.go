@@ -322,10 +322,7 @@ func (c *Collector) saveStatus(ctx context.Context, events []storage.StatusEvent
 // returns the connection event to store when it differs from the stored one.
 func (c *Collector) reportDevice(r *deviceRun, now time.Time, err error,
 ) (storage.StatusEvent, bool) {
-	state, code := health.DeviceOnline, storage.ConnectionOnline
-	if r.failed && (r.lastOK.IsZero() || now.Sub(r.lastOK) > staleAfter(r.dev.Interval)) {
-		state, code = health.DeviceOffline, storage.ConnectionOffline
-	}
+	state, code := r.health(now)
 	if state != r.state {
 		r.state = state
 		c.logState(r, err)
@@ -341,6 +338,10 @@ func (c *Collector) logState(r *deviceRun, err error) {
 		c.d.Log.Info().Str("device", r.dev.ID).Msg("device online")
 		return
 	}
+	if r.state == health.DeviceStale {
+		c.d.Log.Warn().Str("device", r.dev.ID).Msg("device stale: a PV counter does not move")
+		return
+	}
 	e := c.d.Log.Warn().Str("device", r.dev.ID).Err(err)
 	if errors.Is(err, modbus.ErrIllegalAddress) {
 		e = e.Str("hint", "the device refused a register; try read: direct for this device")
@@ -351,7 +352,7 @@ func (c *Collector) logState(r *deviceRun, err error) {
 func (c *Collector) updateState() {
 	state := health.Healthy
 	for _, r := range c.devs {
-		if r.state != health.DeviceOnline {
+		if r.state != health.DeviceOnline && r.state != health.DeviceStale {
 			state = health.Recovering
 		}
 	}

@@ -36,6 +36,11 @@ Many gateways and RS485 buses can answer only one request at a time.
 - Increase the poll interval.
 - Make sure that no other program reads the device.
 
+## A device has the state `stale`
+
+The device answers, but a PV counter did not move for 2 hours while the PV power was high
+enough to move it. Restart the device or its data logger.
+
 ## Import and export are higher than on the utility meter
 
 Refer to [Grid netting](/concepts/netting).

@@ -51,6 +51,7 @@ func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollRes
 		from[cp.ref] = baseAt
 	}
 	r.noteOutage(at)
+	r.watchStale(vals, at)
 	c.logDrift(r, at)
 	r.addPower(vals, at)
 	b := &booking{
