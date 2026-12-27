@@ -72,7 +72,6 @@
   "common": {
     "done": "Done",
     "close": "Close",
-    "confirm": "{action} – sure?",
     "loading": "Loading"
   },
   "overview": {
@@ -436,7 +435,8 @@
       "last": "The last user cannot be deleted.",
       "add": "Add user",
       "addSubmit": "Add",
-      "taken": "The name is already taken."
+      "taken": "The name is already taken.",
+      "confirmDelete": "Delete user “{name}”?"
     },
     "tokens": {
       "title": "API tokens",
@@ -453,7 +453,8 @@
       "add": "New token",
       "name": "Name",
       "expiry": "Expires after",
-      "create": "Create"
+      "create": "Create",
+      "confirmRevoke": "Revoke token “{name}”?"
     },
     "audit": {
       "title": "Audit log (30 days)",
@@ -487,7 +488,8 @@
     },
     "devices": {
       "count": "{n} device | {n} devices",
-      "remove": "Remove device"
+      "remove": "Remove device",
+      "confirmRemove": "Remove device “{name}”?"
     },
     "app": {
       "notifications": "Fault notifications",

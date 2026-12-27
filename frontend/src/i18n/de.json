@@ -72,7 +72,6 @@
   "common": {
     "done": "Fertig",
     "close": "Schließen",
-    "confirm": "{action} – sicher?",
     "loading": "Wird geladen"
   },
   "overview": {
@@ -436,7 +435,8 @@
       "last": "Der letzte Benutzer kann nicht gelöscht werden.",
       "add": "Benutzer hinzufügen",
       "addSubmit": "Hinzufügen",
-      "taken": "Der Name ist schon vergeben."
+      "taken": "Der Name ist schon vergeben.",
+      "confirmDelete": "Benutzer „{name}“ löschen?"
     },
     "tokens": {
       "title": "API-Tokens",
@@ -453,7 +453,8 @@
       "add": "Neuer Token",
       "name": "Name",
       "expiry": "Läuft ab nach",
-      "create": "Erstellen"
+      "create": "Erstellen",
+      "confirmRevoke": "Token „{name}“ widerrufen?"
     },
     "audit": {
       "title": "Audit-Log (30 Tage)",
@@ -487,7 +488,8 @@
     },
     "devices": {
       "count": "{n} Gerät | {n} Geräte",
-      "remove": "Gerät entfernen"
+      "remove": "Gerät entfernen",
+      "confirmRemove": "Gerät „{name}“ entfernen?"
     },
     "app": {
       "notifications": "Benachrichtigung bei Störungen",

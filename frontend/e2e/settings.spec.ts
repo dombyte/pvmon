@@ -89,7 +89,7 @@ test('the new token shows once and passwords are typed twice', async ({ page }) 
   await expect(page.getByText('pvm_n3w_s3cr3tvalue')).toBeVisible()
   const revoke = page.getByRole('button', { name: 'Widerrufen' })
   await revoke.click()
-  await expect(page.getByRole('button', { name: 'Widerrufen – sicher?' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Token „home-assistant“ widerrufen?' })).toBeVisible()
 
   await page.getByLabel('Passwort', { exact: true }).fill(shortPassword)
   await page.getByLabel('Passwort wiederholen').fill('different')

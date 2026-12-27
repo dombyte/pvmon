@@ -203,6 +203,7 @@ async function exportConfig(): Promise<void> {
               v-if="!d.locked"
               class="self-start"
               :label="t('settings.devices.remove')"
+              :question="t('settings.devices.confirmRemove', { name: d.id })"
               @confirm="w.remove(d.id)"
             />
           </div>
