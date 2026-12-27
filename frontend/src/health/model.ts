@@ -10,7 +10,8 @@ const levels: [number, Level][] = [
   [60, 'patchy'],
 ]
 const hundred = 100
-const barCount = 5
+/** Lowest percentage of each bar of the icon. */
+const barMins = [1, 40, 60, 80, 95]
 
 export interface Quality {
   /** Measured and estimated share together; null while no slot is expected. */
@@ -82,10 +83,7 @@ export function summarize(r: QualityResponse): Quality {
   }
 }
 
-/** How full each of the rising bars of the icon is (0–100). */
-export function barFill(percent: number | null): number[] {
-  const step = hundred / barCount
-  return Array.from({ length: barCount }, (_, i) =>
-    Math.max(0, Math.min(hundred, (((percent ?? 0) - i * step) / step) * hundred)),
-  )
+/** How many of the five rising bars of the icon are on: whole bars, matching the levels. */
+export function barsOn(percent: number | null): number {
+  return barMins.filter((min) => (percent ?? 0) >= min).length
 }

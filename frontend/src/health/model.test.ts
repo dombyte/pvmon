@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { barFill, levelOf, slotSpan, summarize } from './model'
+import { barsOn, levelOf, slotSpan, summarize } from './model'
 
 const series = (meter: string, measured: number, estimated: number, missing: number) => ({
   meter,
@@ -54,8 +54,8 @@ describe('summarize', () => {
     expect(slotSpan(240)).toEqual({ days: 2.5 })
   })
 
-  it('fills the bars one after the other', () => {
-    expect(barFill(74)).toEqual([100, 100, 100, 70, 0])
-    expect(barFill(null)).toEqual([0, 0, 0, 0, 0])
+  it('turns whole bars on, as many as the quality earns', () => {
+    const percents = [100, 95, 94, 80, 79, 60, 59, 40, 39, 1, 0, null]
+    expect(percents.map(barsOn)).toEqual([5, 5, 4, 4, 3, 3, 2, 2, 1, 1, 0, 0])
   })
 })
