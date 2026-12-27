@@ -83,6 +83,43 @@ test('the data quality popover', async ({ page }) => {
   expect(axe.violations.map((v) => v.id)).toEqual([])
 })
 
+test('a phone sheet keeps its handle, locks the page and closes with a swipe', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'compact layout only')
+  await page.setViewportSize({ width: 412, height: 600 })
+  await mockServer(page, setups.r4!)
+  await page.goto('/')
+  const opener = page.getByRole('button', { name: /Datenqualität/ })
+  const sheet = page.getByRole('dialog', { name: 'Datenqualität' })
+  await expect(opener).toBeVisible()
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] })
+  const swipe = async (from: number, to: number) => {
+    await touch('touchStart', from)
+    for (let i = 1; i <= 10; i++) await touch('touchMove', from + ((to - from) * i) / 10)
+    await touch('touchEnd')
+  }
+  const scrolled = () =>
+    page.evaluate(() => [document.documentElement.scrollTop, document.querySelector('main')!.scrollTop])
+
+  await opener.tap()
+  await expect(sheet.getByText('Zuletzt')).toBeAttached()
+  await swipe(500, 150)
+  await expect.poll(() => sheet.evaluate((d) => d.scrollTop)).toBeGreaterThan(0)
+  await swipe(500, 150)
+  expect(await scrolled()).toEqual([0, 0])
+  const top = async () => (await sheet.boundingBox())!.y
+  const handle = sheet.locator('.grab')
+  expect((await handle.boundingBox())!.y - (await top())).toBeLessThan(3)
+
+  const from = (await top()) + 20
+  await swipe(from, from + 350)
+  await expect(sheet).toBeHidden()
+  await opener.tap()
+  await expect(sheet).toBeInViewport()
+  await expect.poll(top).toBeCloseTo(from - 20, 0)
+})
+
 test('trend pins a day with its links', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the trend chart is a desktop widget')
   await mockServer(page, setups.r4!)

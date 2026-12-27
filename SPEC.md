@@ -1044,7 +1044,7 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
 - **Desktop:** the sidebar is 232 px wide and has the full viewport height. It shows the logo ring and name, the navigation and, at the bottom, a button that collapses it to 72 px with icons only (per browser). Only the content area scrolls. Content is at most 1600 px wide and centered.
 - The **phone variant of the flow** applies only when the pointer is coarse **and** the width is below 768 px. Tablets get the desktop components in the compact shell.
 - The header has the data quality button at its right: five rising bars for the percentage of expected 15-minute values (`GET /api/v1/quality`) of the days on screen, today by default. A bar is on or off, never partly filled: one bar from 1 %, then one more from 40 %, 60 %, 80 % and 95 %. Levels: excellent from 95 %, good from 80 %, patchy from 60 %, else poor. Its popover opens under the button (a bottom sheet on phones), says what the percentage covers and has lists of one row shape: each meter with "complete" or its missing and estimated time, the devices with their last poll (the only place with the online count) and the time of the newest poll. A footnote explains "estimated". Pages have no own time stamp or quality card.
-- Dialogs on phones (data quality, breakdown, history range, report period and export) are bottom sheets with a grab handle and a "Done" button. The calendar dialog is such a sheet in the whole compact layout. While a dialog is open, only the top dialog scrolls (all layouts). Wide windows show a close button.
+- Dialogs on phones (data quality, breakdown, history range, report period and export) are bottom sheets with a grab handle and a "Done" button. The calendar dialog is such a sheet in the whole compact layout. The handle stays at the top while the sheet scrolls. A swipe down on the handle or on the title closes the sheet; a short swipe moves it back. While a dialog is open, only the top dialog scrolls (all layouts). Wide windows show a close button.
 - Every page renders inside one `Page` component (padding and a header of fixed height). Page controls are in the content, never in the header. The header scrolls with the content. Cards use one `Card` component.
 - Breakpoints: 768 px (compact), 1024 px (two-column cards), 1280 px (two columns on the overview). Cards in one row have the same columns and height. A card that is alone in its row uses the full width.
 
@@ -1117,6 +1117,7 @@ defineWidget({
 - Motion is short and subtle. It is off with `prefers-reduced-motion`. These motions exist:
   - pages fade in
   - popups and dialogs rise in
+  - a swiped sheet follows the finger, then slides out or back
   - changed live values slide in (compact layout only)
   - flow dots run faster with more power
   - balance bars ease to their new share

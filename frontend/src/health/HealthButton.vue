@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SheetDone from '@/components/SheetDone.vue'
+import SheetHandle from '@/components/SheetHandle.vue'
 import { useLayout } from '@/layout/mode'
 // The data quality of the page, top right (spec 11.6): five rising bars for the
 // share of the expected 15-minute values, and a popover with the details.
@@ -219,8 +220,13 @@ const sections = computed(() =>
       @click.self="close"
       @close="closed"
     >
+      <SheetHandle v-if="phone" />
       <div v-if="open" class="flex flex-col gap-3 p-4">
-        <div class="sticky top-0 z-10 -m-4 mb-0 flex items-center justify-between bg-card-solid p-4 pb-1">
+        <!-- Below the handle, which is 13 px high. -->
+        <div
+          class="sticky z-10 -m-4 mb-0 flex items-center justify-between bg-card-solid p-4 pb-1"
+          :class="phone ? 'top-[13px]' : 'top-0'"
+        >
           <h2 class="text-lg font-semibold">{{ t('health.title') }}</h2>
           <button
             v-if="!phone"
