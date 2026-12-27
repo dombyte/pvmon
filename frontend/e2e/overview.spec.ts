@@ -120,6 +120,36 @@ test('a phone sheet keeps its handle, locks the page and closes with a swipe', a
   await expect.poll(top).toBeCloseTo(from - 20, 0)
 })
 
+test('a phone sheet that fits leaves no swipe to the page', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'compact layout only')
+  // Tall from the start: a resize under an open sheet would race the swipes.
+  await page.setViewportSize({ width: 412, height: 1200 })
+  await mockServer(page, setups.r4!)
+  await page.goto('/')
+  await page.getByRole('button', { name: /Datenqualität/ }).tap()
+  const sheet = page.getByRole('dialog', { name: 'Datenqualität' })
+  await expect(sheet.getByText('Zuletzt')).toBeAttached()
+  await page.waitForLoadState('networkidle')
+  // The premise: nothing to scroll, so overscroll-behavior does not hold the swipe.
+  await expect.poll(() => sheet.evaluate((d) => d.scrollHeight - d.clientHeight)).toBe(0)
+  await page.evaluate(() => {
+    const seen: boolean[] = []
+    Object.assign(window, { seen })
+    window.addEventListener('touchmove', (e) => seen.push(e.defaultPrevented))
+  })
+  const cdp = await page.context().newCDPSession(page)
+  const top = (await sheet.boundingBox())!.y
+  // On the sheet, then on the dimmed area above it.
+  for (const y of [top + 200, top / 2]) {
+    const at = (dy: number) => [{ x: 200, y: y - dy }]
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(80) })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  const seen = () => page.evaluate(() => (window as unknown as { seen: boolean[] }).seen)
+  await expect.poll(seen).toEqual([true, true])
+})
+
 test('trend pins a day with its links', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'the trend chart is a desktop widget')
   await mockServer(page, setups.r4!)

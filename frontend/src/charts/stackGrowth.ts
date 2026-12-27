@@ -22,3 +22,34 @@ export function stackGrowth(stack: (number | null)[][], n: number) {
     animationDuration: (i: number) => span(i).duration,
   }
 }
+
+interface Drawn {
+  animationDurationUpdate?: number
+  xAxis?: { data?: unknown[] }
+  series?: { name?: string; data?: unknown[] }[]
+}
+
+const value = (item: unknown) => (item as { value?: unknown } | null)?.value ?? item
+
+/** Label and values of each column. */
+function columns({ xAxis, series = [] }: Drawn): string[] {
+  return (xAxis?.data ?? []).map((label, i) =>
+    JSON.stringify([label, series.map((s) => [s.name, value(s.data?.[i])])]),
+  )
+}
+
+const empty = ({ series = [] }: Drawn) => series.every((s) => !s.data?.some((v) => v != null))
+
+/**
+ * True when the bars of a chart without update animation must grow from zero again: ECharts
+ * has no stagger for an update, so segments would move apart. One changed column is live
+ * data and is not worth a redraw, unless the chart was empty.
+ */
+export function regrows(before: object | null, after: object): boolean {
+  if (!before || (after as Drawn).animationDurationUpdate !== 0) return false
+  const a = columns(before)
+  const b = columns(after)
+  const length = Math.max(a.length, b.length)
+  const changed = Array.from({ length }, (_, i) => a[i] !== b[i]).filter(Boolean).length
+  return changed > (empty(before) ? 0 : 1)
+}

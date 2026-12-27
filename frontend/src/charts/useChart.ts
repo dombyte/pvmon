@@ -2,6 +2,7 @@ import type { EChartsCoreOption, EChartsType } from 'echarts/core'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useResizeObserver } from '@/composables/useResizeObserver'
+import { regrows } from './stackGrowth'
 import { chartTheme, useTokens, type Tokens } from './tokens'
 
 type Lib = typeof import('./echarts')
@@ -30,14 +31,22 @@ export function useChart(
   )
 
   const option = computed(() => build(tokens.value, !reducedMotion.value))
+  let drawn: EChartsCoreOption | null = null
   function render(): void {
-    if (chart && option.value) chart.setOption(option.value, { notMerge: true })
+    if (!chart || !option.value) return
+    // Without animation, so the old bars go at once and do not fade over the new ones.
+    if (regrows(drawn, option.value)) {
+      chart.setOption({ animation: false, series: [] }, { notMerge: true })
+    }
+    drawn = option.value
+    chart.setOption(drawn, { notMerge: true })
   }
 
   watch(
     [lib, el],
     ([l, node]) => {
       chart?.dispose()
+      drawn = null
       chart = l && node ? l.init(node, chartTheme(tokens.value), { renderer: 'svg' }) : null
       if (chart && opts.onSelect) listenSelect(chart, opts.onSelect)
       if (chart && l && opts.group) {

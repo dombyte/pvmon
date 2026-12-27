@@ -10,6 +10,7 @@ import { createAppRouter, recheckSession } from './router'
 import { usePreferencesStore } from './stores/preferences'
 import { useSessionStore } from './stores/session'
 import { useSiteStore } from './stores/site'
+import { lockPageBehindDialog } from './layout/dialogScroll'
 import { preventZoom } from './layout/noZoom'
 import { registerWorker } from './pwa/update'
 import { useVersionStore } from './stores/version'
@@ -94,3 +95,4 @@ useVersionStore().start()
 registerWorker()
 
 preventZoom(document)
+lockPageBehindDialog(document)
