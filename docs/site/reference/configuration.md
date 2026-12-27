@@ -19,7 +19,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `storage.retention` | `10y` | yes | Retention time. pvmon deletes older data |
 | `storage.backup_interval` | `24h` | yes | Interval of the backups |
 | `storage.max_backups` | `3` | yes | Number of backups that pvmon keeps |
-| `status.offline_after` | `15m` | yes | A device that is offline in daylight for longer than this time has a fault |
+| `status.offline_after` | `15m` | yes | When a meter with `critical: true` is offline for longer than this time, `/health` answers 503 |
 
 ## Log file
 
@@ -76,4 +76,6 @@ The column **UI** shows the settings that you can change in the web interface.
 | `reverse` | `false` | For a current transformer or wiring the wrong way round: swaps import and export and changes the sign of the power. Only for grid and consumer meters |
 
 A change of `reverse` does not change stored data. The values of the day of the change can
-be wrong.
+be wrong. The first reading after the change can also book one wrong amount into
+`energy_in` or `energy_out`. It stays in the lifetime total. Remove it with
+[`pvmon data exclude`](/reference/cli#correct-data).

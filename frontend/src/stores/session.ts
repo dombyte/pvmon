@@ -23,8 +23,10 @@ export const useSessionStore = defineStore('session', () => {
   function load(): Promise<void> {
     pending ??= fetchMe()
       .then(async (m) => {
-        // Logged out or expired: forget the answers the service worker kept (spec 11.11).
-        if (me.value?.user && !m.user) await globalThis.caches?.delete('pvmon-api')
+        // Logged out, or expired (also while the app was closed): forget the answers the
+        // service worker kept (spec 11.11).
+        const ended = !m.user && (me.value?.user || !m.public_read)
+        if (ended) await globalThis.caches?.delete('pvmon-api')
         me.value = m
       })
       .finally(() => {
