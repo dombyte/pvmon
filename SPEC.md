@@ -1285,14 +1285,24 @@ All commands use the same configuration and the same database. Some commands are
 | `pvmon dump --device id [--count N --interval D] [-o file]` | record a fixture | stopped |
 | `pvmon simulate [--setup R1..R7]` | run with fake transports for UI development and demos | – |
 | `pvmon import-solis --db path --map file` | import solis history before the own data of pvmon (section 7.8) | stopped |
-| `pvmon data exclude --series s --from t --to t` | mark buckets as invalid (gap) | stopped |
-| `pvmon data swap --meter m --from t --to t` | swap `energy_in`/`energy_out` (reversed CT) | stopped |
+| `pvmon data exclude --series meter/channel --from t --to t` | delete stored data of one series (gap) | stopped |
+| `pvmon data swap --meter m --from t --to t` | swap `energy_in`/`energy_out` and invert the power (reversed CT) | stopped |
 
 In this document, "solis" means an earlier monitoring application for Solis inverters. Section 17 explains what pvmon takes over from it.
 
 `user add` and `user reset-password` read the password from the first line of stdin. Example: `printf '%s\n' "$PW" | pvmon user add admin`. These commands check the password policy before the backup. `token create` prints the token once on stdout.
 
-Data correction commands print a before/after summary. They need `--yes` to write. They invalidate the affected cache keys and write an audit entry. Exit codes: 0 success, 1 failure, 2 usage error.
+Data correction commands print a before/after summary. They need `--yes` to write. They drop the derived cache and write an audit entry. Exit codes: 0 success, 1 failure, 2 usage error.
+
+`--from` is included and `--to` is not. Both are a local date or a local time on a quarter hour (`2026-03-01`, `2026-03-01T14:15`). An outage span that crosses the edge of the range:
+
+- `data exclude` deletes the whole span.
+- `data swap` refuses the range.
+
+Both commands refuse a range that pvmon cannot correct as a whole:
+
+- `--from` is before the end of carried energy (section 7.4). Carried energy has no times.
+- An edge is inside a day that `import-solis` stored as one value (section 7.8).
 
 ## 14. Operations and non-functional requirements
 
