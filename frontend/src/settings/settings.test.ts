@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SettingView } from '@/api/types'
-import { changesOf, formOf } from './settings'
+import { changesOf, formOf, shortenedRetention } from './settings'
 
 const view = (value: unknown, locked = false): SettingView => ({ value, locked, stored: false })
 const settings: Record<string, SettingView> = {
@@ -47,5 +47,21 @@ describe('settings form', () => {
     expect(changesOf(before, { ...before, 'storage.max_backups': 'x' }, settings)).toEqual({
       'storage.max_backups': 'x',
     })
+  })
+})
+
+describe('shortenedRetention', () => {
+  const before = formOf(settings)
+  const shorter = (value: string | null) =>
+    shortenedRetention(before, { 'storage.retention': value })
+
+  it('gives the new length only when data gets deleted', () => {
+    expect(shorter('1y')).toBe(31_536_000)
+    expect(shorter('1.5y')).toBe(47_304_000)
+    expect(shorter('20y')).toBeNull()
+    // Emptied: back to the default of 10 years.
+    expect(shorter(null)).toBeNull()
+    expect(shorter('nonsense')).toBeNull()
+    expect(shortenedRetention(before, {})).toBeNull()
   })
 })

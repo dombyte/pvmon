@@ -1,4 +1,5 @@
 import type { SettingView } from '@/api/types'
+import { toSeconds } from './duration'
 
 /** The settings the UI may change (spec 3), in display order, with their input kind. */
 export const settingFields = [
@@ -12,6 +13,20 @@ export const settingFields = [
 ] as const
 
 export type SettingKey = (typeof settingFields)[number]['key']
+
+/** The server default, which an emptied retention field goes back to (spec 3). */
+const defaultRetention = '10y'
+
+/**
+ * The new retention in seconds when saving `set` shortens it, so that data is deleted;
+ * null otherwise. A value that does not parse is left to the server to refuse.
+ */
+export function shortenedRetention(before: SettingForm, set: Record<string, unknown>) {
+  if (!('storage.retention' in set)) return null
+  const next = toSeconds(String(set['storage.retention'] ?? defaultRetention))
+  const old = toSeconds(String(before['storage.retention']))
+  return next !== null && old !== null && next < old ? next : null
+}
 
 /** Form values: text inputs hold strings, the switch a boolean. */
 export type SettingForm = Record<SettingKey, string | boolean>

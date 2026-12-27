@@ -417,7 +417,9 @@
       "retention": "Daten aufbewahren",
       "backupInterval": "Backup-Intervall",
       "maxBackups": "Aufbewahrte Backups",
-      "intervalHint": "Gilt für jedes Gerät ohne eigenen Wert."
+      "intervalHint": "Gilt für jedes Gerät ohne eigenen Wert.",
+      "retentionHint": "Ältere Daten werden endgültig gelöscht. Nur die Gesamtsummen bleiben.",
+      "retentionConfirm": "Daten vor dem {date} löschen"
     },
     "objects": {
       "file": "config.yaml",

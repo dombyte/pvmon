@@ -4,7 +4,7 @@
 export type Unit = 's' | 'm' | 'h' | 'd' | 'y'
 
 const seconds: Record<Unit, number> = { s: 1, m: 60, h: 3600, d: 86_400, y: 31_536_000 }
-const part = /(\d+)(y|d|h|m(?!s)|s)/g
+const part = /(\d+(?:\.\d+(?=[dy]))?)(y|d|h|m(?!s)|s)/g
 
 /** The length in seconds; null for anything else than whole parts of these units. */
 export function toSeconds(text: string): number | null {

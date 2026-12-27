@@ -417,7 +417,9 @@
       "retention": "Keep data for",
       "backupInterval": "Backup interval",
       "maxBackups": "Backups to keep",
-      "intervalHint": "Applies to every device without its own value."
+      "intervalHint": "Applies to every device without its own value.",
+      "retentionHint": "Older data is deleted permanently. Only lifetime totals remain.",
+      "retentionConfirm": "Delete data before {date}"
     },
     "objects": {
       "file": "config.yaml",
