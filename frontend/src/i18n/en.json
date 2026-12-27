@@ -573,7 +573,8 @@
       "category": "Category",
       "parent": "Inside",
       "kwp": "Peak power (kWp)",
-      "capacity": "Capacity (kWh)"
+      "capacity": "Capacity (kWh)",
+      "title": "Assignment and sizes"
     },
     "check": {
       "intro": "Every device is read once more. Do the values match what you see on the devices?",

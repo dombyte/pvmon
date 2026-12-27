@@ -573,7 +573,8 @@
       "category": "Kategorie",
       "parent": "Enthalten in",
       "kwp": "Spitzenleistung (kWp)",
-      "capacity": "Kapazität (kWh)"
+      "capacity": "Kapazität (kWh)",
+      "title": "Zuordnung und Größen"
     },
     "check": {
       "intro": "Jedes Gerät wird noch einmal gelesen. Passen die Werte zu dem, was die Geräte selbst anzeigen?",

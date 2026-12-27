@@ -192,6 +192,10 @@ function formAddress(f: DeviceForm): string {
 
 const num = (s: string) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : s)
 
+/** How a meter reads in the wizard: its label, or its ID without one. */
+export const meterName = (m: DraftObject) =>
+  typeof m.body.label === 'string' && m.body.label ? m.body.label : m.id
+
 /** Host and port of a pasted address: "http://10.0.0.5:502/x" is a host and a port. */
 export function hostPort(host: string, port: string): { host: string; port: string } {
   const bare = host
@@ -541,7 +545,7 @@ export function balance(
     if (!counted) continue
     const p = power(m)
     if (p === null) {
-      out.missing.push(m.id)
+      out.missing.push(meterName(m))
       continue
     }
     if (role === 'pv') out.pv += p
