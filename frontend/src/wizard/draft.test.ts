@@ -18,6 +18,7 @@ import {
   meterPower,
   nettingHint,
   reversible,
+  hostPort,
 } from './draft'
 
 const obj = (
@@ -450,5 +451,16 @@ describe('reverse and netting', () => {
     expect(nettingHint(probe)).toBe('app')
     expect(nettingHint({ ...probe, netting: 'app' })).toBeNull()
     expect(nettingHint({ ...probe, netting_check: undefined })).toBeNull()
+  })
+})
+
+describe('hostPort', () => {
+  it('takes host and port out of a pasted address', () => {
+    expect(hostPort(' http://192.168.1.20/x ', '502')).toEqual({ host: '192.168.1.20', port: '502' })
+    expect(hostPort('tcp://wr.lan:1502', '502')).toEqual({ host: 'wr.lan', port: '1502' })
+    expect(hostPort('fe80::1', '502')).toEqual({ host: 'fe80::1', port: '502' })
+    expect(hostPort('[fe80::1]:503', '502')).toEqual({ host: '[fe80::1]', port: '503' })
+    for (const pasted of ['http://u:p@10.0.0.5/?x#y', '10.0.0.5?x=1', '10.0.0.5#/a', '10.0.0.5:'])
+      expect(hostPort(pasted, '502')).toEqual({ host: '10.0.0.5', port: '502' })
   })
 })

@@ -108,3 +108,11 @@ test('leaving asks before typed or unsaved device entries are lost', async ({ pa
   await expect(page).toHaveURL(/section=devices/)
   expect(asked).toEqual(Array(2).fill('Ungespeicherte Änderungen verwerfen?'))
 })
+
+test('a pasted address becomes host and port', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  await page.goto('/wizard')
+  await addInverter(page, 'http://10.0.0.20:1502/')
+  await expect(page.getByLabel('Host oder IP-Adresse')).toHaveValue('10.0.0.20')
+  await expect(page.getByLabel('Port', { exact: true })).toHaveValue('1502')
+})

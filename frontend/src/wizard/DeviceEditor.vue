@@ -12,6 +12,7 @@ import {
   emptyDeviceForm,
   formOf,
   freeID,
+  hostPort,
   isValidID,
   objectsOf,
   probeChanges,
@@ -51,6 +52,8 @@ const added = ref(JSON.stringify(form.value))
 const typed = computed(() => JSON.stringify(form.value) !== added.value)
 watch(typed, (v) => emit('typed', v))
 onBeforeUnmount(() => emit('typed', false))
+/** A pasted address shows at once as the host and port that will be used. */
+const tidy = () => Object.assign(form.value, hostPort(form.value.host, form.value.port))
 const result = ref<ProbeResult | null>(null)
 const error = ref<FormError | null>(null)
 const busy = ref(false)
@@ -206,7 +209,12 @@ function apply(): void {
         class="min-[640px]:col-span-2"
       />
       <template v-if="form.transport === 'tcp'">
-        <TextField v-model="form.host" :label="t('wizard.device.host')" required />
+        <TextField
+          v-model="form.host"
+          :label="t('wizard.device.host')"
+          required
+          @change="tidy"
+        />
         <TextField v-model="form.port" type="number" :label="t('wizard.device.port')" />
       </template>
       <template v-else-if="form.transport === 'rtu'">
