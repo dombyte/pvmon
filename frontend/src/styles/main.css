@@ -171,7 +171,7 @@ body {
   color: var(--ink);
 }
 
-/* Phone dialogs rise from the bottom edge, with a grab handle (spec 11.3). */
+/* Phone dialogs rise from the bottom edge (spec 11.3); SheetHandle is their grab handle. */
 dialog.bottom-sheet.bottom-sheet {
   width: 100%;
   max-width: none;
@@ -180,17 +180,17 @@ dialog.bottom-sheet.bottom-sheet {
   border-radius: 28px 28px 0 0;
   padding-bottom: var(--safe-bottom);
 }
-dialog.bottom-sheet::before {
-  content: '';
-  display: block;
-  width: 36px;
-  height: 5px;
-  margin: 8px auto 0;
-  border-radius: 3px;
-  background: var(--fill);
-}
 dialog.bottom-sheet::backdrop {
   background: rgb(0 0 0 / 0.3);
+}
+
+/* Only the top dialog scrolls: the page and a dialog under it stay still (spec 11.3). */
+body:has(dialog[open]) main,
+dialog:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  overscroll-behavior: contain;
 }
 
 /* A hidden chart series in a legend toggle. */

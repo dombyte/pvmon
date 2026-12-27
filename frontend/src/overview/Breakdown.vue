@@ -5,6 +5,7 @@ import { X } from "@lucide/vue";
 import { formatPower, type Lang } from "@/format";
 import type { SiteModel } from "@/api/types";
 import SheetDone from "@/components/SheetDone.vue";
+import SheetHandle from "@/components/SheetHandle.vue";
 import { useLayout } from "@/layout/mode";
 import { directed, meterLabel, type Lookup, type RolePower } from "./power";
 
@@ -63,6 +64,7 @@ const dirText = computed(() => ({
     @close="emit('close')"
     @click.self="dialog?.close()"
   >
+    <SheetHandle v-if="phone" />
     <div v-if="node" class="flex flex-col gap-3 p-5">
       <div class="flex items-center justify-between gap-3">
         <h2 class="text-base font-semibold">{{ label }}</h2>

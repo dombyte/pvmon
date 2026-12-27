@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import SheetDone from '@/components/SheetDone.vue'
+import SheetHandle from '@/components/SheetHandle.vue'
 import { useLayout } from '@/layout/mode'
-// The data quality of the page, top right (spec 11.6): five rising bars that fill with the
+// The data quality of the page, top right (spec 11.6): five rising bars for the
 // share of the expected 15-minute values, and a popover with the details.
 import { RefreshCw, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -15,7 +16,7 @@ import { addDays, todayIn } from '@/format/localdate'
 import { stateColor, useStateText } from '@/devices/state'
 import { useSiteStore } from '@/stores/site'
 import {
-  barFill,
+  barsOn,
   slotSpan,
   summarize,
   type Level,
@@ -93,6 +94,7 @@ const levelText = (l: Level) =>
     poor: t('health.level.poor'),
   })[l]
 const word = computed(() => (q.value?.level ? levelText(q.value.level) : t('health.level.none')))
+const bars = computed(() => barsOn(q.value?.percent ?? null))
 const percent = computed(() =>
   q.value?.percent === null || !q.value ? '–' : `${formatNumber(q.value.percent, lang.value, 0)} %`,
 )
@@ -200,18 +202,12 @@ const sections = computed(() =>
       @click="show"
     >
       <span class="flex h-4.5 items-end gap-0.5" aria-hidden="true">
-        <!-- A fill element, not a hard-stop gradient: Safari blurs gradient stops. -->
         <span
-          v-for="(fill, i) in barFill(q?.percent ?? null)"
-          :key="i"
-          class="relative w-1.25 overflow-hidden rounded-xs bg-line"
-          :style="{ height: `${6 + i * 3}px` }"
-        >
-          <span
-            class="absolute inset-x-0 bottom-0"
-            :style="{ height: `${fill}%`, background: color }"
-          />
-        </span>
+          v-for="n in 5"
+          :key="n"
+          class="w-1.25 rounded-xs bg-line"
+          :style="{ height: `${3 + n * 3}px`, background: n <= bars ? color : undefined }"
+        />
       </span>
       <span class="text-sm font-semibold whitespace-nowrap tabular-nums">{{ percent }}</span>
     </button>
@@ -224,8 +220,13 @@ const sections = computed(() =>
       @click.self="close"
       @close="closed"
     >
+      <SheetHandle v-if="phone" />
       <div v-if="open" class="flex flex-col gap-3 p-4">
-        <div class="sticky top-0 z-10 -m-4 mb-0 flex items-center justify-between bg-card-solid p-4 pb-1">
+        <!-- Below the handle, which is 13 px high. -->
+        <div
+          class="sticky z-10 -m-4 mb-0 flex items-center justify-between bg-card-solid p-4 pb-1"
+          :class="phone ? 'top-[13px]' : 'top-0'"
+        >
           <h2 class="text-lg font-semibold">{{ t('health.title') }}</h2>
           <button
             v-if="!phone"

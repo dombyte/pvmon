@@ -5,6 +5,7 @@ import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { X } from '@lucide/vue'
 import SheetDone from '@/components/SheetDone.vue'
+import SheetHandle from '@/components/SheetHandle.vue'
 import { useLayout } from '@/layout/mode'
 
 defineProps<{
@@ -35,6 +36,7 @@ defineExpose({ show, close })
     @click.self="close"
     @close="open = false"
   >
+    <SheetHandle v-if="mode === 'compact'" />
     <div class="flex flex-col gap-2 p-4">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-semibold">{{ label }}</h2>

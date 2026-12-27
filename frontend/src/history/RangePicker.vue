@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { CalendarDays, Check, ChevronLeft, ChevronRight, X } from '@lucide/vue'
 import DateRangeField from '@/components/date/DateRangeField.vue'
 import SheetDone from '@/components/SheetDone.vue'
+import SheetHandle from '@/components/SheetHandle.vue'
 import type { Lang } from '@/format'
 import { rangeLabel } from './labels'
 import {
@@ -107,6 +108,7 @@ function pickCustom(from: string, to: string): void {
       :aria-label="t('history.chooseRange')"
       @click.self="dialog?.close()"
     >
+      <SheetHandle v-if="phone" />
       <div class="flex flex-col gap-2 p-4">
         <div class="flex items-center justify-between">
           <h2 class="text-base font-semibold">{{ t('history.chooseRange') }}</h2>

@@ -10,7 +10,7 @@ const { t } = useI18n()
 <template>
   <div class="flex h-full flex-col">
     <!-- No top bar: every page has its title; theme and language are in the settings. -->
-    <main class="compact-main min-h-0 flex-1 overflow-y-auto">
+    <main class="compact-main relative min-h-0 flex-1 overflow-y-auto">
       <slot />
     </main>
     <nav
