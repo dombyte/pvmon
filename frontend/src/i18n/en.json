@@ -257,7 +257,8 @@
     },
     "channels": "Readings",
     "meter": "Meter",
-    "emptyChannels": "Without a value"
+    "emptyChannels": "Without a value",
+    "pollDuration": "Poll duration"
   },
   "status": {
     "subtitle": "Worst state per device and day, last {n} days. A day opens the messages of the device.",

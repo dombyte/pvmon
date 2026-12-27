@@ -257,7 +257,8 @@
     },
     "channels": "Messwerte",
     "meter": "Zähler",
-    "emptyChannels": "Ohne Wert"
+    "emptyChannels": "Ohne Wert",
+    "pollDuration": "Abfragedauer"
   },
   "status": {
     "subtitle": "Schlechtester Zustand je Gerät und Tag, letzte {n} Tage. Ein Tag öffnet die Meldungen des Geräts.",

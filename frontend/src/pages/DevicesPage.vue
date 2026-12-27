@@ -34,7 +34,7 @@ const devices = computed(() => data.value?.devices ?? [])
             <th scope="col" class="px-3 font-medium">{{ t('devices.stateLabel') }}</th>
             <th scope="col" class="px-3 font-medium">{{ t('devices.profile') }}</th>
             <th scope="col" class="px-3 font-medium">{{ t('devices.interval') }}</th>
-            <th scope="col" class="px-3 font-medium">{{ t('devices.lastPoll') }}</th>
+            <th scope="col" class="px-3 font-medium">{{ t('devices.pollDuration') }}</th>
             <th scope="col" class="pl-3 font-medium">{{ t('devices.metersHead') }}</th>
           </tr>
         </thead>
