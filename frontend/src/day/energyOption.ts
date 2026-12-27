@@ -1,6 +1,7 @@
 import { axisStep } from '@/charts/tokens'
 // ECharts options of the day's energy view (spec 11.3, 11.7). Pure.
 import type { EChartsCoreOption } from 'echarts/core'
+import { stackGrowth } from '@/charts/stackGrowth'
 import type { Tokens } from '@/charts/tokens'
 import { tooltipBody, tooltipRow } from '@/charts/tooltip'
 import { formatEnergy, formatNumber, type Lang } from '@/format'
@@ -81,14 +82,16 @@ export function sourcesOption(
   const tokens = { solar: 'pv', battery: 'battery', grid: 'grid' } as const
   const at = (i: number, k: keyof Parts) => hours[i]?.parts?.[k] ?? null
   const rows = (i: number) => keys.map((k) => tooltipRow(names[k], energy(at(i, k), x), t[tokens[k]]))
+  const data = keys.map((k) => hours.map((_, i) => kwh(at(i, k))))
   return {
     ...base(hours.map((h) => h.time), x, animate, rows),
-    series: keys.map((k) => ({
+    series: keys.map((k, n) => ({
       type: 'bar',
       name: names[k],
       stack: 'from',
       barMaxWidth,
-      data: hours.map((_, i) => kwh(at(i, k))),
+      data: data[n],
+      ...stackGrowth(data, n),
       itemStyle: { color: t[tokens[k]] },
     })),
   }

@@ -1,3 +1,4 @@
+import { stackGrowth } from '@/charts/stackGrowth'
 import { axisStep } from '@/charts/tokens'
 // ECharts option of the history bars (spec 11.7, 11.8). Pure: everything the chart shows
 // comes in as arguments, so it is tested without a DOM or ECharts.
@@ -84,6 +85,13 @@ export function historyOption(
   x: HistoryText,
   animate: boolean,
 ): EChartsCoreOption {
+  const stacked = keys.filter(isStacked)
+  const stack = stacked.map((k) => points.map((p) => barValue(p, k, keys)))
+  // A bar outside the stack is a stack of one: its neighbours grow at the same pace.
+  const growth = (k: HistoryKey) =>
+    isStacked(k)
+      ? stackGrowth(stack, stacked.indexOf(k))
+      : stackGrowth([points.map((p) => barValue(p, k, keys))], 0)
   return {
     animation: animate,
     grid: { ...margins(x.axisRight), top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
@@ -117,6 +125,7 @@ export function historyOption(
       type: 'bar',
       name: x.names[k],
       stack: isStacked(k) ? 'load' : undefined,
+      ...growth(k),
       barMaxWidth,
       itemStyle: { color: t[tokenOf[k]] },
       // Feed-in hangs below the import of its period, paler: one column per period.

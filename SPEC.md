@@ -1120,6 +1120,7 @@ defineWidget({
   - changed live values slide in (compact layout only)
   - flow dots run faster with more power
   - balance bars ease to their new share
+  - charts draw in 400 ms; a stacked bar grows from zero as one bar
 - Touch targets are at least 24 × 24 px. In the compact layout, status day bars form one 44 px strip. The tap picks the day under the finger. The arrow keys move the selection.
 
 ### 11.8 History range picker

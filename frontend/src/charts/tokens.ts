@@ -2,6 +2,7 @@
 // read from the CSS custom properties and re-read whenever the theme changes.
 import { nextTick, onScopeDispose, shallowRef, watch, type Ref } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { drawMs } from './stackGrowth'
 import { usePreferencesStore } from '@/stores/preferences'
 
 const names = ['ink', 'ink-2', 'tile', 'line', 'well', 'pv', 'home', 'grid', 'ev', 'heatpump', 'heater', 'other', 'battery', 'accent'] as const
@@ -33,6 +34,10 @@ export function chartTheme(t: Tokens): object {
   const label = { color: t['ink-2'], fontSize: 12 }
   return {
     backgroundColor: 'transparent',
+    animationDuration: drawMs,
+    animationDurationUpdate: 300,
+    animationEasing: 'cubicOut',
+    animationEasingUpdate: 'cubicOut',
     textStyle: { color: t['ink-2'], fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" },
     categoryAxis: {
       axisLine: { lineStyle: { color: t.line } },

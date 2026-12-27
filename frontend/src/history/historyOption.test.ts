@@ -1,3 +1,4 @@
+import { drawMs } from '@/charts/stackGrowth'
 import { describe, expect, it } from 'vitest'
 import type { Tokens } from '@/charts/tokens'
 import { historyOption, ratioOption, splitKeys, tooltipHTML, type HistoryText } from './historyOption'
@@ -65,6 +66,16 @@ describe('history option', () => {
       [0, undefined],
       [[4, 4, 0, 0], undefined],
     ])
+  })
+
+  it('starts a stacked segment when the one below it is drawn', () => {
+    const p = point('2026-11-18', null)
+    p.values = { ...p.values, house: 1000, wallbox: 3000 }
+    const o = historyOption([p], ['house', 'wallbox'], null, tokens, text, true)
+    type Timed = Record<'animationDelay' | 'animationDuration', (i: number) => number>
+    const [house, wallbox] = (o as { series: [Timed, Timed] }).series
+    expect(wallbox.animationDelay(0)).toBe(house.animationDuration(0))
+    expect(wallbox.animationDelay(0) + wallbox.animationDuration(0)).toBe(drawMs)
   })
 
   it('gives the grid its own chart, feed-in hanging below the import', () => {
