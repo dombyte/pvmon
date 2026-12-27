@@ -537,7 +537,7 @@
       "id": "Device ID",
       "idHint": "Stable name in the configuration",
       "interval": "Poll interval",
-      "update": "Apply",
+      "update": "Add to changes",
       "tcpHelp": "Device on the network",
       "rtuHelp": "Cable on RS485 or USB",
       "httpHelp": "Web interface on the network",
@@ -597,7 +597,10 @@
       "submit": "Save configuration",
       "done": "Saved and applied.",
       "pending": "Unsaved changes",
-      "discard": "Discard changes"
+      "discard": "Discard changes",
+      "leave": "Discard the unsaved changes?",
+      "review": "Review and save",
+      "typed": "The open device has entries that are not added to the changes. Saving leaves them out."
     },
     "add": {
       "profile": "Device",

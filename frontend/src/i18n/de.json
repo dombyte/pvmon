@@ -537,7 +537,7 @@
       "id": "Geräte-ID",
       "idHint": "Fester Name in der Konfiguration",
       "interval": "Abfrageintervall",
-      "update": "Übernehmen",
+      "update": "Vormerken",
       "tcpHelp": "Gerät hängt im Netzwerk",
       "rtuHelp": "Kabel an RS485 oder USB",
       "httpHelp": "Web-Schnittstelle im Netzwerk",
@@ -597,7 +597,10 @@
       "submit": "Konfiguration speichern",
       "done": "Gespeichert und übernommen.",
       "pending": "Ungespeicherte Änderungen",
-      "discard": "Änderungen verwerfen"
+      "discard": "Änderungen verwerfen",
+      "leave": "Ungespeicherte Änderungen verwerfen?",
+      "review": "Prüfen und speichern",
+      "typed": "Im geöffneten Gerät sind Eingaben noch nicht vorgemerkt und werden nicht gespeichert."
     },
     "add": {
       "profile": "Gerät",

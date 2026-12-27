@@ -33,6 +33,8 @@ const steps = computed(() => [
   t('wizard.add.check'),
 ])
 
+defineExpose({ started: computed(() => step.value > 0) })
+
 /** Another profile is another device: the one in the draft goes. */
 function toConnection(): void {
   const added = w.draft.value.find((o) => o.kind === 'device' && o.id === device.value)

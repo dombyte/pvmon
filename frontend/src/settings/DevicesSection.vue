@@ -2,9 +2,9 @@
 // Devices and their meters (spec 11.3, 11.14): one list; a device opens to be edited.
 // Changes collect in a draft until they are saved; config.yaml objects are locked.
 import { ChevronDown, Download, Lock, Plus } from '@lucide/vue'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { downloadConfig, errorKey, fetchConfig, fetchProfiles } from '@/api/client'
 import Card from '@/components/Card.vue'
 import ConfirmButton from '@/components/ConfirmButton.vue'
@@ -56,6 +56,40 @@ const info = (d: DraftObject) =>
 const unreadable = (d: DraftObject) =>
   w.orig.value.find((o) => o.kind === 'device' && o.id === d.id)?.unreadable ?? []
 
+// Leaving drops the draft and a started add flow: ask first.
+const flow = useTemplateRef('flow')
+/** Whether the open editor holds values that are not in the draft yet. */
+const typed = ref(false)
+const unsaved = () =>
+  dirty.value || typed.value || (adding.value && flow.value?.started === true)
+/** Closing or changing the open row drops what was typed there. */
+function toggle(id: string): void {
+  if (typed.value && !window.confirm(t('wizard.save.leave'))) return
+  open.value = open.value === id ? null : id
+}
+const mayLeave = () => !unsaved() || window.confirm(t('wizard.save.leave'))
+onBeforeRouteLeave(mayLeave)
+// Another area of the settings unmounts this one too; other query changes do not.
+onBeforeRouteUpdate((to, from) => to.query.section === from.query.section || mayLeave())
+const warnUnload = (e: BeforeUnloadEvent) => unsaved() && e.preventDefault()
+window.addEventListener('beforeunload', warnUnload)
+onBeforeUnmount(() => window.removeEventListener('beforeunload', warnUnload))
+
+const pending = useTemplateRef('pending')
+const showPending = () => pending.value?.scrollIntoView({ block: 'start' })
+const cardEnd = useTemplateRef('cardEnd')
+const pendingSeen = ref(false)
+const observer = new IntersectionObserver(
+  (all) => (pendingSeen.value = all.at(-1)!.intersectionRatio >= 1),
+  { threshold: 1 },
+)
+watch(cardEnd, (el) => {
+  observer.disconnect()
+  pendingSeen.value = false
+  if (el) observer.observe(el)
+})
+onBeforeUnmount(() => observer.disconnect())
+
 /** Leaves the add flow; the address stops asking for it, so a reload shows the list. */
 function leave(): void {
   adding.value = false
@@ -67,6 +101,7 @@ function done(): void {
   emit('saved')
 }
 function start(): void {
+  if (typed.value && !window.confirm(t('wizard.save.leave'))) return
   saved.value = false
   open.value = null
   adding.value = true
@@ -91,7 +126,7 @@ async function exportConfig(): Promise<void> {
     <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <template v-if="loaded">
       <p v-if="saved" class="text-sm" role="status">{{ t('wizard.save.done') }}</p>
-      <AddDevice v-if="adding" @close="leave" @saved="done" />
+      <AddDevice v-if="adding" ref="flow" @close="leave" @saved="done" />
       <template v-else>
         <div class="flex flex-wrap items-center gap-2">
           <p class="mr-auto font-semibold">
@@ -126,7 +161,7 @@ async function exportConfig(): Promise<void> {
               type="button"
               class="flex min-h-16 w-full items-center gap-3 py-2 text-left"
               :aria-expanded="open === d.id"
-              @click="open = open === d.id ? null : d.id"
+              @click="toggle(d.id)"
             >
               <span
                 class="size-2.5 shrink-0 rounded-full"
@@ -156,7 +191,12 @@ async function exportConfig(): Promise<void> {
             <p v-if="d.locked" class="rounded-control bg-well p-3 text-sm">
               {{ t('settings.lockedHint') }}
             </p>
-            <DeviceEditor v-else :device="d.id" @cancel="open = null" />
+            <DeviceEditor
+              v-else
+              :device="d.id"
+              @cancel="open = null"
+              @typed="typed = $event"
+            />
             <MetersStep :device="d.id" />
             <HierarchyStep :device="d.id" />
             <ConfirmButton
@@ -167,16 +207,34 @@ async function exportConfig(): Promise<void> {
             />
           </div>
         </section>
-        <Card v-if="dirty" :title="t('wizard.save.pending')">
-          <SaveStep @saved="done" />
+        <div v-if="dirty" ref="pending">
+          <Card :title="t('wizard.save.pending')">
+            <SaveStep @saved="done" />
+            <p v-if="typed" class="mt-3 text-sm text-fault">{{ t('wizard.save.typed') }}</p>
+            <button
+              ref="cardEnd"
+              type="button"
+              class="mt-3 min-h-11 text-sm text-ink-2 underline"
+              @click="discard"
+            >
+              {{ t('wizard.save.discard') }}
+            </button>
+          </Card>
+        </div>
+        <!-- The list to save is below a long editor: this stays in sight. -->
+        <div
+          v-if="dirty && !pendingSeen"
+          class="glass sticky bottom-2 z-10 flex flex-wrap items-center gap-3 rounded-card p-3"
+        >
+          <p class="mr-auto text-sm font-semibold">{{ t('wizard.save.pending') }}</p>
           <button
             type="button"
-            class="mt-3 min-h-11 text-sm text-ink-2 underline"
-            @click="discard"
+            class="min-h-11 rounded-control bg-accent px-4 text-sm font-semibold text-on-accent"
+            @click="showPending"
           >
-            {{ t('wizard.save.discard') }}
+            {{ t('wizard.save.review') }}
           </button>
-        </Card>
+        </div>
       </template>
     </template>
   </div>

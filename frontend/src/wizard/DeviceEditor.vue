@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Cable, Globe, Network } from '@lucide/vue'
-import { computed, ref, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { probeDevice } from '@/api/client'
 import type { ProbeResult } from '@/api/types'
@@ -26,7 +26,7 @@ import { useWizard } from './state'
 // it once before it goes into the draft. `device` is the ID of a device of the draft to
 // edit, empty for a new one with `profile`.
 const props = defineProps<{ device?: string; profile?: string }>()
-const emit = defineEmits<{ done: [id: string]; cancel: [] }>()
+const emit = defineEmits<{ done: [id: string]; cancel: []; typed: [typed: boolean] }>()
 const { t } = useI18n()
 const w = useWizard()
 
@@ -46,6 +46,11 @@ const protocol = computed(
   () => w.profiles.value.find((p) => p.id === form.value.profile)?.transport,
 )
 if (protocol.value === 'http') form.value.transport = 'http'
+/** Typed but not yet in the draft: leaving or closing the editor would lose it. */
+const added = ref(JSON.stringify(form.value))
+const typed = computed(() => JSON.stringify(form.value) !== added.value)
+watch(typed, (v) => emit('typed', v))
+onBeforeUnmount(() => emit('typed', false))
 const result = ref<ProbeResult | null>(null)
 const error = ref<FormError | null>(null)
 const busy = ref(false)
@@ -159,6 +164,7 @@ function apply(): void {
     objectsOf(form.value, w.draft.value),
     result.value?.error ? undefined : (result.value ?? undefined),
   )
+  added.value = JSON.stringify(form.value)
   emit('done', form.value.id)
 }
 </script>
