@@ -571,6 +571,9 @@
     "check": {
       "intro": "Every device is read once more. Do the values match what you see on the devices?",
       "again": "Read again",
+      "nettingApp": "The meter counts each phase separately. Netting by pvmon is correct.",
+      "nettingMeter": "The meter nets the phases itself. Netting by pvmon is not necessary.",
+      "useNetting": "Use netting: {value}",
       "deviceFailed": "{device}: {error}",
       "meter": "Meter",
       "power": "Power now",

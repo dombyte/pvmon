@@ -409,4 +409,7 @@ export interface ProbeResult {
   took_ms: number
   error?: string
   blocks: ProbeBlock[]
+  /** The netting setting in effect, and what the counters suggest. */
+  netting?: string
+  netting_check?: string
 }

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"math"
 	"sort"
 	"time"
 
@@ -19,6 +20,10 @@ type ProbeResult struct {
 	TookMS   int64        `json:"took_ms"`
 	Error    string       `json:"error,omitempty"`
 	Blocks   []ProbeBlock `json:"blocks"`
+	// Netting is the setting in effect, NettingCheck what the counters suggest ("" =
+	// they cannot tell).
+	Netting      string `json:"netting"`
+	NettingCheck string `json:"netting_check,omitempty"`
 }
 
 // ProbeBlock is one meter block of the profile with its decoded channels.
@@ -79,6 +84,64 @@ func probeChannels(b profile.Block, vals map[string]profile.Value) []ProbeChanne
 		out = append(out, ch)
 	}
 	return out
+}
+
+// Netting settings (spec 6).
+const (
+	nettingMeter = "meter"
+	nettingApp   = "app"
+)
+
+// nettingTolerance is how far the phase counters may be from the total, as a share of it.
+const nettingTolerance = 0.001
+
+// NettingCheck compares the per-phase counters with the totals of the grid block (spec 6).
+// A meter that nets itself counts less on both sides by the same amount; one that does not
+// has totals equal to the sums of its phases.
+func NettingCheck(blocks []ProbeBlock) string {
+	total, phases, ok := energies(blocks)
+	// Without any export, the phases never flowed against each other.
+	if !ok || phases.out == 0 {
+		return ""
+	}
+	tolIn, tolOut := phases.in*nettingTolerance, phases.out*nettingTolerance
+	lostIn, lostOut := phases.in-total.in, phases.out-total.out
+	switch {
+	case math.Abs(lostIn) <= tolIn && math.Abs(lostOut) <= tolOut:
+		return nettingApp
+	case min(lostIn-tolIn, lostOut-tolOut) > 0 && math.Abs(lostIn-lostOut) <= tolIn+tolOut:
+		return nettingMeter
+	}
+	return ""
+}
+
+type energy struct{ in, out float64 }
+
+// energies returns the counters of the one grid block and the sums of the phase blocks;
+// ok is false without both.
+func energies(blocks []ProbeBlock) (total, phases energy, ok bool) {
+	grids, counted := 0, 0
+	for _, b := range blocks {
+		in, okIn := channelValue(b, "energy_in")
+		out, okOut := channelValue(b, "energy_out")
+		switch {
+		case !okIn || !okOut:
+		case b.Role == profile.RoleGrid:
+			total, grids = energy{in, out}, grids+1
+		case b.Role == profile.RolePhase:
+			phases, counted = energy{phases.in + in, phases.out + out}, counted+1
+		}
+	}
+	return total, phases, grids == 1 && counted > 1
+}
+
+func channelValue(b ProbeBlock, name string) (float64, bool) {
+	for _, c := range b.Channels {
+		if c.Name == name && c.Value != nil {
+			return *c.Value, true
+		}
+	}
+	return 0, false
 }
 
 // probeValue is the number or text of a value; a missing value has neither.

@@ -571,6 +571,9 @@
     "check": {
       "intro": "Jedes Gerät wird noch einmal gelesen. Passen die Werte zu dem, was die Geräte selbst anzeigen?",
       "again": "Neu lesen",
+      "nettingApp": "Der Zähler zählt jede Phase einzeln. Die Saldierung durch pvmon ist richtig.",
+      "nettingMeter": "Der Zähler saldiert die Phasen selbst. Eine Saldierung durch pvmon ist nicht nötig.",
+      "useNetting": "Netting verwenden: {value}",
       "deviceFailed": "{device}: {error}",
       "meter": "Zähler",
       "power": "Leistung jetzt",

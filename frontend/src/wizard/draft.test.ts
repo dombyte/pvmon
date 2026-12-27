@@ -16,6 +16,7 @@ import {
   type DraftObject,
   diagnostic,
   meterPower,
+  nettingHint,
   reversible,
 } from './draft'
 
@@ -445,4 +446,9 @@ describe('reverse and netting', () => {
     expect(reversible('pv', block('power'))).toBe(false)
   })
 
+  it('hints only at a netting that is not in effect', () => {
+    expect(nettingHint(probe)).toBe('app')
+    expect(nettingHint({ ...probe, netting: 'app' })).toBeNull()
+    expect(nettingHint({ ...probe, netting_check: undefined })).toBeNull()
+  })
 })

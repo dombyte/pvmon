@@ -129,12 +129,14 @@ func (r *runtime) readOnce(ctx context.Context, d *site.Device, src collector.So
 	start := r.o.Clock.Now()
 	res := service.ProbeResult{
 		Device: d.ID, Profile: d.Profile.ID, Verified: d.Profile.Verified, At: start,
+		Netting: d.Netting,
 	}
 	sample, err := src.Fetch(ctx)
 	if err == nil {
 		raw, derr := sample.Raw()
 		if derr == nil {
 			res.Blocks = service.ProbeBlocks(d.Profile.Profile, &raw)
+			res.NettingCheck = service.NettingCheck(res.Blocks)
 		}
 		err = derr
 	}

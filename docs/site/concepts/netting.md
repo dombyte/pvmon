@@ -19,7 +19,8 @@ devices:
 ```
 
 Each profile that can supply a grid meter has a default value. Your configuration has
-priority.
+priority. If the device supplies counters for each phase, the setup compares them with the
+totals. It tells you when the setting does not agree with the counters.
 
 | Profile | Default |
 | --- | --- |

@@ -354,6 +354,11 @@ export function reversible(role: string, block: BlockInfo): boolean {
   )
 }
 
+/** The netting the counters suggest for a grid meter's device, when it is not in effect. */
+export function nettingHint(probe: ProbeResult | undefined): 'app' | 'meter' | null {
+  const check = probe?.netting_check
+  return (check === 'app' || check === 'meter') && check !== probe?.netting ? check : null
+}
 
 /** A PV string: its power is computed from voltage and current. */
 const isString = (b: BlockInfo) =>

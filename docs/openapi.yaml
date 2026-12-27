@@ -1181,6 +1181,11 @@ components:
         at: { type: string, format: date-time }
         took_ms: { type: integer }
         error: { type: string }
+        netting: { type: string, description: "The netting setting in effect." }
+        netting_check:
+          type: string
+          enum: [app, meter]
+          description: "What the phase counters suggest. Absent if they cannot tell."
         blocks:
           type: array
           nullable: true

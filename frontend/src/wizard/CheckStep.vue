@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatPower } from '@/format'
 import { usePreferencesStore } from '@/stores/preferences'
-import { balance, meterPower, type DraftObject } from './draft'
+import { balance, meterPower, nettingHint, type DraftObject } from './draft'
 import { useRoleLabel } from './roles'
 import { probeOf, useWizard } from './state'
 
@@ -29,6 +29,29 @@ onMounted(() => void measure())
 function power(m: DraftObject): number | null {
   return meterPower(probeOf(w, String(m.body.device)), m)
 }
+
+/** Devices with the grid meter whose counters contradict their netting setting. */
+const netting = computed(() =>
+  w.draft.value
+    .filter(
+      (o) =>
+        o.kind === 'device' &&
+        meters.value.some((m) => m.body.device === o.id && w.roleOf(m) === 'grid'),
+    )
+    .flatMap((dev) => {
+      const probe = probeOf(w, dev.id)
+      // A choice made here is in effect before the next read.
+      const hint = nettingHint(probe && { ...probe, netting: chosen(dev) ?? probe.netting })
+      return hint ? [{ dev, hint }] : []
+    }),
+)
+const chosen = (dev: DraftObject) =>
+  typeof dev.body.netting === 'string' ? dev.body.netting : undefined
+const useNetting = (dev: DraftObject, value: string) =>
+  w.apply([{ ...dev, body: { ...dev.body, netting: value } }])
+// Keys spelled out for the i18n key check.
+const nettingText = (hint: 'app' | 'meter') =>
+  ({ app: t('wizard.check.nettingApp'), meter: t('wizard.check.nettingMeter') })[hint]
 const result = computed(() => balance(w.draft.value, power, w.roleOf))
 const ok = computed(() => result.value.problems.length === 0 && result.value.missing.length === 0)
 const fmt = (v: number | null) => formatPower(v, prefs.language)
@@ -63,6 +86,22 @@ function failure(id: string): string | null {
         {{ t('wizard.check.deviceFailed', { device: id, error: failure(id) }) }}
       </p>
     </template>
+    <div
+      v-for="n in netting"
+      :key="n.dev.id"
+      class="flex flex-wrap items-center gap-3 rounded-control bg-tile p-3 text-sm"
+      role="status"
+    >
+      <p class="flex-1">{{ n.dev.id }}: {{ nettingText(n.hint) }}</p>
+      <button
+        v-if="!n.dev.locked"
+        type="button"
+        class="min-h-11 rounded-control border border-line px-3"
+        @click="useNetting(n.dev, n.hint)"
+      >
+        {{ t('wizard.check.useNetting', { value: n.hint }) }}
+      </button>
+    </div>
     <table class="w-full text-sm">
       <thead class="text-left text-ink-2">
         <tr>

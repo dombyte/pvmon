@@ -1221,7 +1221,7 @@ defineWidget({
 2. **Device:** choose a built-in profile from a searchable list or enter the path of a local profile file.
 3. **Connection:** the profile limits the choice (Modbus TCP or RTU, or HTTP; a local file allows all). A stored connection can be shared. The poll interval is the site's unless the device sets its own. "Test" shows normalised live values before saving; try unit IDs.
 4. **Meters, hierarchy and categories:** pvmon proposes meters from the profile (hybrid inverter → PV strings, battery, grid, backup). If a dedicated meter exists, it proposes it as `grid`, and the inverter grid channel becomes diagnostic. Each consumer gets a category and a parent.
-5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per meter. This step also runs the netting check for grid meters.
+5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per grid or consumer meter in step 4. It sets `meters.<id>.reverse`, which swaps `energy_in` and `energy_out` and inverts `power`. It does not change stored data. This step also shows the netting check for grid meters.
 6. **Save:** to the DB layer, as one revision. More devices can join the draft first, because a save needs exactly one grid meter. File-owned objects are locked and marked. `pvmon config export` produces the matching YAML at any time.
 
 Steps 2 to 6 are the four steps of "Add device" under Settings. The first start links to it. A stored device is edited in its row of the device list.

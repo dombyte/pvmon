@@ -532,9 +532,6 @@ Gate 3 was checked by hand against a real solis database. Gate 1 was checked by 
 Gaps between this document and the repository:
 
 - **Built-in fixtures are documentation-based.** Real dumps of Shelly Pro 3EM, go-e and WARP3 (one sample each) decode plausibly. They do not replace the fixtures yet. The go-e and the WARP were not charging during the dump. The power units of `nrg[11]` and of value ID 74 are not verified.
-- **Frontend.**
-  - Missing: no "reverse direction" per meter. pvmon has no config key to flip the sign of a meter.
-  - Missing: the setup has no netting check (SPEC.md section 11.14, step 5).
 - **CLI.** `data exclude` and `data swap` (SPEC.md section 13) are not built.
 
 Known limits. These are accepted:
