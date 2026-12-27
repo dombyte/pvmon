@@ -80,6 +80,7 @@ packages:
       ReadStore:
       ImportStore:
       RetentionStore:
+      CorrectionStore:
       AuthStore:
       ConfigStore:
   github.com/dombyte/pvmon/internal/configstore:

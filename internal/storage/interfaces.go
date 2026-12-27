@@ -373,3 +373,36 @@ type ConfigStore interface {
 	// ApplyConfig writes c and returns the new revision.
 	ApplyConfig(ctx context.Context, c ConfigChange) (int64, error)
 }
+
+// Errors of a data correction.
+var (
+	ErrNoSeries    = errors.New("storage: no such series")
+	ErrManySeries  = errors.New("storage: the channel has more than one series")
+	ErrSpanCrosses = errors.New("storage: a span of unplaced energy crosses the range edge")
+	ErrCarried     = errors.New("storage: energy before is one carried sum without times")
+	ErrImportedDay = errors.New("storage: a range edge splits an imported day")
+)
+
+// Correction names a data correction (spec 13). Slots From (included) to To (excluded).
+type Correction struct {
+	Meter    string
+	Channel  string // exclude only
+	Swap     bool   // swap energy_in and energy_out and turn the power around
+	From, To int64
+}
+
+// ChannelSum is what a correction touches of one channel.
+type ChannelSum struct {
+	Channel string
+	Buckets int
+	Wh      float64
+	Spans   int
+	SpanWh  float64
+	Gauges  int
+}
+
+// CorrectionStore is the write interface of the data correction CLI jobs.
+type CorrectionStore interface {
+	Preview(ctx context.Context, c Correction) ([]ChannelSum, error)
+	Correct(ctx context.Context, c Correction, audit AuditEntry) error
+}
