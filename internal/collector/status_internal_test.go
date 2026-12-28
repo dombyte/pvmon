@@ -35,8 +35,9 @@ func TestFailedPollReportsNoOnlineState(t *testing.T) {
 	now := time.Date(2026, 6, 1, 8, 0, 0, 0, time.UTC)
 	c := &Collector{d: Deps{Reporter: healthmocks.NewMockReporter(t), Log: zerolog.Nop()}}
 	r := &deviceRun{
-		dev: &site.Device{ID: "a", Interval: time.Minute}, failed: true, lastOK: now,
+		dev: &site.Device{ID: "a", Interval: time.Minute}, failed: true, lastOK: now, conn: -1,
 	}
-	c.reportDevice(r, now, errors.New("timeout"))
+	_, store := c.reportDevice(r, now, errors.New("timeout"))
 	assert.Empty(t, r.state)
+	assert.False(t, store, "no online in the connection history either")
 }
