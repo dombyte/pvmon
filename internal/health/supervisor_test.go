@@ -198,3 +198,19 @@ func TestStopError(t *testing.T) {
 	h.cancel()
 	require.NoError(t, <-h.done, "a Stop error is logged, not fatal")
 }
+
+// The offline time is the supervisor's: the health service is rebuilt on a settings change.
+func TestOfflineSince(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	since := h.clock.Now()
+	h.sup.DeviceState("wr1", health.DeviceOffline)
+	h.clock.Advance(time.Minute)
+	h.sup.DeviceState("wr1", health.DeviceOffline)
+	assert.Equal(t, map[string]time.Time{"wr1": since}, h.sup.Snapshot().OfflineSince)
+	h.sup.DeviceState("wr1", health.DeviceOnline)
+	assert.Empty(t, h.sup.Snapshot().OfflineSince)
+	h.sup.DeviceState("wr1", health.DeviceOffline)
+	h.sup.ForgetDevice("wr1")
+	assert.Empty(t, h.sup.Snapshot().OfflineSince)
+}

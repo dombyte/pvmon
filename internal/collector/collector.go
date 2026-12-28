@@ -362,7 +362,9 @@ func (c *Collector) saveStatus(ctx context.Context, events []storage.StatusEvent
 func (c *Collector) reportDevice(r *deviceRun, now time.Time, err error,
 ) (storage.StatusEvent, bool) {
 	state, code := r.health(now)
-	if state != r.state {
+	// A failed poll never tells that a device is online. A new run does not know that a
+	// device was offline before, and the supervisor would restart its offline time.
+	if state != r.state && (!r.failed || state != health.DeviceOnline) {
 		r.state = state
 		c.logState(r, err)
 		c.d.Reporter.DeviceState(r.dev.ID, state)

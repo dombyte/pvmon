@@ -4,10 +4,14 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/rs/zerolog"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 
+	healthmocks "github.com/dombyte/pvmon/internal/health/mocks"
+	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
 	storagemocks "github.com/dombyte/pvmon/internal/storage/mocks"
 )
@@ -23,4 +27,16 @@ func TestFailedStatusWriteIsRetried(t *testing.T) {
 	c.saveStatus(context.Background(), ev)
 	c.saveStatus(context.Background(), nil)
 	c.saveStatus(context.Background(), nil)
+}
+
+// A rebuilt collector must not report an unreachable device online within the grace.
+func TestFailedPollReportsNoOnlineState(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 1, 8, 0, 0, 0, time.UTC)
+	c := &Collector{d: Deps{Reporter: healthmocks.NewMockReporter(t), Log: zerolog.Nop()}}
+	r := &deviceRun{
+		dev: &site.Device{ID: "a", Interval: time.Minute}, failed: true, lastOK: now,
+	}
+	c.reportDevice(r, now, errors.New("timeout"))
+	assert.Empty(t, r.state)
 }
