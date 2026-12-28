@@ -5,7 +5,8 @@ import type { DeviceState } from '@/api/types'
 export const stateColor: Record<DeviceState, string> = {
   online: 'var(--battery)',
   stale: 'var(--notice)',
-  offline: 'var(--fault)',
+  // Grey, not red: an inverter is away every night.
+  offline: 'var(--ink-2)',
   unconfigured: 'var(--ink-2)',
 }
 

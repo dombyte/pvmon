@@ -336,6 +336,16 @@ export interface AuditEntry {
   detail?: Record<string, unknown>
 }
 
+/** One line of the system log: zerolog fields, the rest depends on the message. */
+export interface LogEntry {
+  time: string
+  level: string
+  message?: string
+  component?: string
+  device?: string
+  [field: string]: unknown
+}
+
 /** One UI setting with its effective value (spec 3). */
 export interface SettingView {
   value: unknown

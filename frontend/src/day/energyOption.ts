@@ -27,7 +27,17 @@ interface Text {
 
 const kwh = (v: number | null) => (v === null ? null : v / whPerKwh)
 
-function base(times: string[], x: Text, animate: boolean, rows: (i: number) => string[]) {
+/** End of category `i`: the start of the next one. */
+const end = (times: string[], i: number) => times[i + 1] ?? '24:00'
+
+function base(
+  times: string[],
+  t: Tokens,
+  x: Text,
+  animate: boolean,
+  title: (i: number) => string,
+  rows: (i: number) => string[],
+) {
   return {
     animation: animate,
     grid: { left: sideLeft, right: gridPad, top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
@@ -37,9 +47,10 @@ function base(times: string[], x: Text, animate: boolean, rows: (i: number) => s
       trigger: 'axis',
       triggerOn: 'mousemove|click',
       confine: true,
+      axisPointer: { type: 'line', lineStyle: { color: t['ink-2'], type: 'dashed' } },
       formatter: (p: { dataIndex: number }[]) => {
         const i = p[0]?.dataIndex ?? -1
-        return times[i] === undefined ? '' : tooltipBody(times[i]!, rows(i))
+        return times[i] === undefined ? '' : tooltipBody(title(i), rows(i))
       },
     },
   }
@@ -56,8 +67,10 @@ export function cumulativeOption(
   animate: boolean,
 ): EChartsCoreOption {
   const rows = (i: number) => lines.map((l) => tooltipRow(l.name, energy(l.data[i] ?? null, x), t[l.token]))
+  // A running total covers the day up to the end of its slot.
+  const title = (i: number) => `${times[0]}–${end(times, i)}`
   return {
-    ...base(times, x, animate, rows),
+    ...base(times, t, x, animate, title, rows),
     series: lines.map((l) => ({
       type: 'line',
       name: l.name,
@@ -83,8 +96,12 @@ export function sourcesOption(
   const at = (i: number, k: keyof Parts) => hours[i]?.parts?.[k] ?? null
   const rows = (i: number) => keys.map((k) => tooltipRow(names[k], energy(at(i, k), x), t[tokens[k]]))
   const data = keys.map((k) => hours.map((_, i) => kwh(at(i, k))))
+  const times = hours.map((h) => h.time)
+  // From the hour itself: in autumn 02:00 comes twice, so the next bar is not its end.
+  const title = (i: number) =>
+    `${times[i]}–${String(Number(times[i]!.slice(0, 2)) + 1).padStart(2, '0')}:00`
   return {
-    ...base(hours.map((h) => h.time), x, animate, rows),
+    ...base(times, t, x, animate, title, rows),
     // Changed bars grow again from zero (useChart); any other update is instant.
     animationDurationUpdate: 0,
     series: keys.map((k, n) => ({

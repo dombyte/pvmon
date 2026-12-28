@@ -17,9 +17,6 @@ const (
 	LevelNone    = "none"    // pvmon did not run: no data
 )
 
-// overviewLimit bounds the changes of one device on the status page.
-const overviewLimit = 5000
-
 // LevelChange is a change of the generic level of a device.
 type LevelChange struct {
 	At    time.Time `json:"at"`
@@ -70,7 +67,7 @@ func connectionLevel(code int64) string {
 func (s *Devices) Overview(ctx context.Context, from, to time.Time) ([]DeviceStatus, error) {
 	out := make([]DeviceStatus, 0, len(s.site.Devices))
 	for _, id := range slices.Sorted(maps.Keys(s.site.Devices)) {
-		d, ev, err := s.events(ctx, id, from, to, overviewLimit)
+		d, ev, err := s.events(ctx, id, from, to, statusLimit)
 		if err != nil {
 			return nil, err
 		}

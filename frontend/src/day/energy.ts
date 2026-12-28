@@ -119,12 +119,25 @@ export function elapsedSlots(slots: EnergySlot[]): number {
   return n
 }
 
+const startsHour = (time: string) => time.endsWith(':00')
+
+/** Index of the hourly bar that holds slot `i`. */
+export function hourOfSlot(times: string[], i: number): number {
+  return times.slice(1, i + 1).filter(startsHour).length
+}
+
+/** Last slot of hourly bar `hour`: its running total is the total at the end of the bar. */
+export function lastSlotOfHour(times: string[], hour: number): number {
+  const next = times.findIndex((_, i) => hourOfSlot(times, i) > hour)
+  return (next < 0 ? times.length : next) - 1
+}
+
 /** The sources per hour in Wh, null for an hour without any slot. */
 export function hourlySources(slots: EnergySlot[]): { time: string; parts: Parts | null }[] {
   // By position, not by name: the repeated hour of the autumn change stays two hours.
   const hours: { time: string; parts: Parts | null }[] = []
   for (const s of slots) {
-    if (s.time.endsWith(':00') || !hours.length) {
+    if (startsHour(s.time) || !hours.length) {
       hours.push({ time: `${s.time.slice(0, 2)}:00`, parts: null })
     }
     const hour = hours.at(-1)!

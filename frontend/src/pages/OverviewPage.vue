@@ -16,7 +16,7 @@ import TrendChart from '@/overview/TrendChart.vue'
 import { balance } from '@/overview/balance'
 import { listDays } from '@/overview/trend'
 import { useTrend } from '@/overview/useTrend'
-import { overviewKeys, powerState, type Lookup, type NodeKind } from '@/overview/power'
+import { overviewKeys, powerState, type Lookup, type NodeKind, type RolePower } from '@/overview/power'
 import { useNodeLabel } from '@/overview/useNodeLabel'
 import { formatPower, type Lang } from '@/format'
 import { useSessionStore } from '@/stores/session'
@@ -50,6 +50,11 @@ const errorKey = computed(() => energy.error.value ?? trend.error.value)
 
 // Only the kind is kept: the sheet follows the live node, sign and all.
 const kind = ref<NodeKind | null>(null)
+const anchor = ref<DOMRect | null>(null)
+function open(node: RolePower, box?: DOMRect): void {
+  anchor.value = box ?? null
+  kind.value = node.kind
+}
 const selected = computed(() => state.value?.nodes.find((n) => n.kind === kind.value) ?? null)
 const selectedLabel = computed(() =>
   selected.value && state.value ? label(selected.value, state.value.soc, state.value.socApprox) : '',
@@ -58,7 +63,7 @@ const selectedLabel = computed(() =>
 
 <template>
   <Page :title="t('nav.overview')">
-    <p v-if="errorKey" class="text-sm" style="color: var(--fault)">
+    <p v-if="errorKey" class="text-sm text-fault" role="alert">
       {{ t(errorKey) }}
     </p>
     <Card v-if="empty" :title="t('overview.empty.title')">
@@ -66,7 +71,7 @@ const selectedLabel = computed(() =>
       <RouterLink
         v-if="session.user"
         :to="{ name: 'wizard' }"
-        class="mt-3 inline-flex min-h-11 items-center rounded-control bg-accent px-4 text-sm font-medium text-on-accent"
+        class="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-on-accent"
       >
         {{ t('overview.empty.start') }}
       </RouterLink>
@@ -86,7 +91,7 @@ const selectedLabel = computed(() =>
       :class="phone ? '' : 'min-[1280px]:grid-cols-[minmax(0,1.6fr)_minmax(min-content,1fr)]'"
     >
       <template v-if="phone">
-        <PowerNow :state="state" @select="kind = $event.kind" />
+        <PowerNow :state="state" @select="open" />
         <EnergyTable :rows="energy.rows.value" phone :value="energy.value" />
         <LastDays :points="lastDays" :keys="trend.keys.value" />
       </template>
@@ -97,7 +102,8 @@ const selectedLabel = computed(() =>
           <EnergyFlow
             class="mx-auto my-auto max-w-3xl pt-3"
             :state="state"
-            @select="kind = $event.kind"
+            :selected="kind"
+            @select="open"
           />
         </Card>
         <EnergyTable
@@ -119,6 +125,9 @@ const selectedLabel = computed(() =>
         :label="selectedLabel"
         :site="model"
         :get="get"
+        :rows="energy.rows.value"
+        :value="energy.value"
+        :anchor="anchor"
         @close="kind = null"
       />
     </div>

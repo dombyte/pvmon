@@ -41,9 +41,15 @@ describe('report periods', () => {
     expect(reportQuery({ from: '2026-11-19', to: '2026-12-01', compare: 'x' }, today)).toEqual({
       from: '2026-10-01',
       to: '2026-10-31',
-      compare: 'last_year',
+      compare: 'none',
     })
     expect(reportQuery({ from: ['a'] }, today).from).toBe('2026-10-01')
+  })
+
+  it('takes the remembered comparison unless the link names one', () => {
+    expect(reportQuery({}, today).compare).toBe('none')
+    expect(reportQuery({}, today, 'previous').compare).toBe('previous')
+    expect(reportQuery({ compare: 'none' }, today, 'previous').compare).toBe('none')
   })
 
   it('rejects periods that start today', () => {

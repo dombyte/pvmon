@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import SheetDone from '@/components/SheetDone.vue'
-import SheetHandle from '@/components/SheetHandle.vue'
+import Sheet from '@/components/Sheet.vue'
 import { useLayout } from '@/layout/mode'
 // The data quality of the page, top right (spec 11.6): five rising bars for the
 // share of the expected 15-minute values, and a popover with the details.
-import { RefreshCw, X } from '@lucide/vue'
+import { RefreshCw } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { fetchDevices, fetchQuality } from '@/api/client'
@@ -41,7 +40,7 @@ const quality = usePolled(range, fetchQuality, refreshMs, () => !!range.value &&
 const q = computed(() => (quality.data.value ? summarize(quality.data.value) : null))
 
 const { phone } = useLayout()
-const dialog = ref<HTMLDialogElement | null>(null)
+const dialog = ref<InstanceType<typeof Sheet> | null>(null)
 const open = ref(false)
 // Devices are loaded only while the popover is open.
 const devices = usePolled(
@@ -62,13 +61,9 @@ function show(): void {
   place()
   window.addEventListener('resize', place)
   open.value = true
-  dialog.value?.showModal()
+  dialog.value?.show()
 }
-function close(): void {
-  dialog.value?.close()
-  closed()
-}
-/** Also after Escape, which closes the dialog itself. */
+/** The sheet closed: by its button, Escape, a swipe or a tap beside it. */
 function closed(): void {
   window.removeEventListener('resize', place)
   open.value = false
@@ -211,83 +206,62 @@ const sections = computed(() =>
       </span>
       <span class="text-sm font-semibold whitespace-nowrap tabular-nums">{{ percent }}</span>
     </button>
-    <dialog
+    <Sheet
       ref="dialog"
-      class="glass p-0 text-ink"
-      :class="phone ? 'bottom-sheet' : 'health rounded-card'"
+      :label="t('health.title')"
+      :bottom="phone"
+      :class="phone ? '' : 'health'"
       :style="phone ? undefined : anchor"
-      :aria-label="t('health.title')"
-      @click.self="close"
       @close="closed"
     >
-      <SheetHandle v-if="phone" />
-      <div v-if="open" class="flex flex-col gap-3 p-4">
-        <!-- Below the handle, which is 13 px high. -->
-        <div
-          class="sticky z-10 -m-4 mb-0 flex items-center justify-between bg-card-solid p-4 pb-1"
-          :class="phone ? 'top-[13px]' : 'top-0'"
-        >
-          <h2 class="text-lg font-semibold">{{ t('health.title') }}</h2>
-          <button
-            v-if="!phone"
-            type="button"
-            class="-my-2 -mr-2 grid size-11 place-items-center rounded-control text-ink-2 hover:bg-well"
-            :aria-label="t('common.close')"
-            @click="close"
-          >
-            <X :size="20" aria-hidden="true" />
-          </button>
+      <p v-if="quality.error.value" class="text-sm text-fault" role="alert">
+        {{ t(quality.error.value) }}
+      </p>
+      <div v-if="q">
+        <div class="flex items-baseline gap-2">
+          <span class="text-2xl font-bold tabular-nums">{{ percent }}</span>
+          <span class="font-semibold">{{ word }}</span>
         </div>
-        <p v-if="quality.error.value" class="text-sm" style="color: var(--fault)">
-          {{ t(quality.error.value) }}
+        <p class="text-xs text-ink-2">
+          {{ props.range ? t('health.scopeRange') : t('health.scopeToday') }}
         </p>
-        <div v-if="q">
-          <div class="flex items-baseline gap-2">
-            <span class="text-2xl font-bold tabular-nums">{{ percent }}</span>
-            <span class="font-semibold">{{ word }}</span>
-          </div>
-          <p class="text-xs text-ink-2">
-            {{ props.range ? t('health.scopeRange') : t('health.scopeToday') }}
-          </p>
-          <div class="mt-1.5 flex h-3 overflow-hidden rounded-full bg-line" aria-hidden="true">
-            <span :style="{ width: `${q.measured}%`, background: color }" />
-            <span class="opacity-35" :style="{ width: `${q.estimated}%`, background: color }" />
-          </div>
-          <p class="mt-1 text-xs text-ink-2">
-            {{ t('health.split', { measured: q.measured, estimated: q.estimated, missing: q.missing }) }}
-          </p>
+        <div class="mt-1.5 flex h-3 overflow-hidden rounded-full bg-line" aria-hidden="true">
+          <span :style="{ width: `${q.measured}%`, background: color }" />
+          <span class="opacity-35" :style="{ width: `${q.estimated}%`, background: color }" />
         </div>
-        <section v-for="s in sections" :key="s.title">
-          <div class="flex items-baseline justify-between pb-1">
-            <h3 class="font-semibold">{{ s.title }}</h3>
-            <span class="text-xs text-ink-2">{{ s.sum }}</span>
-          </div>
-          <ul>
-            <li
-              v-for="r in s.rows"
-              :key="r.id"
-              class="flex min-h-9 items-center gap-2.5 border-t border-line py-1 text-sm"
-            >
-              <span class="size-2 shrink-0 rounded-full" :style="{ background: r.color }" />
-              <!-- A value too long to stand beside its name takes a line of its own. -->
-              <span class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 wrap-anywhere">
-                <span>{{ r.name }}</span>
-                <span class="ml-auto text-right tabular-nums">{{ r.value }}</span>
-              </span>
-            </li>
-          </ul>
-        </section>
-        <p v-if="q?.estimated" class="text-xs text-ink-2">{{ t('health.estimatedHelp') }}</p>
-        <button
-          type="button"
-          class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm hover:bg-well"
-          @click="refresh"
-        >
-          <RefreshCw :size="16" aria-hidden="true" />{{ t('health.refresh') }}
-        </button>
-        <SheetDone v-if="phone" @click="close" />
+        <p class="mt-1 text-xs text-ink-2">
+          {{ t('health.split', { measured: q.measured, estimated: q.estimated, missing: q.missing }) }}
+        </p>
       </div>
-    </dialog>
+      <section v-for="s in sections" :key="s.title">
+        <div class="flex items-baseline justify-between pb-1">
+          <h3 class="font-semibold">{{ s.title }}</h3>
+          <span class="text-xs text-ink-2">{{ s.sum }}</span>
+        </div>
+        <ul>
+          <li
+            v-for="r in s.rows"
+            :key="r.id"
+            class="flex min-h-9 items-center gap-2.5 border-t border-line py-1 text-sm"
+          >
+            <span class="size-2 shrink-0 rounded-full" :style="{ background: r.color }" />
+            <!-- A value too long to stand beside its name takes a line of its own. -->
+            <span class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3 wrap-anywhere">
+              <span>{{ r.name }}</span>
+              <span class="ml-auto text-right tabular-nums">{{ r.value }}</span>
+            </span>
+          </li>
+        </ul>
+      </section>
+      <p v-if="q?.estimated" class="text-xs text-ink-2">{{ t('health.estimatedHelp') }}</p>
+      <button
+        type="button"
+        class="press-flat flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm hover:bg-well"
+        @click="refresh"
+      >
+        <RefreshCw :size="16" aria-hidden="true" />{{ t('health.refresh') }}
+      </button>
+    </Sheet>
   </div>
 </template>
 
@@ -297,8 +271,5 @@ const sections = computed(() =>
   width: min(22.5rem, calc(100vw - 1.5rem));
   max-height: calc(100dvh - var(--top) - 1rem - var(--safe-bottom));
   margin: var(--top) var(--right) auto auto;
-}
-.health::backdrop {
-  background: rgb(0 0 0 / 0.28);
 }
 </style>

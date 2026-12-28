@@ -3,6 +3,7 @@ package collector_test
 import (
 	"context"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -126,4 +127,42 @@ func TestNettingPowerKeepsEnergyAcrossInterruptions(t *testing.T) {
 
 	from, to := moreStart.Add(-time.Hour), moreStart.Add(2*time.Hour)
 	assert.InDelta(t, kw*44.0/60, e.total(t, "grid", "energy_in", from, to).Wh, 100)
+}
+
+// TestSuspendLosesNoEnergy: the uptime stops while the machine is suspended, so a suspend
+// looks like a clock that was corrected forward. The counters keep the energy either way.
+func TestSuspendLosesNoEnergy(t *testing.T) {
+	t.Parallel()
+	// Without max_power no step is held, which would hide what the netting itself does.
+	unguarded := strings.Replace(profHead, "max_power: 20000\n", "", 1) +
+		strings.ReplaceAll(dailyBlocks, "resolution: 1 ", "resolution: 100 ")
+	for name, c := range map[string]struct {
+		profile    string
+		netting    string
+		resolution int
+	}{
+		"counter":        {profile: nettingProfile(10), netting: "device", resolution: 10},
+		"netting fine":   {profile: nettingProfile(1), netting: "app", resolution: 1},
+		"netting coarse": {profile: nettingProfile(100), netting: "app", resolution: 100},
+		"no max power":   {profile: unguarded, netting: "app", resolution: 100},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, moreStart)
+			s := oneDevice(t, c.profile, site.DeviceSpec{Unit: 1, Netting: c.netting}, "grid")
+			src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+				wh := now.Sub(moreStart).Hours() * 3000
+				res := float64(c.resolution)
+				return gridWords(uint32(math.Floor(wh/res)*res)+500_000, 300_000, 3000), nil
+			}}
+			col := e.build(t, s, map[string]collector.Source{"d1": src})
+			require.NoError(t, col.Start(context.Background()))
+			e.runUntil(minutes(60), pollInterval)
+			e.clock.Step(8 * time.Hour)
+			e.runUntil(minutes(600), pollInterval)
+			require.NoError(t, col.Stop())
+			tot := e.total(t, "grid", "energy_in", moreStart, minutes(660))
+			assert.InDelta(t, 30_000, tot.Wh, 150, "10 h at 3 kW")
+		})
+	}
 }

@@ -338,3 +338,22 @@ func TestConfigEmptyConnection(t *testing.T) {
 
 	stop()
 }
+
+func TestDatabaseDownloadThroughTheServer(t *testing.T) {
+	t.Parallel()
+	h := newServe(t, fakeSources(t))
+	stop := runServe(t, h)
+	defer stop()
+	c := newAPIClient(t, h.ln)
+	c.setup(h.out)
+
+	status, body := c.do(http.MethodPost, "/api/v1/backup", `{"password":"wrong"}`)
+	assert.Equal(t, http.StatusForbidden, status, body)
+	status, body = c.do(http.MethodPost, "/api/v1/backup", `{"password":"`+adminPassword+`"}`)
+	require.Equal(t, http.StatusOK, status, body)
+	assert.True(t, strings.HasPrefix(body, "SQLite format 3"))
+
+	status, body = c.do(http.MethodGet, "/api/v1/logs", "")
+	require.Equal(t, http.StatusOK, status)
+	assert.Contains(t, body, `"message":"wrong password"`)
+}

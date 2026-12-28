@@ -58,12 +58,12 @@ func httpHandler(ctx context.Context, o ServeOptions, rt *runtime, log zerolog.L
 		nil
 }
 
-func authHandlers(h *handler.Auth) router.AuthHandlers {
+func authHandlers(h *handler.Auth, src handler.BackupSource) router.AuthHandlers {
 	return router.AuthHandlers{
 		Login: h.Login, Logout: h.Logout, Me: h.Me, Setup: h.Setup,
 		Users: h.Users, AddUser: h.AddUser, DeleteUser: h.DeleteUser,
 		SetPassword: h.SetPassword, Tokens: h.Tokens, CreateToken: h.CreateToken,
-		RevokeToken: h.RevokeToken, AuditLog: h.Audit,
+		RevokeToken: h.RevokeToken, AuditLog: h.Audit, Backup: h.Backup(src),
 	}
 }
 

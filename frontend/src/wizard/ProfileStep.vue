@@ -32,7 +32,7 @@ function pick(id: string): void {
   <div class="flex flex-col gap-3">
     <button
       type="button"
-      class="flex min-h-14 items-center justify-between gap-2 rounded-full bg-fill px-4 text-left"
+      class="press-flat flex min-h-14 items-center justify-between gap-2 rounded-full bg-fill px-4 text-left"
       :aria-expanded="open"
       :aria-label="`${t('wizard.device.profile')}: ${chosen}`"
       @click="open = !open"
@@ -55,7 +55,7 @@ function pick(id: string): void {
         <li v-for="p in found" :key="p.id">
           <button
             type="button"
-            class="flex min-h-12 w-full items-center gap-2 rounded-chip px-3 text-left hover:bg-well"
+            class="press-flat flex min-h-12 w-full items-center gap-2 rounded-chip px-3 text-left hover:bg-well"
             :class="p.id === choice ? 'toggle-on' : ''"
             @click="pick(p.id)"
           >
@@ -75,7 +75,7 @@ function pick(id: string): void {
         <li class="border-t border-line">
           <button
             type="button"
-            class="min-h-11 w-full rounded-chip px-3 text-left text-sm hover:bg-well"
+            class="press-flat min-h-11 w-full rounded-chip px-3 text-left text-sm hover:bg-well"
             @click="pick(localFile)"
           >
             {{ t('wizard.device.localFile') }}

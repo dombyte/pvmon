@@ -372,6 +372,9 @@ func (c *Collector) reportDevice(r *deviceRun, now time.Time, err error,
 		c.d.Reporter.DeviceState(r.dev.ID, state)
 		c.d.Bus.Publish(eventbus.DeviceState{Device: r.dev.ID, State: state})
 	}
+	if r.failed && code == storage.ConnectionOnline {
+		return storage.StatusEvent{}, false
+	}
 	return r.connectionChange(code, now)
 }
 

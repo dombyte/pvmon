@@ -42,7 +42,7 @@ watch(() => route.fullPath, close)
     ref="dialog"
     autofocus
     tabindex="-1"
-    class="more-menu glass p-0 text-ink"
+    class="more-menu float p-0 text-ink"
     :aria-label="t('nav.more')"
     @click.self="close"
     @close="open = false"
@@ -70,7 +70,6 @@ watch(() => route.fullPath, close)
   max-height: calc(100dvh - 6rem - var(--safe-top) - var(--safe-bottom));
   margin: auto max(0.625rem, var(--safe-right)) calc(5.25rem + var(--safe-bottom)) auto;
   border-radius: 18px;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
 }
 .more-menu::backdrop {
   background: transparent;

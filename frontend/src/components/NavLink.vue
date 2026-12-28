@@ -5,8 +5,8 @@ import { useRoute } from 'vue-router'
 import { isActive, type NavItem } from '@/layout/nav'
 
 /**
- * `stacked` is a bottom bar item. `mini` shows the icon only (collapsed sidebar); the name
- * stays for screen readers.
+ * `stacked` is a bottom bar item. `mini` fades the name out (collapsed sidebar); it stays
+ * for screen readers.
  */
 const props = defineProps<{ item: NavItem; stacked?: boolean; mini?: boolean }>()
 const { t } = useI18n()
@@ -16,8 +16,8 @@ const name = computed(() => t((props.stacked && props.item.shortKey) || props.it
 const look = computed(() => {
   if (props.stacked) return ['tab', active.value ? 'tab-on' : '']
   return [
-    'flex min-h-11 items-center gap-3 rounded-control px-3 text-base font-medium',
-    props.mini ? 'justify-center' : '',
+    'flex min-h-11 shrink-0 items-center gap-3 overflow-hidden rounded-control px-3.5 text-base',
+    'font-medium whitespace-nowrap',
     active.value ? 'side-on' : 'text-ink-2 hover:bg-well',
   ]
 })
@@ -30,7 +30,7 @@ const look = computed(() => {
     :title="mini ? name : undefined"
     :class="look"
   >
-    <component :is="item.icon" :size="stacked ? 26 : 20" aria-hidden="true" />
-    <span :class="mini ? 'sr-only' : ''">{{ name }}</span>
+    <component :is="item.icon" :size="stacked ? 26 : 20" class="shrink-0" aria-hidden="true" />
+    <span :class="stacked ? '' : ['transition-opacity', mini ? 'opacity-0' : '']">{{ name }}</span>
   </RouterLink>
 </template>

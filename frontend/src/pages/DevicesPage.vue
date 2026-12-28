@@ -1,128 +1,173 @@
 <script setup lang="ts">
+// Devices (spec 11.3): one card per device with its state, live power per meter and its
+// level per day; devices that need a look come first.
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { ChevronRight, TriangleAlert } from '@lucide/vue'
-import { fetchDevices } from '@/api/client'
+import { fetchDevices, fetchStatusOverview } from '@/api/client'
+import type { DeviceInfo } from '@/api/types'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
 import { usePolled } from '@/composables/usePolled'
-import { useLayout } from '@/layout/mode'
-import StateBadge from '@/devices/StateBadge.vue'
-import { usePollText } from '@/devices/usePollText'
+import { deviceLine } from '@/devices/line'
+import StateLine from '@/devices/StateLine.vue'
+import StatusBars from '@/devices/StatusBars.vue'
+import StatusLegend from '@/devices/StatusLegend.vue'
+import { dayLevels, daySpans, newest, type DaySpan } from '@/devices/status'
+import { statusChoices as choices, useStatusDays } from '@/devices/useStatusDays'
+import { formatNumber, formatPower, type Lang } from '@/format'
+import { useSubscription } from '@/live/useSubscription'
+import { directed } from '@/overview/power'
+import { useDirectionText } from '@/overview/useNodeLabel'
+import { useSiteStore } from '@/stores/site'
 
-const pollText = usePollText()
-const { t } = useI18n()
-const router = useRouter()
-const { narrow } = useLayout()
-const open = (id: string) => void router.push({ name: 'device', params: { id } })
-/** Device states change with the health sweep; refresh like the status card. */
+const { t, locale } = useI18n()
+const lang = computed(() => locale.value as Lang)
+const site = useSiteStore()
+const direction = useDirectionText()
+const { stored, n, today, days, desktop } = useStatusDays()
+
+/** Device states change with the health sweep; the day levels change slowly. */
 const refreshMs = 15_000
+const statusRefreshMs = 60_000
 const { data, error } = usePolled(true, fetchDevices, refreshMs)
-const devices = computed(() => data.value?.devices ?? [])
+const status = usePolled(
+  () => (days.value[0] ? { start: days.value[0], end: today.value } : null),
+  fetchStatusOverview,
+  statusRefreshMs,
+)
+
+const powerMeters = (d: DeviceInfo) =>
+  (site.model?.meters ?? []).filter(
+    (m) => m.device === d.id && m.series.includes(`${m.id}/power`),
+  )
+const keys = computed(() =>
+  (data.value?.devices ?? []).flatMap((d) => powerMeters(d).map((m) => `${m.id}/power`)),
+)
+const { values, connected } = useSubscription(keys)
+function meters(d: DeviceInfo) {
+  return powerMeters(d).map((m) => {
+    const raw = values.value[`${m.id}/power`]?.value
+    const w = d.state !== 'offline' && typeof raw === 'number' ? raw : undefined
+    const kind = m.role === 'grid' || m.role === 'battery' ? m.role : 'pv'
+    const power = formatPower(directed(kind, w).power, lang.value)
+    return { id: m.id, label: m.label, text: `${direction(kind, w)} ${power}`.trim() }
+  })
+}
+
+const rows = computed(() => {
+  const all = (data.value?.devices ?? []).map((d) => {
+    const changes = status.data.value?.devices.find((s) => s.id === d.id)?.changes ?? []
+    const last = newest(changes)
+    const spans = site.model
+      ? daySpans(
+          changes.map((c) => ({ ...c, key: c.level })),
+          days.value,
+          site.model.tz,
+          Date.now(),
+        )
+      : undefined
+    const line = deviceLine(d.state, last)
+    return { d, last, line, spans, levels: dayLevels(changes, days.value) }
+  })
+  return all.sort((a, b) => b.line.rank - a.line.rank || a.d.id.localeCompare(b.d.id))
+})
+const summary = computed(() => {
+  const count = (f: (r: (typeof rows.value)[number]) => boolean) => rows.value.filter(f).length
+  const offline = count((r) => r.d.state === 'offline')
+  const faults = count((r) => r.line.level === 'fault')
+  const warnings = count((r) => r.line.level === 'notice' || r.d.state === 'stale')
+  return [
+    t('devices.count', { n: rows.value.length }),
+    ...(offline ? [t('devices.countOffline', { n: offline })] : []),
+    ...(faults ? [t('devices.countFaults', { n: faults })] : []),
+    ...(warnings ? [t('devices.countWarnings', { n: warnings })] : []),
+  ].join(' · ')
+})
+const levelName = (s: DaySpan) => t(`status.level.${s.level}`)
+const dayLink = (id: string) => (day: string) => ({
+  name: 'device',
+  params: { id },
+  query: { day },
+  hash: '#status',
+})
 </script>
 
 <template>
   <Page :title="t('nav.devices')">
-    <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
-    <!-- A dense table on wide screens, stacked rows when narrow. -->
-    <Card v-if="devices.length && !narrow" class="overflow-x-auto">
-      <table class="w-full text-left text-sm">
-        <thead>
-          <tr class="text-xs text-ink-2">
-            <th scope="col" class="py-2 pr-3 font-medium">{{ t('devices.info') }}</th>
-            <th scope="col" class="px-3 font-medium">{{ t('devices.stateLabel') }}</th>
-            <th scope="col" class="px-3 font-medium">{{ t('devices.profile') }}</th>
-            <th scope="col" class="px-3 font-medium">{{ t('devices.interval') }}</th>
-            <th scope="col" class="px-3 font-medium">{{ t('devices.pollDuration') }}</th>
-            <th scope="col" class="pl-3 font-medium">{{ t('devices.metersHead') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <!-- The whole row opens the device; the link is the keyboard way in. -->
-          <tr
-            v-for="d in devices"
-            :key="d.id"
-            class="cursor-pointer border-t border-line hover:bg-well"
-            @click="open(d.id)"
+    <p v-if="error || status.error.value" class="text-sm text-fault" role="alert">
+      {{ t(error ?? status.error.value ?? '') }}
+    </p>
+    <p v-if="data && !rows.length" class="text-sm text-ink-2">{{ t('sidebar.noDevices') }}</p>
+    <template v-if="rows.length">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="font-semibold">{{ summary }}</p>
+        <div v-if="desktop" class="seg flex" role="group" :aria-label="t('status.range')">
+          <button
+            v-for="c in choices"
+            :key="c"
+            type="button"
+            class="min-h-10 px-4 text-sm"
+            :class="stored === c ? 'toggle-on' : 'text-ink-2'"
+            :aria-pressed="stored === c"
+            @click="stored = c"
           >
-            <th scope="row" class="py-2.5 pr-3 font-normal">
-              <RouterLink
-                :to="{ name: 'device', params: { id: d.id } }"
-                class="text-base font-semibold text-accent"
-                @click.stop
-              >
-                {{ d.id }}
-              </RouterLink>
-              <span class="block text-xs text-ink-2">{{ d.vendor }} · {{ d.models[0] ?? d.profile }}</span>
-            </th>
-            <td class="px-3 whitespace-nowrap"><StateBadge :state="d.state" /></td>
-            <td class="px-3">
-              {{ d.profile }}
-              <span
-                v-if="!d.verified"
-                class="flex items-center gap-1.5 text-xs"
-                style="color: var(--notice)"
-              >
-                <TriangleAlert :size="14" class="shrink-0" aria-hidden="true" />
-                {{ t('devices.unverified') }}
-              </span>
-            </td>
-            <td class="px-3 whitespace-nowrap">{{ t('devices.every', { n: d.interval_s }) }}</td>
-            <td class="px-3 whitespace-nowrap">
-              {{ d.last_poll ? pollText(d.last_poll) : '–' }}
-            </td>
-            <td class="pl-3">{{ d.meters.join(', ') }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </Card>
-    <Card v-else-if="devices.length">
-      <ul class="flex flex-col">
-        <li v-for="d in devices" :key="d.id" class="border-t border-line first:border-t-0">
-          <RouterLink
-            :to="{ name: 'device', params: { id: d.id } }"
-            class="row grid items-center gap-x-4 gap-y-1 rounded-control py-3 hover:bg-well"
-          >
+            {{ t('status.days', { n: c }) }}
+          </button>
+        </div>
+      </div>
+      <StatusLegend />
+      <p v-if="!connected && Object.keys(values).length" class="text-sm text-ink-2" role="status">
+        {{ t('devices.disconnected') }}
+      </p>
+      <Card v-for="r in rows" :key="r.d.id">
+        <RouterLink
+          :to="{ name: 'device', params: { id: r.d.id } }"
+          class="press-flat -m-2 mb-1 flex flex-col gap-2 rounded-control p-2 hover:bg-well"
+        >
+          <span class="flex items-center justify-between gap-3">
             <span class="min-w-0">
-              <h2 class="truncate text-lg font-semibold">{{ d.id }}</h2>
-              <span class="block text-sm break-words text-ink-2">
-                {{ d.vendor }} · {{ d.models[0] ?? d.profile }}
-              </span>
-              <span
-                v-if="!d.verified"
-                class="flex items-center gap-1.5 text-sm"
-                style="color: var(--notice)"
-              >
-                <TriangleAlert :size="16" class="shrink-0" aria-hidden="true" />
-                {{ t('devices.unverified') }}
+              <h2 class="inline text-lg font-semibold">{{ r.d.id }}</h2>
+              <span class="ml-2 text-sm break-words text-ink-2">
+                {{ r.d.vendor }} · {{ r.d.models[0] ?? r.d.profile }}
               </span>
             </span>
-            <StateBadge :state="d.state" />
-            <span class="info min-w-0 text-sm text-ink-2">
-              <span class="block truncate">{{ d.profile }}</span>
-              {{ t('devices.every', { n: d.interval_s }) }}<template v-if="d.last_poll">
-                · {{ pollText(d.last_poll) }}</template>
+            <ChevronRight :size="18" class="shrink-0 text-ink-2" aria-hidden="true" />
+          </span>
+          <span class="flex flex-wrap items-center gap-x-3">
+            <StateLine :state="r.d.state" :last="r.last" />
+            <span v-if="r.d.last_poll && !r.d.last_poll.ok" class="text-sm text-ink-2">
+              {{ t('devices.lastPollFailed', { ms: formatNumber(r.d.last_poll.took_ms, lang, 0) }) }}
             </span>
-            <span class="info min-w-0 text-sm text-ink-2">
-              {{ t('devices.meters', { list: d.meters.join(', ') }) }}
+          </span>
+          <span
+            v-if="!r.d.verified"
+            class="flex items-center gap-1.5 text-sm"
+            style="color: var(--notice)"
+          >
+            <TriangleAlert :size="16" class="shrink-0" aria-hidden="true" />
+            {{ t('devices.unverified') }}
+          </span>
+          <span class="flex flex-wrap gap-x-8 gap-y-2">
+            <span v-for="m in meters(r.d)" :key="m.id">
+              <span class="block text-xs text-ink-2">{{ m.label }}</span>
+              <span class="font-semibold tabular-nums" :class="connected ? '' : 'text-ink-2'">
+                {{ m.text }}
+              </span>
             </span>
-            <ChevronRight :size="18" class="chevron text-ink-2" aria-hidden="true" />
-          </RouterLink>
-        </li>
-      </ul>
-    </Card>
+          </span>
+        </RouterLink>
+        <StatusBars
+          :levels="r.levels"
+          :spans="r.spans"
+          :span-label="levelName"
+          :days="days"
+          :label="t('status.history', { name: r.d.id })"
+          :link="dayLink(r.d.id)"
+        />
+      </Card>
+      <p class="text-xs text-ink-2">{{ t('status.subtitle', { n }) }}</p>
+    </template>
   </Page>
 </template>
-
-<style scoped>
-.row {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-.info {
-  grid-column: 1 / -1;
-}
-.chevron {
-  grid-area: 1 / 3;
-}
-</style>

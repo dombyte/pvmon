@@ -68,8 +68,8 @@
       ]
     },
     {
-      "name": "Status",
-      "url": "/status",
+      "name": "Geräte",
+      "url": "/devices",
       "icons": [
         {
           "src": "/icon-192.png",

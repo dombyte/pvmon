@@ -15,7 +15,7 @@ export type Route = 'shell' | 'asset' | 'api' | 'network'
 // The version must always be the server's own answer: the update banner compares it.
 const networkOnly = ['/api/v1/version', '/health', '/ws', '/docs']
 // Admin answers must not stay readable in the browser of a shared computer.
-const adminOnly = ['audit', 'config', 'profiles', 'tokens', 'users'].map((p) => `/api/v1/${p}`)
+const adminOnly = ['audit', 'config', 'logs', 'profiles', 'tokens', 'users'].map((p) => `/api/v1/${p}`)
 
 export function routeOf(url: URL, method: string, mode: string, origin: string): Route {
   if (method !== 'GET' || url.origin !== origin) return 'network'

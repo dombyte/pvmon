@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CalendarDays, Check, ChevronLeft, ChevronRight, X } from '@lucide/vue'
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from '@lucide/vue'
 import DateRangeField from '@/components/date/DateRangeField.vue'
-import SheetDone from '@/components/SheetDone.vue'
-import SheetHandle from '@/components/SheetHandle.vue'
+import Sheet from '@/components/Sheet.vue'
 import type { Lang } from '@/format'
 import { rangeLabel } from './labels'
 import {
@@ -33,7 +32,7 @@ const emit = defineEmits<{
   custom: [Range]
 }>()
 const { t, locale } = useI18n()
-const dialog = ref<HTMLDialogElement | null>(null)
+const dialog = ref<InstanceType<typeof Sheet> | null>(null)
 const label = computed(() => rangeLabel(props.range, locale.value as Lang))
 const granLabel = computed<Record<Granularity, string>>(() => ({
   day: t('history.days'),
@@ -86,7 +85,7 @@ function pickCustom(from: string, to: string): void {
         type="button"
         class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-fill px-3 text-sm font-semibold tabular-nums md:min-w-64 md:px-8"
         aria-haspopup="dialog"
-        @click="dialog?.showModal()"
+        @click="dialog?.show()"
       >
         <CalendarDays :size="18" aria-hidden="true" />
         {{ label }}
@@ -101,32 +100,18 @@ function pickCustom(from: string, to: string): void {
         <ChevronRight :size="18" aria-hidden="true" />
       </button>
     </div>
-    <dialog
+    <Sheet
       ref="dialog"
-      class="picker glass rounded-card p-0 text-ink"
-      :class="phone ? 'bottom-sheet' : 'm-auto w-80'"
-      :aria-label="t('history.chooseRange')"
-      @click.self="dialog?.close()"
+      :label="t('history.chooseRange')"
+      :bottom="phone"
+      :class="phone ? '' : 'm-auto w-80'"
     >
-      <SheetHandle v-if="phone" />
-      <div class="flex flex-col gap-2 p-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold">{{ t('history.chooseRange') }}</h2>
-          <button
-            v-if="!phone"
-            type="button"
-            class="grid size-11 place-items-center rounded-control hover:bg-well"
-            :aria-label="t('common.close')"
-            @click="dialog?.close()"
-          >
-            <X :size="18" aria-hidden="true" />
-          </button>
-        </div>
+      <div class="flex flex-col gap-2">
         <button
           v-for="n in presets[range.gran]"
           :key="n"
           type="button"
-          class="flex min-h-11 items-center justify-between rounded-control px-3 text-left hover:bg-well"
+          class="press-flat flex min-h-11 items-center justify-between rounded-control px-3 text-left hover:bg-well"
           :class="!custom && range.n === n ? 'toggle-on' : ''"
           :aria-pressed="!custom && range.n === n"
           @click="pick(n)"
@@ -148,14 +133,7 @@ function pickCustom(from: string, to: string): void {
             @pick="pickCustom"
           />
         </div>
-        <SheetDone v-if="phone" class="mt-1" @click="dialog?.close()" />
       </div>
-    </dialog>
+    </Sheet>
   </div>
 </template>
-
-<style scoped>
-.picker::backdrop {
-  background: rgb(0 0 0 / 0.35);
-}
-</style>

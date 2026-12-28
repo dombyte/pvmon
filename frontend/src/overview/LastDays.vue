@@ -41,7 +41,7 @@ const day = (p: DayPoint) =>
       <li v-for="p in points" :key="p.date" class="border-b border-line py-3 last:border-0">
         <button
           type="button"
-          class="w-full text-left"
+          class="press-flat w-full text-left"
           :aria-expanded="open === p.date"
           @click="toggle(p.date)"
         >
@@ -76,7 +76,7 @@ const day = (p: DayPoint) =>
           <RouterLink
             v-if="!p.running"
             :to="{ name: 'reports', query: { from: p.date, to: p.date } }"
-            class="mt-3 flex min-h-11 items-center justify-center rounded-control bg-accent font-semibold text-on-accent"
+            class="press-flat mt-3 flex min-h-11 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
           >
             {{ t('trend.openReport') }}
           </RouterLink>

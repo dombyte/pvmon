@@ -27,7 +27,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
 test('report controls and downloads', async ({ page }) => {
   await mockServer(page, site)
-  await page.goto('/reports?from=2026-10-01&to=2026-10-31')
+  await page.goto('/reports?from=2026-10-01&to=2026-10-31&compare=last_year')
   const phone = test.info().project.name === 'phone'
   // Phones keep period and comparison in one sheet, the downloads in another.
   const period = async () => {
@@ -87,6 +87,27 @@ test('a comparison without a common day is one note, not empty tiles', async ({ 
   await page.goto('/reports?from=2026-10-01&to=2026-10-31&compare=last_year')
   await expect(page.getByText(/^Keine Daten für den Vergleichszeitraum/)).toBeVisible()
   await expect(page.getByText(/^vorher /)).toHaveCount(0)
+})
+
+test('a picked comparison is remembered', async ({ page }) => {
+  await mockServer(page, site)
+  await page.route('**/api/v1/report?**', (r) =>
+    r.fulfill({ json: reportOf(new URL(r.request().url())) }),
+  )
+  await page.goto('/reports')
+  const select = page.getByRole('button', { name: /^Vergleich:/ })
+  const open = async () => {
+    if (test.info().project.name !== 'phone') return
+    await page.locator('button[aria-haspopup="dialog"]:has-text("Letzt")').click()
+  }
+  await open()
+  await expect(select).toHaveAccessibleName('Vergleich: Kein Vergleich')
+  await select.click()
+  await page.getByRole('option', { name: 'Vorjahr' }).click()
+  await expect(page).toHaveURL(/compare=last_year/)
+  await page.goto('/reports')
+  await open()
+  await expect(select).toHaveAccessibleName('Vergleich: Vorjahr')
 })
 
 test('an empty report says from when there is data', async ({ page }) => {

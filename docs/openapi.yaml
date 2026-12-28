@@ -220,7 +220,7 @@ paths:
       operationId: getDeviceStatus
       summary: Status changes of a device (read)
       description: >-
-        The list starts with the newest change and contains at most 1000 changes. Then it
+        The list starts with the newest change and contains at most 5000 changes. Then it
         gives the change of each register that was active at `start`. The default range is
         the last 90 days. The register `@connection` shows the connection.
       security: [{}, { session: [] }, { token: [] }]
@@ -516,6 +516,74 @@ paths:
                   entries: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/v1/backup:
+    post:
+      tags: [Administration]
+      operationId: downloadBackup
+      summary: Download the database (admin, login session)
+      description: >-
+        pvmon makes a verified copy of the database and sends it. The request needs a login
+        session and the password of the user. An API token is refused. A wrong password gives
+        403 wrong_password and counts for the login limit. Only one download runs at a time.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: The database. secret.key is not in it.
+          content:
+            application/vnd.sqlite3:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+
+  /api/v1/logs:
+    get:
+      tags: [Administration]
+      operationId: getLogs
+      summary: System log (admin)
+      description: >-
+        The newest 5000 log lines since the start, the oldest first, at the level of
+        app.log_level. pvmon keeps them in memory only.
+      security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: after
+          in: query
+          description: The cursor of an earlier answer. The answer then has the later lines.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, cursor, reset]
+                properties:
+                  cursor: { type: string }
+                  reset:
+                    type: boolean
+                    description: The entries are all that is kept, not a continuation.
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [time, level]
+                      properties:
+                        time: { type: string, format: date-time }
+                        level: { type: string }
+                        message: { type: string }
+                        component: { type: string }
+                        device: { type: string }
+                      additionalProperties: true
+        default: { $ref: "#/components/responses/Error" }
+
   /api/v1/config:
     get:
       tags: [Configuration]
@@ -729,7 +797,7 @@ components:
           type: string
           enum: [invalid_param, invalid_range, range_too_long, unknown_series, not_found,
             unauthorized, forbidden, csrf, rate_limited, locked_by_file, validation_failed,
-            conflict, internal]
+            conflict, wrong_password, backup_busy, internal]
         message: { type: string }
         details: { type: array, items: { $ref: "#/components/schemas/Problem" } }
     Problem:

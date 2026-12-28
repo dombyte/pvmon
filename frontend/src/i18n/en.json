@@ -9,7 +9,6 @@
     "history": "History",
     "reports": "Reports",
     "devices": "Devices",
-    "status": "Status",
     "settings": "Settings",
     "more": "More",
     "main": "Main navigation",
@@ -29,8 +28,7 @@
     "label": "Theme",
     "system": "System",
     "light": "Light",
-    "dark": "Dark",
-    "toggle": "Switch theme (now: {current})"
+    "dark": "Dark"
   },
   "notify": {
     "fault": "Fault: {register}",
@@ -42,9 +40,11 @@
     "en": "English"
   },
   "update": {
-    "banner": "New version {version} available.",
+    "title": "New version available",
+    "hint": "Reload to use the new interface.",
+    "version": "Version {version}",
+    "later": "Later",
     "reload": "Reload",
-    "dismiss": "Dismiss",
     "check": "Check for updates",
     "current": "The interface is up to date.",
     "available": "New version {version} – reload",
@@ -67,7 +67,9 @@
     "conflict": "The data was changed in the meantime.",
     "internal": "Internal server error.",
     "network": "The server cannot be reached.",
-    "unknown": "Unexpected error."
+    "unknown": "Unexpected error.",
+    "wrong_password": "Wrong password.",
+    "backup_busy": "A download is running already."
   },
   "common": {
     "done": "Done",
@@ -104,7 +106,9 @@
     "total": "Total",
     "ofWhich": "of which {name}",
     "charging": "charging",
-    "discharging": "discharging"
+    "discharging": "discharging",
+    "ofConsumption": "Share of consumption",
+    "openDay": "Open day view"
   },
   "power": {
     "title": "Power now",
@@ -220,14 +224,9 @@
     "baseLoad": "Base load at night"
   },
   "devices": {
-    "metersHead": "Meters",
-    "meters": "Meters: {list}",
     "unverified": "Profile untested",
     "unverifiedLong": "Profile untested – please record a dump with “pvmon dump” and check the values.",
-    "info": "Device",
-    "stateLabel": "State",
     "profile": "Profile",
-    "model": "Model",
     "transport": "Connection",
     "interval": "Polling",
     "netting": "Netting",
@@ -256,9 +255,13 @@
       "state": "State"
     },
     "channels": "Readings",
-    "meter": "Meter",
     "emptyChannels": "Without a value",
-    "pollDuration": "Poll duration"
+    "count": "Devices: {n}",
+    "countOffline": "{n} offline",
+    "countWarnings": "{n} with a warning",
+    "disconnected": "No connection to the server: the values are not current.",
+    "countFaults": "{n} with a fault",
+    "lastPollFailed": "Last poll failed after {ms} ms"
   },
   "status": {
     "subtitle": "Worst state per device and day, last {n} days. A day opens the messages of the device.",
@@ -283,7 +286,8 @@
     "dayLog": "Messages on {day}",
     "allLog": "Latest messages",
     "clearDay": "All messages",
-    "noneDay": "No changes on this day."
+    "noneDay": "No changes on this day.",
+    "hiddenTrouble": "Messages in hidden registers: {names}"
   },
   "reports": {
     "period": "Period",
@@ -460,7 +464,7 @@
       "confirmRevoke": "Revoke token “{name}”?"
     },
     "audit": {
-      "title": "Audit log (30 days)",
+      "title": "Change log (30 days)",
       "detail": "Details",
       "more": "Show more"
     },
@@ -474,10 +478,12 @@
       "accessHelp": "Users and API tokens",
       "data": "Data and backup",
       "dataHelp": "Retention and backups",
-      "log": "Log",
+      "log": "Change log",
       "logHelp": "Changes of the last 30 days",
       "app": "App",
-      "appHelp": "Language, theme, version and login"
+      "appHelp": "Language, theme, version and login",
+      "syslog": "System log",
+      "syslogHelp": "Messages of pvmon"
     },
     "custom": "Custom",
     "customValue": "{name}: custom value",
@@ -499,7 +505,44 @@
       "notificationsBlocked": "The browser blocks notifications for this site.",
       "language": "Language",
       "theme": "Theme",
-      "account": "Account"
+      "account": "Account",
+      "appearance": "Appearance and language",
+      "about": "Version and login"
+    },
+    "syslog": {
+      "title": "System log",
+      "level": "Level",
+      "all": "All",
+      "warn": "Warnings and errors",
+      "error": "Errors",
+      "component": "Component",
+      "device": "Device",
+      "any": "all",
+      "search": "Search",
+      "download": "Download filtered lines ({n})",
+      "none": "No messages for this filter.",
+      "live": "Live",
+      "paused": "Paused",
+      "lost": "Connection lost · as of {time}",
+      "wrap": "Wrap",
+      "resume": "Follow again",
+      "fresh": "{n} new line | {n} new lines",
+      "older": "Show older lines",
+      "count": "{shown} of {total} lines · since the start, at most 5000",
+      "gap": "Lines are missing here"
+    },
+    "backup": {
+      "title": "Download the database",
+      "about": "A verified copy of all data, to keep on another device.",
+      "open": "Download the database…",
+      "content": "The file holds all measurements, password and token hashes, the change log and encrypted device credentials. Keep it safe.",
+      "key": "secret.key is not included. Keep a copy of it separately, else you must enter device credentials again after a restore.",
+      "plain": "This connection is not encrypted (HTTP). Others on the network can read the password and the file.",
+      "password": "Your password",
+      "download": "Download",
+      "busy": "Making and checking the copy …",
+      "saved": "Downloaded: {name}",
+      "failed": "Download failed: {error}"
     }
   },
   "wizard": {

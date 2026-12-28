@@ -113,7 +113,7 @@ function toggle(): void {
               <li v-for="i in s.row.items" :key="i.kind" class="min-w-0">
                 <button
                   type="button"
-                  class="flex min-h-9 w-full min-w-0 flex-col text-left"
+                  class="press-flat flex min-h-9 w-full min-w-0 flex-col text-left"
                   @click="emit('select', i as RolePower)"
                 >
                   <span class="flex w-full min-w-0 items-center gap-1 text-xs text-ink-2">

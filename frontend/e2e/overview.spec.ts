@@ -243,16 +243,16 @@ test('manual update check answers in place', async ({ page }, info) => {
   await check.click()
   await expect(page.getByRole('status').filter({ hasText: 'ist aktuell' })).toBeVisible()
   await expect(page.getByText(/^Neue Version/)).toHaveCount(0)
-  // The server was updated: the check says so and the banner appears, dismissible.
+  // The server was updated: the check says so and the notice appears, dismissible.
   server = '1.1.0-e2e'
   await check.click()
   await expect(page.getByRole('button', { name: 'Neue Version 1.1.0-e2e – neu laden' })).toBeVisible()
-  await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toBeVisible()
-  await page.getByRole('button', { name: 'Hinweis schließen' }).click()
-  await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toHaveCount(0)
+  await expect(page.getByText('Neue Version verfügbar')).toBeVisible()
+  await page.getByRole('button', { name: 'Später' }).click()
+  await expect(page.getByText('Neue Version verfügbar')).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Einstellungen', level: 1 })).toBeVisible()
-  await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toHaveCount(0)
+  await expect(page.getByText('Neue Version verfügbar')).toHaveCount(0)
 })
 
 
@@ -283,3 +283,48 @@ for (const path of ['/', '/day?date=2026-11-18', 'more', 'banner']) {
     await expect(page).toHaveScreenshot(`notch-${path === '/' ? 'overview' : path.replace(/^\//, '').replace(/[?=&]+/g, '-')}.png`)
   })
 }
+
+// Some phone browsers ring the button a dialog focuses by itself: the dialog takes the focus.
+test('an opened dialog takes the focus itself', async ({ page }) => {
+  await mockServer(page, setups.r4!)
+  await page.goto('/reports?from=2026-10-01&to=2026-10-31')
+  const phone = test.info().project.name === 'phone'
+  await page.getByRole('button', { name: /Datenqualität/ }).click()
+  const quality = page.getByRole('dialog', { name: 'Datenqualität' })
+  await expect(quality).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(quality).toHaveCount(0)
+  if (phone) await page.getByRole('button', { name: /Letzter Monat/ }).click()
+  await page.getByRole('button', { name: /^Zeitraum:/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Zeitraum' }).last()).toBeFocused()
+})
+
+test('a flow node opens a popover beside it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the flow is not on phones')
+  // Tall enough for the whole page: the resize of `shoot` would close a popover.
+  await page.setViewportSize({ width: 1440, height: 1200 })
+  await mockServer(page, setups.r4!)
+  await page.goto('/')
+  const node = page.locator('button.node[title^="PV"]')
+  await node.click()
+  const popover = page.getByRole('dialog', { name: 'PV' })
+  await expect(popover.getByRole('link', { name: 'Tagesverlauf öffnen' })).toBeVisible()
+  await expect(popover.getByRole('heading', { name: 'Heute' })).toBeVisible()
+  await shoot(page, 'flow-popover.png')
+  await page.keyboard.press('Escape')
+  await expect(popover).toHaveCount(0)
+  await expect(node).toBeFocused()
+  // Every node opens inside the window and clear of itself, from the first frame on.
+  for (const name of ['PV', 'Netz', 'Batterie', 'Haus', 'Wärmepumpe']) {
+    const other = page.locator(`button.node[title^="${name}"]`)
+    await other.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const [n, p] = [(await other.boundingBox())!, (await dialog.boundingBox())!]
+    expect(p.x >= n.x + n.width || p.x + p.width <= n.x || p.y >= n.y + n.height).toBe(true)
+    expect(p.y).toBeGreaterThanOrEqual(0)
+    expect(p.y + p.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+})

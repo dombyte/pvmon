@@ -1,10 +1,12 @@
-// Package logging builds the injected zerolog.Logger: JSON to stdout and, when a file is
-// configured, additionally to a file rotated by timberjack. There is no global logger.
+// Package logging builds the injected zerolog.Logger: JSON to stdout, the newest lines in
+// a Ring for the UI and, when a file is configured, a file rotated by timberjack. There is
+// no global logger.
 package logging
 
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	"github.com/DeRuina/timberjack"
@@ -27,6 +29,8 @@ type Settings struct {
 // Logger is the constructed logger plus the closer of its optional file.
 type Logger struct {
 	zerolog.Logger
+	// Ring holds the newest lines, at the same level.
+	Ring   *Ring
 	closer io.Closer
 }
 
@@ -47,8 +51,10 @@ func New(stdout io.Writer, s Settings) (*Logger, error) {
 	if err != nil || s.Level == "" {
 		return nil, fmt.Errorf("logging: invalid level %q", s.Level)
 	}
+	ring := &Ring{run: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if s.File == "" {
-		return &Logger{Logger: newLogger(stdout, level)}, nil
+		w := zerolog.MultiLevelWriter(stdout, ring)
+		return &Logger{Logger: newLogger(w, level), Ring: ring}, nil
 	}
 	file := &timberjack.Logger{
 		Filename:    s.File,
@@ -58,8 +64,8 @@ func New(stdout io.Writer, s Settings) (*Logger, error) {
 		RotateAt:    s.RotateAt,
 		Compression: s.Compression,
 	}
-	w := zerolog.MultiLevelWriter(stdout, file)
-	return &Logger{Logger: newLogger(w, level), closer: file}, nil
+	w := zerolog.MultiLevelWriter(stdout, file, ring)
+	return &Logger{Logger: newLogger(w, level), Ring: ring, closer: file}, nil
 }
 
 func newLogger(w io.Writer, level zerolog.Level) zerolog.Logger {

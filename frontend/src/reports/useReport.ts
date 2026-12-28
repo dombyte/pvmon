@@ -4,8 +4,11 @@ import { downloadReport, errorKey, fetchReport, type ReportQuery } from '@/api/c
 import { usePolled } from '@/composables/usePolled'
 import { useToday } from '@/composables/useToday'
 import { useSiteStore } from '@/stores/site'
-import { reportQuery } from './period'
+import { isCompare, reportQuery, type Compare } from './period'
 import { saveBlob } from '@/composables/saveBlob'
+import { readStored, writeStored } from '@/composables/storage'
+
+const compareKey = 'pvmon.report.compare'
 
 /** The report of the route's period, and downloads of it as PDF or CSV. */
 export function useReport(lang: () => string) {
@@ -13,11 +16,20 @@ export function useReport(lang: () => string) {
   const router = useRouter()
   const site = useSiteStore()
   const today = useToday(() => site.model?.tz)
-  const query = computed(() => (today.value ? reportQuery(route.query, today.value) : null))
+  const stored = readStored(compareKey)
+  const preferred = ref<Compare>(isCompare(stored) ? stored : 'none')
+  const query = computed(() =>
+    today.value ? reportQuery(route.query, today.value, preferred.value) : null,
+  )
   const { data, error } = usePolled(query, fetchReport, 0)
 
   function update(next: Partial<ReportQuery>): void {
     if (!query.value) return
+    // Only a pick is remembered: opening a link with ?compare= changes nothing.
+    if (next.compare) {
+      preferred.value = next.compare
+      writeStored(compareKey, next.compare)
+    }
     void router.replace({ query: { ...query.value, ...next } })
   }
 

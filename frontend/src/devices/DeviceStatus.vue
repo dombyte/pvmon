@@ -14,7 +14,7 @@ import { formatDateTime, formatLocalDate, type Lang } from '@/format'
 import { useSiteStore } from '@/stores/site'
 import StatusBars from './StatusBars.vue'
 import StatusLegend from './StatusLegend.vue'
-import { daySpans, levelColor, newest, registerDays } from './status'
+import { carried, daySpans, levelColor, newest, registerDays, troubled } from './status'
 import { useStatusDays } from './useStatusDays'
 
 const props = defineProps<{ device: DeviceDetail }>()
@@ -25,7 +25,8 @@ const router = useRouter()
 const site = useSiteStore()
 const { today, days } = useStatusDays()
 
-const refreshMs = 15_000
+// As slow as the day bars of the list: an answer can hold thousands of changes.
+const refreshMs = 60_000
 const { data, error } = usePolled(
   () => (days.value[0] ? { id: props.device.id, start: days.value[0], end: today.value } : null),
   fetchStatus,
@@ -94,10 +95,22 @@ const day = computed(() => (typeof route.query.day === 'string' ? route.query.da
 const select = (d: string) =>
   void router.replace({ query: d === day.value ? {} : { day: d }, hash: '#status' })
 const logSize = 50
-const log = computed(() => {
+const unshown = computed(() =>
+  day.value
+    ? troubled(events.value, day.value)
+        .filter((r) => hidden.value.has(r))
+        .map(label)
+        .join(', ')
+    : '',
+)
+const log = computed<(StatusEvent & { since?: boolean })[]>(() => {
   const mine = events.value.filter((e) => !hidden.value.has(e.register))
   const sorted = [...mine].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-  if (day.value) return sorted.filter((e) => e.at.slice(0, 10) === day.value)
+  if (day.value) {
+    // What began earlier explains the colour of the day as much as its own changes.
+    const before = carried(mine, day.value).map((e) => ({ ...e, since: true }))
+    return [...sorted.filter((e) => e.at.slice(0, 10) === day.value), ...before]
+  }
   return sorted.filter((e) => e.at.slice(0, 10) >= (days.value[0] ?? '')).slice(0, logSize)
 })
 const when = (at: string) => (site.model ? formatDateTime(at, lang.value, site.model.tz) : at)
@@ -147,7 +160,7 @@ const dayLabel = computed(() =>
       <button
         v-if="day"
         type="button"
-        class="min-h-9 rounded-control border border-line px-3 text-sm"
+        class="min-h-9 rounded-full bg-fill px-3 text-sm"
         @click="select(day)"
       >
         {{ t('status.clearDay') }}
@@ -157,13 +170,18 @@ const dayLabel = computed(() =>
     <p v-else-if="log.length === 0" class="mt-2 text-sm text-ink-2">
       {{ day ? t('status.noneDay') : t('devices.noStatus') }}
     </p>
+    <p v-if="unshown" class="mt-2 text-sm text-ink-2">
+      {{ t('status.hiddenTrouble', { names: unshown }) }}
+    </p>
     <ul class="mt-1 flex flex-col">
       <li
         v-for="e in log"
         :key="`${e.register}-${e.at}`"
         class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line py-2 text-sm first:border-t-0"
       >
-        <span class="w-40 tabular-nums text-ink-2">{{ when(e.at) }}</span>
+        <span class="w-40 tabular-nums text-ink-2">
+          {{ e.since ? t('status.since', { time: when(e.at) }) : when(e.at) }}
+        </span>
         <span class="w-36 font-semibold">{{ label(e.register) }}</span>
         <span class="flex flex-1 items-center gap-1.5">
           <span class="size-2.5 shrink-0 rounded-full" :style="{ background: levelColor(e.level) }" aria-hidden="true" />

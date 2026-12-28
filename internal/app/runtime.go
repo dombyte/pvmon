@@ -49,8 +49,9 @@ type runtime struct {
 	mux  util.Slot[http.Handler]
 	auth *auth.Service
 
-	buses   busRegistry // transports of the running collectors, for the setup probe
-	probeMu sync.Mutex
+	download *dbDownload
+	buses    busRegistry // transports of the running collectors, for the setup probe
+	probeMu  sync.Mutex
 }
 
 // openConfig loads the UI configuration (creating secret.key on first start) and the
@@ -113,6 +114,7 @@ type runtimeDeps struct {
 func newRuntime(rd runtimeDeps, log zerolog.Logger) *runtime {
 	r := &runtime{
 		o: rd.o, sup: rd.sup, d: rd.d, cs: rd.cs, snap: rd.snap, log: log,
+		download: &dbDownload{dbPath: rd.o.Loaded.Result.Config.Storage.Path, clock: rd.o.Clock},
 	}
 	r.cur.Store(rd.o.Loaded)
 	return r
@@ -266,7 +268,7 @@ func (r *runtime) routes(l *Loaded) http.Handler {
 	cfg := l.Result.Config
 	//nolint:errcheck // deps set
 	ah, _ := handler.NewAuth(r.auth, cfg.Auth.PublicRead, o.Clock, o.Location, r.log)
-	h := handlers(o, r.sup, r.d, authHandlers(ah), r.log)
+	h := handlers(o, r.sup, r.d, authHandlers(ah, r.download), r.log)
 	h.Config = r.configHandlers(l)
 	return router.New(h, router.Guards{
 		Read: middleware.Read(cfg.Auth.PublicRead, r.log), Admin: middleware.Admin(r.log),

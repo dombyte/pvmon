@@ -24,6 +24,7 @@ type AuthService interface {
 	Setup(ctx context.Context, r auth.SetupRequest) (auth.Login, error)
 	Login(ctx context.Context, name, pw, ip string) (auth.Login, error)
 	Logout(ctx context.Context, p auth.Principal) error
+	ConfirmBackup(ctx context.Context, p auth.Principal, pw, ip string) error
 	Users(ctx context.Context) ([]auth.UserInfo, error)
 	AddUser(ctx context.Context, by auth.Principal, name, pw, lang string) (auth.UserInfo, error)
 	DeleteUser(ctx context.Context, by auth.Principal, id int64) error
@@ -224,6 +225,10 @@ func authErrors() []authErrorMap {
 			"invalid name or password",
 		},
 		{auth.ErrUnauthorized, http.StatusUnauthorized, "unauthorized", "login required"},
+		{
+			auth.ErrSessionRequired, http.StatusForbidden, "forbidden",
+			"a login session is required",
+		},
 		{auth.ErrSetupCode, http.StatusForbidden, "forbidden", "invalid setup code"},
 		{auth.ErrSetupDone, http.StatusConflict, "conflict", "setup is already done"},
 		{auth.ErrNameTaken, http.StatusConflict, "conflict", "the name is already taken"},

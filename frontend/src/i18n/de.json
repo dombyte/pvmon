@@ -9,7 +9,6 @@
     "history": "Verlauf",
     "reports": "Berichte",
     "devices": "Geräte",
-    "status": "Status",
     "settings": "Einstellungen",
     "more": "Mehr",
     "main": "Hauptnavigation",
@@ -29,8 +28,7 @@
     "label": "Darstellung",
     "system": "System",
     "light": "Hell",
-    "dark": "Dunkel",
-    "toggle": "Darstellung wechseln (aktuell: {current})"
+    "dark": "Dunkel"
   },
   "notify": {
     "fault": "Störung: {register}",
@@ -42,9 +40,11 @@
     "en": "English"
   },
   "update": {
-    "banner": "Neue Version {version} verfügbar.",
+    "title": "Neue Version verfügbar",
+    "hint": "Neu laden, um die neue Oberfläche zu verwenden.",
+    "version": "Version {version}",
+    "later": "Später",
     "reload": "Neu laden",
-    "dismiss": "Hinweis schließen",
     "check": "Nach Updates suchen",
     "current": "Die Oberfläche ist aktuell.",
     "available": "Neue Version {version} – neu laden",
@@ -67,7 +67,9 @@
     "conflict": "Die Daten wurden zwischenzeitlich geändert.",
     "internal": "Interner Serverfehler.",
     "network": "Der Server ist nicht erreichbar.",
-    "unknown": "Unerwarteter Fehler."
+    "unknown": "Unerwarteter Fehler.",
+    "wrong_password": "Passwort falsch.",
+    "backup_busy": "Ein Download läuft bereits."
   },
   "common": {
     "done": "Fertig",
@@ -104,7 +106,9 @@
     "total": "Gesamt",
     "ofWhich": "davon {name}",
     "charging": "lädt",
-    "discharging": "entlädt"
+    "discharging": "entlädt",
+    "ofConsumption": "Anteil am Verbrauch",
+    "openDay": "Tagesverlauf öffnen"
   },
   "power": {
     "title": "Leistung jetzt",
@@ -220,14 +224,9 @@
     "baseLoad": "Grundlast nachts"
   },
   "devices": {
-    "metersHead": "Zähler",
-    "meters": "Zähler: {list}",
     "unverified": "Profil ungetestet",
     "unverifiedLong": "Profil ungetestet – bitte mit „pvmon dump“ eine Aufnahme erstellen und die Werte prüfen.",
-    "info": "Gerät",
-    "stateLabel": "Zustand",
     "profile": "Profil",
-    "model": "Modell",
     "transport": "Anbindung",
     "interval": "Abfrage",
     "netting": "Saldierung",
@@ -256,9 +255,13 @@
       "state": "Zustand"
     },
     "channels": "Messwerte",
-    "meter": "Zähler",
     "emptyChannels": "Ohne Wert",
-    "pollDuration": "Abfragedauer"
+    "count": "Geräte: {n}",
+    "countOffline": "{n} offline",
+    "countWarnings": "{n} mit Warnung",
+    "disconnected": "Keine Verbindung zum Server: Die Werte sind nicht aktuell.",
+    "countFaults": "{n} mit Störung",
+    "lastPollFailed": "Letzte Abfrage fehlgeschlagen nach {ms} ms"
   },
   "status": {
     "subtitle": "Schlechtester Zustand je Gerät und Tag, letzte {n} Tage. Ein Tag öffnet die Meldungen des Geräts.",
@@ -283,7 +286,8 @@
     "dayLog": "Meldungen am {day}",
     "allLog": "Neueste Meldungen",
     "clearDay": "Alle Meldungen",
-    "noneDay": "Keine Änderungen an diesem Tag."
+    "noneDay": "Keine Änderungen an diesem Tag.",
+    "hiddenTrouble": "Meldungen ausgeblendeter Register: {names}"
   },
   "reports": {
     "period": "Zeitraum",
@@ -460,7 +464,7 @@
       "confirmRevoke": "Token „{name}“ widerrufen?"
     },
     "audit": {
-      "title": "Audit-Log (30 Tage)",
+      "title": "Änderungsprotokoll (30 Tage)",
       "detail": "Details",
       "more": "Mehr anzeigen"
     },
@@ -474,10 +478,12 @@
       "accessHelp": "Benutzer und API-Tokens",
       "data": "Daten und Backup",
       "dataHelp": "Aufbewahrung und Sicherung",
-      "log": "Protokoll",
+      "log": "Änderungsprotokoll",
       "logHelp": "Änderungen der letzten 30 Tage",
       "app": "App",
-      "appHelp": "Sprache, Darstellung, Version und Anmeldung"
+      "appHelp": "Sprache, Darstellung, Version und Anmeldung",
+      "syslog": "Systemlog",
+      "syslogHelp": "Meldungen von pvmon"
     },
     "custom": "Eigener",
     "customValue": "{name}: eigener Wert",
@@ -499,7 +505,44 @@
       "notificationsBlocked": "Der Browser blockiert Benachrichtigungen für diese Seite.",
       "language": "Sprache",
       "theme": "Darstellung",
-      "account": "Konto"
+      "account": "Konto",
+      "appearance": "Darstellung und Sprache",
+      "about": "Version und Anmeldung"
+    },
+    "syslog": {
+      "title": "Systemlog",
+      "level": "Stufe",
+      "all": "Alle",
+      "warn": "Warnungen und Fehler",
+      "error": "Fehler",
+      "component": "Komponente",
+      "device": "Gerät",
+      "any": "alle",
+      "search": "Suchen",
+      "download": "Gefilterte Zeilen herunterladen ({n})",
+      "none": "Keine Meldungen für diesen Filter.",
+      "live": "Live",
+      "paused": "Angehalten",
+      "lost": "Verbindung verloren · Stand {time}",
+      "wrap": "Umbruch",
+      "resume": "Weiter folgen",
+      "fresh": "{n} neue Zeile | {n} neue Zeilen",
+      "older": "Ältere Zeilen anzeigen",
+      "count": "{shown} von {total} Zeilen · seit dem Start, höchstens 5000",
+      "gap": "Hier fehlen Zeilen"
+    },
+    "backup": {
+      "title": "Datenbank herunterladen",
+      "about": "Eine geprüfte Kopie aller Daten, zum Sichern auf einem anderen Gerät.",
+      "open": "Datenbank herunterladen…",
+      "content": "Die Datei enthält alle Messdaten, Passwort- und Token-Hashes, das Änderungsprotokoll und verschlüsselte Geräte-Zugangsdaten. Bewahre sie sicher auf.",
+      "key": "secret.key ist nicht enthalten. Sichere diese Datei getrennt, sonst müssen Zugangsdaten nach dem Wiederherstellen neu eingegeben werden.",
+      "plain": "Diese Verbindung ist unverschlüsselt (HTTP). Passwort und Datei können im Netzwerk mitgelesen werden.",
+      "password": "Dein Passwort",
+      "download": "Herunterladen",
+      "busy": "Kopie wird erstellt und geprüft …",
+      "saved": "Heruntergeladen: {name}",
+      "failed": "Download fehlgeschlagen: {error}"
     }
   },
   "wizard": {

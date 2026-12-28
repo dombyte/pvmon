@@ -21,6 +21,10 @@ Copy the backups to a second storage device.
 The backups do not contain `secret.key`. Keep a copy of this file in a different, safe
 location. Without it, you must enter the device passwords again.
 
+You can also download a copy of the database: **Settings** → **Data and backup** →
+**Download the database**. pvmon asks for your password again. An API token cannot do this.
+pvmon must make the copy within `app.request_timeout` (default 30 s).
+
 ## Restore a backup
 
 pvmon has no command for this task.
@@ -70,3 +74,6 @@ open a newer database.
 - pvmon writes logs in JSON format to stdout. To also write a log file, set `log.file`.
 - pvmon can use 30 seconds to stop. Set the stop timeout of your supervisor to a larger
   value.
+
+**Settings** → **System log** shows the newest 5000 lines since the start. It uses the level
+of `app.log_level`. You can filter the lines and download them as JSON.

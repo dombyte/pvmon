@@ -55,8 +55,10 @@ func (c *Collector) holding(r *deviceRun) bool {
 func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollResult {
 	res := pollResult{}
 	vals := decodeAll(r.dev.Profile.Profile, r.plan.needs, raw)
+	up := c.d.Clock.Uptime()
+	r.catchUp(at, up)
 	gap := r.isGap(at)
-	r.hear(c.d.Clock.Uptime())
+	r.hear(up)
 	r.noteOutage(at)
 	// from and gapFrom are what each counter had before this poll moves any base.
 	from, gapFrom := map[ref]time.Time{}, map[ref]time.Time{}

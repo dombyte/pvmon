@@ -89,7 +89,7 @@ function cancel(): void {
       <ProfileStep v-model="choice" v-model:path="path" />
       <button
         type="button"
-        class="min-h-11 self-end rounded-control bg-accent px-5 text-sm font-semibold text-on-accent disabled:opacity-60"
+        class="min-h-11 self-end rounded-full bg-accent px-5 text-sm font-semibold text-on-accent disabled:opacity-60"
         :disabled="!profile"
         @click="toConnection"
       >
@@ -129,7 +129,7 @@ function cancel(): void {
       <button
         v-if="step === 2"
         type="button"
-        class="min-h-11 rounded-control bg-accent px-5 text-sm font-semibold text-on-accent"
+        class="min-h-11 rounded-full bg-accent px-5 text-sm font-semibold text-on-accent"
         @click="step = 3"
       >
         {{ t('wizard.next') }}

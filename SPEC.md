@@ -348,6 +348,7 @@ Pvmon balances energy **for each meter** from its own counters. It then sums the
 - Buckets are slots of 900 s in UTC (`slot = unix_seconds / 900`). Pvmon forms local days, months and years only when it reads, with the `TZ` of the site. Every real time zone offset is a multiple of 15 min. Slots therefore never cross local boundaries. DST days have 92 or 100 slots.
 - All timestamps come from the server clock, never from devices.
 - A clock jump of more than 5 min (NTP correction) closes the open bucket. Pvmon logs it once. The next poll is a gap poll.
+- When the clock moved forward more than 5 min further than the machine uptime since the last poll of a device, the clock was behind. Pvmon then takes the times of that poll from the uptime before it books, so the correction marks no gap and no span. The uptime stops while the server is suspended, so a suspend looks the same: its energy goes into the slot of the next poll. A step that `max_power` cannot explain in 25 h is dropped.
 - After a backwards clock step, the time since the last reading is unknown. The `max_power` limit of 5.3 then allows 25 h. Pvmon books the energy in the slot of the poll.
 - For 5 min after the machine booted, the server only shows the readings of devices with energy counters. It books nothing for them, so that the server can get the time first. A device with netting or with energy from power is booked at once. Status changes are recorded as always. A daily reset in these 5 min can lose the end of the old day, and of a small counter also the start of the new day. The first booking is then as after a longer stop. A restart on a running machine does not wait. Only Linux waits.
 - A board without a battery clock can boot with a wrong time. Until pvmon accepts a reading after a restart, it books a held Δ (see 5.3) that the next reading confirms. This applies when `max_power` can produce it in 25 h. The slot of that energy can be wrong.
@@ -681,6 +682,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 - Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. A backup with a time in the future (the clock was ahead) does not count, and it never causes the deletion of the backup just written. Each backup is verified with `PRAGMA integrity_check`. Pvmon writes a backup under a temporary name and deletes it when the verification fails. Only the running server deletes old backups; backups before a migration or a CLI job stay until then. Pvmon counts and deletes only files with the name of a backup. A renamed copy stays.
 - A backup is the DB only. It is named `pvmon-<UTC YYYYMMDD-hhmmss.mmm>.db`. It never contains `secret.key`, so a person who gets a backup cannot decrypt the stored secrets. The user saves the key separately.
+- The database download (9.1) makes a verified copy in `.pvmon-download/` beside the database. Pvmon removes the name of the file at once, and at start the copies that a crash left there. It deletes no other file. A stop of pvmon ends a running download. `app.request_timeout` limits the time to make the copy. Sending it can take 30 min.
 - Migrations are versioned. They always run after a verified backup. Pvmon refuses a database that is newer than the binary.
 
 ### 7.7 Size budget
@@ -835,8 +837,8 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET /api/v1/quality?from=&to=` | read | data quality: `slots` expected per series, and per stored energy series `measured`, `estimated`, `missing`. Default range is today. Only closed slots since the first stored slot are expected. A slot with a gap, or with energy partly in a span, is missing |
 | `GET /api/v1/report?from=&to=&compare=last_year\|previous\|none&granularity=&format=json\|csv\|pdf&lang=de\|en` | read | report (section 12) |
 | `GET /api/v1/devices`, `GET /api/v1/devices/{id}` | read | devices, state, live channels, profile info |
-| `GET /api/v1/devices/{id}/status?start=&end=` | read | status changes (newest 1000; with a range, plus the change active at its start) |
-| `GET /api/v1/status?start=&end=` | read | generic level of every device over time (status page) |
+| `GET /api/v1/devices/{id}/status?start=&end=` | read | status changes (newest 5000; with a range, plus the change active at its start) |
+| `GET /api/v1/status?start=&end=` | read | generic level of every device over time (devices page) |
 | `GET /api/v1/profiles` | admin | available profiles |
 | `GET /api/v1/config`, `GET\|PUT\|DELETE /api/v1/config/{kind}/{id}`, `GET\|PUT /api/v1/config/settings` | admin | UI configuration; file-owned objects return `locked: true` and reject writes with 409 |
 | `PUT /api/v1/config` | admin | several object changes `{config_rev, objects: [{kind, id, body}]}` as one revision (a `null` body deletes; an outdated `config_rev` is a conflict; unknown fields are refused); validated as a whole, so the setup wizard saves a site that is only valid together |
@@ -847,6 +849,8 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET\|POST /api/v1/users`, `DELETE /api/v1/users/{id}`, `PUT /api/v1/users/{id}/password` | admin | user management |
 | `GET\|POST /api/v1/tokens`, `DELETE /api/v1/tokens/{id}` | admin | API tokens (secret returned once) |
 | `GET /api/v1/audit?from=&to=` | admin | audit log |
+| `GET /api/v1/logs` | admin | system log: the newest 5 000 lines since the start, oldest first |
+| `POST /api/v1/backup` `{password}` | admin, login session | download a verified copy of the database (7.6) |
 
 Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, server `TZ`). The range limit is 3 660 days for the day level and 10 000 buckets for the bucket level.
 
@@ -888,7 +892,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
   - `read` (Modbus read mode)
   - `status` (the status registers: `name`, and the profile `label` {de, en} when set)
   - `blocks` (per meter: `meter`, `label`, `role`, `block`, `channels[{name, key, unit}]`; the keys are for `/ws`)
-- `GET /api/v1/devices/{id}/status?start=&end=` answers `{ "events": [ { "register", "at", "code", "level", "texts": [{ "de", "en" }] } ] }`. It lists the changes in the range, newest first, at most 1000. After them it lists the change of each register that was active at `start`. The default range is the last 90 days.
+- `GET /api/v1/devices/{id}/status?start=&end=` answers `{ "events": [ { "register", "at", "code", "level", "texts": [{ "de", "en" }] } ] }`. It lists the changes in the range, newest first, at most 5000, the same limit as `/api/v1/status`. After them it lists the change of each register that was active at `start`. The default range is the last 90 days.
 - The service evaluates levels and texts with the current profile.
 - The register `@connection` carries the connection. Its levels are `ok` (online), `fault` (stale), `offline` and `none` (pvmon stopped). It has no texts.
 - `GET /api/v1/status?start=&end=` answers `{ "devices": [ { "id", "changes": [ { "at", "level" } ] } ] }`. For each device it lists the generic level (`ok`, `notice`, `fault`, `offline`, `none`), oldest first, only where it changes. The first entry is the level active at `start`.
@@ -910,6 +914,8 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - `PUT /api/v1/users/{id}/password` `{password}` answers 204 and ends the sessions of that user. Deleting the last user gives 409.
 - `GET /api/v1/tokens` answers `{ "tokens": [ { "id", "name", "scope", "created_at", "expires_at", "last_used" } ] }`.
 - `POST /api/v1/tokens` `{name, expires_days}` answers 201 with the same fields plus `token` (`pvm_<id>_<secret>`). The token is shown only here. `expires_days` 0 or absent means no expiry.
+- `POST /api/v1/backup` refuses API tokens. A wrong password gives 403 `wrong_password`, not 401, and counts for the login limit (10). One download runs at a time; a second one gets 409 `backup_busy`. Pvmon writes the audit entry `backup_download` or `backup_refused`.
+- `GET /api/v1/logs?after=` answers `{ "entries": [ { "time", "level", "message", … } ], "cursor", "reset" }`. With the `cursor` of an earlier answer as `after`, the entries are the later lines. `reset` is true when the answer is all that pvmon keeps instead: without `after`, after a restart, or when lines were dropped. Each entry is one log line as pvmon writes it, at `app.log_level`. Pvmon keeps the lines in memory only. The lines can name device addresses, so only admins can read them.
 - `GET /api/v1/audit?from=&to=` takes dates (`to` is inclusive; the default is the last 30 days; `to` before `from` is `invalid_range`). It answers `{ "entries": [ { "id", "at", "actor", "action", "detail" } ] }`, newest first, at most 1000. `actor` is `user:<name>`, `token:<id>` or `cli`. `detail` is a JSON object without secrets.
 
 **Configuration.** `kind` is `connection`, `device` or `meter`. The bodies are the objects in file form (section 3).
@@ -968,6 +974,8 @@ All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "
 - `locked_by_file`
 - `validation_failed` (with `details[{path, message}]`)
 - `conflict`
+- `wrong_password` (database download)
+- `backup_busy` (database download)
 - `internal`
 
 ### 9.3 WebSocket `/ws` (public interface; changes are breaking)
@@ -1009,10 +1017,10 @@ There is exactly one role: `admin`. Reading needs no login by default. Everythin
 | Brute force | Per IP and per account: 5 failures cause an exponential delay (1 s, doubling, max 15 min). Responses are uniform for an unknown user and a wrong password. The server logs and audits failures |
 | API tokens | Format `pvm_<id>_<secret>` (id 8, secret 32 base62 characters). Shown once. Stored as SHA-256 of the secret. Scope `admin` (v1; `control` is reserved). Optional expiry. `last_used` is tracked. Revocable. Sent as `Authorization: Bearer` |
 | Secrets in DB | Device credentials that the user enters in the UI are encrypted with XChaCha20-Poly1305. The 256-bit key is in `data/secret.key` (created at first start, mode 0600) as one line of base64. Backups do not contain the key. A key file of 32 raw bytes (pvmon up to v0.2.0) stays valid. The stored form is `enc:v1:<nonce+ciphertext>`. If the key is lost, the stored secrets are unreadable and the UI asks the user to enter them again |
-| Audit | logins (success and failure), logout, config changes (diff without secrets), user and token changes, setup, imports. `storage.retention` controls retention |
+| Audit | logins (success and failure), logout, config changes (diff without secrets), user and token changes, setup, imports, database downloads. `storage.retention` controls retention |
 | Transport | The app serves HTTP. External access is allowed only behind a reverse proxy with TLS. The app sends HSTS when it is served via HTTPS. Trusted proxies are configured explicitly (`app.trusted_proxies`) |
 | Headers | `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY` |
-| Devices | Table on wide screens, stacked rows otherwise: state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile (translated names) in one table, one column per meter and one row per channel; phones list them per meter. Channels without a value are listed in a folded section. Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
+| Devices | One card per device, devices that need a look first (offline, fault, stale, warning, then by ID): the state line, the live power per meter and the worst level per day (`fault` > `offline` > `notice` > `ok` > `none`). Detail page: a card with the state line, the last poll, all live channels of the profile per meter (translated names; channels without a value in a folded section) and one line with profile, transport and interval; below it the status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
 | Privacy | No telemetry. No outgoing connections except to configured devices |
 
 **Limitation.** With `public_read: true`, anyone on the LAN can read energy data. The WebSocket origin check does not prevent DNS rebinding. Exposure to the internet requires an authenticating reverse proxy or `public_read: false`.
@@ -1045,9 +1053,9 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
   - no page zoom by pinch or double tap, and no page scroll bar
   - a bottom navigation docked to the screen edge (full width, top edge only, items above the home indicator and inset from the rounded display corners). The active item has a rounded accent bar on its top edge
   - 5 items: Overview, Day view ("Day"), History, Reports, More
-  - More opens a small popover above the bar: Devices, Status, Settings, one plain row each. The page is not dimmed. A tap beside it or Escape closes it. The More item is marked on these three pages
+  - More opens a small popover above the bar: Devices, Settings, one plain row each. The page is not dimmed. A tap beside it or Escape closes it. The More item is marked on these two pages
 - Otherwise the desktop layout applies.
-- **Desktop:** the sidebar is 232 px wide and has the full viewport height. It shows the logo ring and name, the navigation and, at the bottom, a button that collapses it to 72 px with icons only (per browser). Only the content area scrolls. Content is at most 1600 px wide and centered.
+- **Desktop:** the sidebar is 232 px wide and has the full viewport height. It shows the logo ring and name, the navigation and, at the bottom, a button that collapses it to 72 px with icons only (per browser). The width changes with a short animation, the icons keep their place and the names fade; screen readers still get them. Only the content area scrolls. Content is at most 1600 px wide and centered.
 - The **phone variant of the flow** applies only when the pointer is coarse **and** the width is below 768 px. Tablets get the desktop components in the compact shell.
 - The header has the data quality button at its right: five rising bars for the percentage of expected 15-minute values (`GET /api/v1/quality`) of the days on screen, today by default. A bar is on or off, never partly filled: one bar from 1 %, then one more from 40 %, 60 %, 80 % and 95 %. Levels: excellent from 95 %, good from 80 %, patchy from 60 %, else poor. Its popover opens under the button (a bottom sheet on phones), says what the percentage covers and has lists of one row shape: each meter with "complete" or its missing and estimated time, the devices with their last poll (the only place with the online count) and the time of the newest poll. A footnote explains "estimated". Pages have no own time stamp or quality card.
 - Dialogs on phones (data quality, breakdown, history range, report period and export) are bottom sheets with a grab handle and a "Done" button. The calendar dialog is such a sheet in the whole compact layout. The handle stays at the top while the sheet scrolls. A swipe down on the handle or on the title closes the sheet; a short swipe moves it back. While a dialog is open, only the top dialog scrolls (all layouts). Wide windows show a close button.
@@ -1059,14 +1067,13 @@ The UI is built entirely from `GET /api/v1/site`. It contains no hard-coded devi
 | Page | Content | Driven by |
 | --- | --- | --- |
 | Overview | Desktop: two rows of two columns (1.6 : 1) from 1280 px. Row 1: the energy flow (with the total power under its title) and the list "Today" (every series of the site, a thin bar under each ratio). Row 2: the 14-day PV vs consumption trend and the energy table (month / year / total). A House row when the site has loadpoints. One column below 1280 px. Phone: "Power now" balance bars, period tabs (today / month / year / total) over the energy list, last 7 days list | capabilities |
-| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. The running slot has no power value from the counters and does not count for the lowest load. Date from the calendar picker. Day summary (per meter when split) with self-sufficiency and self-consumption. Each power chart has its own card, with the day summary beside them from 1024 px. A switch changes between Power (the charts above) and Energy. Energy shows tiles (PV, consumption, self-sufficiency, self-consumption), running totals over the day, the sources of the consumption per hour (≈), where the consumption came from and where the PV went (≈, the method of the report, 12), and the figures of the day: 15-minute peaks of PV and consumption, SoC range, full battery cycles (only when every battery has a capacity) and the lowest load before 06:00. The running totals end at the first slot without data, with a note. The view switch is the first control, full width on phones. Series toggles above the cards on desktop, below the charts on phones | series catalogue |
+| Day view | 15-minute power of one day. PV area (min/max band as an opt-in chip). House and loadpoint areas, stacked: the top is the consumption (a category with several loadpoints can be split into one area per meter, from its power gauge). A slot without house value draws no part of the stack. A negative house value stays visible below zero. Grid bars (import up, export down). Battery bars (charge up, discharge down) with the SoC line on a second axis. Synced crosshair with aligned time axes. The running slot has no power value from the counters and does not count for the lowest load. Date from the calendar picker. Day summary (per meter when split) with self-sufficiency and self-consumption. The power charts share one card, with the day summary beside it from 1024 px. The summary is 32 % of the width, at least 18 rem and at most 23 rem, also in the Energy view and in the history. A switch changes between Power (the charts above) and Energy. Both have one chart card with one card beside it. In Energy, the running totals and the hourly sources share the chart card; the splits and the figures of the day share the other. Energy shows tiles (PV, consumption, self-sufficiency, self-consumption), running totals over the day, the sources of the consumption per hour (≈), where the consumption came from and where the PV went (≈, the method of the report, 12), and the figures of the day: 15-minute peaks of PV and consumption, SoC range, full battery cycles (only when every battery has a capacity) and the lowest load before 06:00. The running totals end at the first slot without data, with a note. The view switch is the first control, full width on phones. Series toggles at the top of the chart card | series catalogue |
 | History | day / month / year bars per series with range picker (11.8) above the cards; series toggles at the top of the chart card. The energy chart has two columns per period: PV and consumption. With loadpoints, House and one part per category are stacked in place of the consumption bar. A period without house value shows the consumption bar. A second chart has the grid: import up, feed-in down and paler. A third chart has self-sufficiency (solid) and self-consumption (dashed, only with PV) per period. The range sum is beside the charts from 1280 px. When the bars do not fit and the chart scrolls, the value axes are on the right, where the scroll starts. The selected period is in a card below: tiles for PV, consumption and the ratios, a list for the other series. Both show the ratios | series catalogue, `data_since` |
-| Reports | a note when nothing is stored yet, or with the first day of data when the whole period is before it; one control bar: preset select, date range picker, comparison select with the compared days, PDF/CSV download (blob, errors shown in the page). Phones: a period button (the preset, or the range) and an "Export" button, each opens a sheet; the sheet lists the presets as rows with a check mark. Under the buttons, one line shows the range and the comparison. Below 400 px the Export button shows only its icon. With a comparison, each key figure shows a solid bar (this period), a hatched bar (compared period), the old value and the change. When no day has data in both periods, one note replaces the bars. A legend names both periods. The energy flows are two cards side by side from 1024 px, each with one stacked bar and a row per part. The period table is folded until opened; phones fold the tables too. The missing and estimated days of the report are in the data quality popover | capabilities |
-| Devices | A table from tablet width, a list on phones, with state, profile, verified flag, interval and the duration of the last poll. Detail page with all live channels of the profile, grouped (AC, DC/strings, battery, temperature). Status: the connection and every status register of the profile as day bars (registers shown or hidden per device and browser), the messages of a selected day (`?day=`) or the newest 50 | profile |
-| Status | One row per device with its generic level per day (worst of `fault` > `offline` > `notice` > `ok` > `none`), the current level with its start time, and the live connection state. Hover on a day (desktop) shows how long each level lasted that day (the device page does the same per register message). Desktop shows 30 or 90 days (per browser, shared with the device page); the compact layout shows 30. A day opens the device page on that day (`/devices/{id}?day=…#status`) | devices |
-| Settings | areas beside each other on desktop and as a list in the compact layout. "App" is open without a login when data is public, then without the list of areas: language, theme, version with update check, login and logout. The other five need an admin: plant (name, default poll interval, offline time, public read), devices and meters (one list, edit per device, add device 11.14), access (users with the password typed twice, API tokens), data and backup (retention, backups), audit log. Common values are buttons, "custom" takes any other. A shorter retention needs a second click that names the first day that stays. A delete or revoke button needs a second click on a question that names the object. The second click of a double-click does not count. Unsaved device changes show a bar that leads to the save button, and leaving them asks first | config API |
+| Reports | a note when nothing is stored yet, or with the first day of data when the whole period is before it; one control bar: preset select, date range picker, comparison select with the compared days (at first "no comparison"; the browser remembers a picked choice, and `?compare=` wins over it), PDF/CSV download (blob, errors shown in the page). Phones: a period button (the preset, or the range) and an "Export" button, each opens a sheet; the sheet lists the presets as rows with a check mark. Under the buttons, one line shows the range and the comparison. Below 400 px the Export button shows only its icon. With a comparison, each key figure shows a solid bar (this period), a hatched bar (compared period), the old value and the change. When no day has data in both periods, one note replaces the bars. A legend names both periods. The energy flows are two cards side by side from 1024 px, each with one stacked bar and a row per part. The period table is folded until opened; phones fold the tables too. The missing and estimated days of the report are in the data quality popover | capabilities |
+| Devices | A summary (devices, offline, with a fault, with a warning) and a card per device with its vendor and model, one state line, a note for an unverified profile and a failed last poll, the live power per meter and its day bars. The state line names the warning or fault of an online device, else the connection state, with since when. An online device without a warning shows "OK since": that time is when the last warning cleared. "Offline" is grey. Without a server connection the values are grey with a note. Hover on a day (desktop) shows how long each level lasted that day (the detail page does the same per register message). Desktop shows 30 or 90 days (per browser, shared with the detail page); the compact layout shows 30. A day opens the detail page on that day (`/devices/{id}?day=…#status`). The detail page lays the channels out in one column per meter, with battery and grid power as direction and amount. A selected day also lists the warnings, faults and outages that began before it, and names hidden registers that had one. `/status` leads to this page | devices |
+| Settings | the areas in one row above their cards, as a list in the compact layout. The cards use the page width; two cards of an area stand side by side from 1024 px. "App" is open without a login when data is public, then without the list of areas: language, theme, version with update check, login and logout. The other six need an admin: plant (name, default poll interval, offline time, public read), devices and meters (one list, edit per device, add device 11.14), access (users with the password typed twice, API tokens), data and backup (retention, backups, database download with the password; the card shows how a download ended also after the dialog was closed), system log, change log (the audit log). The system log is a window of fixed height that scrolls by itself, newest line at the bottom. It filters by level, component, device and text and downloads the filtered lines as JSON. It asks for new lines every 3 s. It follows them while the reader is at the bottom; scrolling up or opening a line pauses it, and it says how many lines are new. A tap on a line shows its full message and fields. It shows the newest 500 lines and older ones on demand. A paused view keeps its lines when the server drops lines or restarts, and marks the hole. A lost connection is named with the time of the last answer. Common values are buttons, "custom" takes any other. A shorter retention needs a second click that names the first day that stays. A delete or revoke button needs a second click on a question that names the object. The second click of a double-click does not count. Unsaved device changes show a bar that leads to the save button, and leaving them asks first | config API |
 
-The phone "More" menu contains Devices, Status and Settings.
+The phone "More" menu contains Devices and Settings.
 
 ### 11.4 Capability-driven widgets
 
@@ -1082,14 +1089,15 @@ defineWidget({
 
 ### 11.5 Desktop energy flow
 
+- The direction of battery and grid stands after the value, not in the node label.
 - The flow has at most one node per role (PV, Battery, Grid, House). It has **one node per loadpoint category** that exists ("Wallbox", "Heat pump"). A node never shows a count, however many loadpoints share the category.
 - Missing roles have neither node nor edge.
 - House is `site/house_rest`. `backup` meters have no node of their own. They show in the House breakdown, as part of it, wherever the loadpoints are wired.
 - Slots are fixed: PV top, Grid left, Battery bottom. The consumer column is on the right in fixed order (House, Wallbox, Heat pump, Heater, Other), at most 5 rows. The column closes up when nodes are missing.
 - A pure function `layout(capabilities, width) → nodes, edges` computes the geometry. Consumers hang off a vertical bus right of the hub, so edges never cross. The SVG scales with the card (`viewBox`) and never scrolls.
-- A node is a rounded rectangle (radius 16). It has an icon in a tinted circle, a label, and a value with tabular numbers and fixed digits. Labels truncate with an ellipsis and show the full text in a tooltip. The battery node label includes the SoC and "charging" or "discharging". Grid and battery values show no sign, because their labels name the direction. Other nodes keep the sign.
+- A node is a rounded rectangle (radius 16). It has an icon in a tinted circle, a label, and a value with tabular numbers and fixed digits. Labels truncate with an ellipsis and show the full text in a tooltip. The battery node label includes the SoC. Grid and battery values show no sign, because the direction stands after the value. Other nodes keep the sign.
 - Edges are 3 px wide with animated dashes (CSS keyframes) in flow direction. They are static at 0 W. There is no animation with `prefers-reduced-motion`. Missing data greys the node.
-- A click on a node opens a popover with the breakdown per meter (for example both wallboxes or both PV strings).
+- A click on a node opens a popover beside it (on phones a bottom sheet) with the breakdown per meter, for example both wallboxes or both PV strings: the value with its direction in words, a share bar when two or more meters carry power, each row linking to its device, today's energy of the node (consumers also their share of the consumption) and a link to the day view. The node with the open popover is filled and raised. A window resize closes the popover.
 
 ### 11.6 Phone "Power now"
 
@@ -1104,12 +1112,15 @@ defineWidget({
 - A tap on a bar segment opens the breakdown of that item, like its list entry.
 - The height is fixed. Each list keeps room for every item that it can ever show (battery and grid in both rows, widest value). The card therefore never changes height with the live values, and nothing below it moves.
 - The title is a toggle (`aria-expanded`, chevron) that folds the card to the bars. The lists slide away. The total, the row titles "From" and "To" and the SoC stay. A second tap unfolds the card. Nothing else folds the card. The browser remembers the choice.
-- A breakdown dialog takes the focus itself. When the user opens it by tap, it shows no focus ring.
+- A dialog takes the focus itself. When the user opens it by tap, no button in it shows a focus ring.
 
 ### 11.7 Charts (ECharts)
 
 - Every chart is interactive. Hover (mouse) or tap (touch) shows a tooltip with all visible series of that point. A second tap elsewhere moves the tooltip. A tap outside closes it.
 - Day view: the crosshair is synchronised across all power charts. The tooltip shows the 15-minute slot with the averages (min–max of PV when its band is on).
+- Day view, Energy: the two charts are linked by time. A tooltip names the time range that its values cover.
+- Phones: a linked chart shows its tooltip only when 90 % of its height is visible above the bottom bar. The chart in use keeps its tooltip.
+- Tooltips stay below the bottom bar and the update notice.
 - History: the crosshair is synchronised across the energy, grid and ratio charts.
 - Tooltip rows carry the colour dot of their series.
 - There is no chart zoom or drag-to-pan anywhere (desktop and phone). On phones, a horizontal swipe scrolls bar charts when the range does not fit. The minimum bar slot is 18 px for days, 24 px for months and 40 px for years. The initial position is at the newest value.
@@ -1122,6 +1133,7 @@ defineWidget({
 - All controls look the same. The user chooses every date in the themed calendar dialog (Monday first, keyboard navigation, bottom sheet in the compact layout). A date range uses one dialog: the range shows as a continuous band, with a preview up to the hovered or focused cell after the first pick. Every select uses the themed select field (button + listbox popup in the theme, keyboard and type-ahead, fixed-positioned so that cards never cover it). A segmented control is a filled track with the chosen segment raised. Other selected items are tinted with the accent. Buttons are filled pills.
 - Motion is short and subtle. It is off with `prefers-reduced-motion`. These motions exist:
   - pages fade in
+  - buttons, links and options darken (dark scheme: lighten) while they are held, and compact buttons and links shrink a little; wide controls, tiles and list rows only change their tone
   - popups and dialogs rise in
   - a swiped sheet follows the finger, then slides out or back
   - changed live values slide in (compact layout only)
@@ -1163,7 +1175,7 @@ defineWidget({
 **Rules (MUST):**
 
 - The style is modern and calm: flat neutral surfaces, one soft shadow (`0 1px 2px`), 1 px hairline borders. Colour is in marks, icons and bars. Do not use gloss, highlights, bevels, inner shadows, gradients on controls or bars, or stacked shadows. The exceptions are the hatched bar of a compared period in reports and the striped status bars of warning and fault.
-- Cards and the sidebar are opaque. Only the bottom navigation is translucent (`backdrop-filter`), and it is opaque with `prefers-reduced-transparency`.
+- Cards and the sidebar are opaque. Only floating layers are translucent (`backdrop-filter`): the bottom navigation, menus, select lists, popovers and tooltips. They are opaque with `prefers-reduced-transparency`. Bottom sheets are always opaque. Floating layers have one deeper shadow than cards.
 - **Rounded containers never get a coloured border.** Colour accents are flat fills or straight, inset lines.
 - Use colours only from tokens, never hex in components. Use role colours for marks and icons, not for body text.
 - Text contrast is at least 4.5:1 (3:1 from 24 px) against the worst background point.
@@ -1179,24 +1191,24 @@ defineWidget({
 
 ### 11.11 PWA and updates
 
-- PWA: `manifest.webmanifest` has the name, short name, icons 192/512 (incl. maskable), `display: standalone`, theme colours, and shortcuts to Day view, History, Reports and Status. The app also has an Apple touch icon and meta tags. There is no push and no notification from the worker.
+- PWA: `manifest.webmanifest` has the name, short name, icons 192/512 (incl. maskable), `display: standalone`, theme colours, and shortcuts to Day view, History, Reports and Devices. The app also has an Apple touch icon and meta tags. There is no push and no notification from the worker.
 - Service worker (`sw.js`, built from `frontend/src/sw/`):
   - It needs HTTPS or `localhost`. On plain HTTP the browser runs no worker, and every start loads the UI of the server.
   - Each build precaches its files into its own cache.
   - A pointer names the **accepted** build. The worker always answers pages with the `index.html` of that build, so the UI never changes by itself.
-  - A new build installs next to it and waits, also across app restarts. It becomes the served UI only when the user accepts the update banner.
+  - A new build installs next to it and waits, also across app restarts. It becomes the served UI only when the user accepts the update notice.
   - First installs and `dev` builds take over at once.
 - Offline behaviour:
   - Built files come from the cache.
   - API `GET`s are network-first. With a kept answer, the worker waits 6 s for the network. The worker keeps the last good answer (at most 300) and marks it with its fetch time. The UI then shows "Offline: data from …".
-  - The worker never keeps `/api/v1/version`, `/health`, `/ws`, `/docs`, downloads (`format=`), admin answers (`audit`, `config`, `profiles`, `tokens`, `users`) and every non-`GET` request.
+  - The worker never keeps `/api/v1/version`, `/health`, `/ws`, `/docs`, downloads (`format=`), admin answers (`audit`, `config`, `logs`, `profiles`, `tokens`, `users`) and every non-`GET` request.
   - When a session ends, the UI deletes the kept answers.
   - The server sends `sw.js` and the manifest with `no-cache`.
 - Update check:
   - The client polls `/api/v1/version` every 5 minutes and on tab focus.
-  - If the server version differs from the own version of the UI, a banner shows "New version x – reload". The server was updated and the open page is old. The user can dismiss the banner for that version.
-  - The version is always the answer of the server and is never cached. A waiting or expired worker therefore never shows the banner.
-  - When the user accepts the banner, the client fetches the newest worker. It reloads only when that worker carries a UI other than the open one. Otherwise it shows "could not be loaded yet". This prevents a reload loop.
+  - If the server version differs from the own version of the UI, a notice with "Reload" and "Later" shows the new version. It floats at the bottom right, on phones above the navigation, and moves nothing. On login and setup it takes its own room below the page and covers nothing. The server was updated and the open page is old. "Later" hides the notice for that version.
+  - The version is always the answer of the server and is never cached. A waiting or expired worker therefore never shows the notice.
+  - When the user accepts the notice, the client fetches the newest worker. It reloads only when that worker carries a UI other than the open one. Otherwise it shows "could not be loaded yet". This prevents a reload loop.
   - "Check for updates" next to the version (Settings, App) asks at once and answers in place (up to date, new version, development build, server not reachable).
   - The UI has no internet access. It does not look up new releases (privacy, section 14).
   - Binary, UI and docs share one version `<tag>-<short commit>` (AGENTS.md section 8). A `dev` build never reports an update.
@@ -1274,7 +1286,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
   - `offline`: shown as `offline` at any time of day. `status.offline_after` applies only to `/health` (8.2)
   - `stale`: fault
 - The collector stores a status change as `status_event` only on change, with the raw code. Level and texts come from the profile at read time, so a profile fix also corrects the history. A collector restores the last stored code per register at start, so a restart stores nothing unchanged.
-- The collector stores the connection of each device in the same way under the register `@connection` (online, offline, stale, and stopped when pvmon stops polling). The status page therefore shows offline times, and shows the time that pvmon did not run as no data.
+- The collector stores the connection of each device in the same way under the register `@connection` (online, offline, stale, and stopped when pvmon stops polling). The devices page therefore shows offline times, and shows the time that pvmon did not run as no data.
 - A profile status entry may carry a `label` {de, en}. It is the register name on the device page. Status keys are identifiers (`[a-z][a-z0-9_]*`).
 - Notifications: browser notifications only (section 11.12). Webhooks and MQTT come later through the `export` interface.
 

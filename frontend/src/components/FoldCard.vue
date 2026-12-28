@@ -10,7 +10,7 @@ const { phone } = useLayout()
 
 <template>
   <details v-if="phone" class="glass group rounded-card px-4 py-1">
-    <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2">
+    <summary class="press-flat flex min-h-11 cursor-pointer list-none items-center justify-between gap-2">
       <h2 class="font-semibold">{{ title }}</h2>
       <ChevronDown
         :size="20"

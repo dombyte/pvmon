@@ -18,8 +18,9 @@ import (
 // ErrNotFound reports an unknown device.
 var ErrNotFound = errors.New("service: not found")
 
-// statusLimit bounds the status changes of one request (spec 9.1).
-const statusLimit = 1000
+// statusLimit bounds the status changes of one device and request (spec 9.1). The device
+// list and the device page share it: with two limits, the page lost days the list showed.
+const statusLimit = 5000
 
 // StatusReader reads stored status changes.
 type StatusReader interface {

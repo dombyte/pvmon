@@ -15,6 +15,7 @@ type Handlers struct {
 	Gauge   http.Handler
 	Report  http.Handler
 	Quality http.Handler
+	Logs    http.Handler
 	Devices DeviceHandlers
 	Auth    AuthHandlers
 	Config  ConfigHandlers
@@ -33,6 +34,7 @@ type AuthHandlers struct {
 	Login, Logout, Me, Setup                   http.HandlerFunc
 	Users, AddUser, DeleteUser, SetPassword    http.HandlerFunc
 	Tokens, CreateToken, RevokeToken, AuditLog http.HandlerFunc
+	Backup                                     http.HandlerFunc
 }
 
 // ConfigHandlers serve the UI configuration and the profile list.
@@ -90,7 +92,8 @@ type route struct {
 }
 
 func routes(h Handlers) []route {
-	return slices.Concat(public(h), read(h), open(h.Auth), admin(h.Auth), config(h.Config))
+	return slices.Concat(public(h), read(h), open(h.Auth), admin(h.Auth), system(h),
+		config(h.Config))
 }
 
 func public(h Handlers) []route {
@@ -117,6 +120,11 @@ func read(h Handlers) []route {
 	}
 }
 
+// system routes serve the instance itself: admin only, lines can name device addresses.
+func system(h Handlers) []route {
+	return []route{{"GET /api/v1/logs", accessAdmin, h.Logs}}
+}
+
 // open routes need no login; logout checks its session itself.
 func open(h AuthHandlers) []route {
 	return []route{
@@ -137,6 +145,7 @@ func admin(h AuthHandlers) []route {
 		{"POST /api/v1/tokens", accessAdmin, h.CreateToken},
 		{"DELETE /api/v1/tokens/{id}", accessAdmin, h.RevokeToken},
 		{"GET /api/v1/audit", accessAdmin, h.AuditLog},
+		{"POST /api/v1/backup", accessAdmin, h.Backup},
 	}
 }
 

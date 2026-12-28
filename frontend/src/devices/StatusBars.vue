@@ -100,7 +100,7 @@ const first = computed(() =>
       v-if="compact"
       :type="link ? undefined : 'button'"
       :href="link ? router.resolve(link(days[days.length - 1] ?? '')).href : undefined"
-      class="flex h-11 w-full cursor-pointer gap-px rounded-[3px]"
+      class="press-flat flex h-11 w-full cursor-pointer gap-px rounded-[3px]"
       :aria-label="spoken"
       @click.prevent="tap"
       @keydown="key"
@@ -117,7 +117,7 @@ const first = computed(() =>
       <Transition name="pop">
         <div
           v-if="card"
-          class="glass pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-64 rounded-control px-3 py-2 text-xs"
+          class="float pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-64 rounded-control px-3 py-2 text-xs"
           :style="{ left: card.left, transform: `translateX(${card.shift})` }"
           aria-hidden="true"
         >

@@ -23,7 +23,7 @@ describe('service worker routes', () => {
   })
 
   it('never keeps admin answers', () => {
-    for (const p of ['audit', 'config/export', 'profiles', 'tokens', 'users']) {
+    for (const p of ['audit', 'config/export', 'logs', 'profiles', 'tokens', 'users']) {
       expect(r(`/api/v1/${p}`)).toBe('network')
     }
   })

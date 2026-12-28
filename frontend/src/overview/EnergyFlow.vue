@@ -5,14 +5,20 @@ import { useResizeObserver } from '@/composables/useResizeObserver'
 import Tick from '@/components/Tick.vue'
 import { formatPower, type Lang } from '@/format'
 import { layout, type Edge } from './flow'
-import type { PowerState, RolePower } from './power'
+import type { NodeKind, PowerState, RolePower } from './power'
 import { roleColor, roleIcon } from './roles'
-import { useNodeLabel } from './useNodeLabel'
+import { useDirectionText, useNodeLabel } from './useNodeLabel'
 
-const props = defineProps<{ state: PowerState }>()
-const emit = defineEmits<{ select: [node: RolePower] }>()
+/** `selected` is the node whose popover is open. */
+const props = defineProps<{ state: PowerState; selected?: NodeKind | null }>()
+const emit = defineEmits<{ select: [node: RolePower, box: DOMRect] }>()
 const { locale } = useI18n()
 const label = useNodeLabel()
+const words = useDirectionText()
+function select(kind: NodeKind, e: MouseEvent): void {
+  const node = byKind.value.get(kind)
+  if (node) emit('select', node, (e.currentTarget as Element).getBoundingClientRect())
+}
 
 const box = ref<HTMLElement | null>(null)
 const width = ref(800)
@@ -86,9 +92,13 @@ function value(n: RolePower | undefined): string {
           v-if="byKind.get(b.kind)"
           type="button"
           class="node flex size-full items-center gap-3 rounded-[16px] border border-line bg-tile px-3 text-left"
-          :class="{ 'opacity-50': byKind.get(b.kind)?.power === undefined }"
+          :class="{
+            'opacity-50': byKind.get(b.kind)?.power === undefined,
+            selected: b.kind === selected,
+          }"
+          aria-haspopup="dialog"
           :title="label(byKind.get(b.kind)!, state.soc, state.socApprox)"
-          @click="emit('select', byKind.get(b.kind)!)"
+          @click="select(b.kind, $event)"
         >
           <span
             class="tint grid size-11 shrink-0 place-items-center rounded-full"
@@ -102,6 +112,9 @@ function value(n: RolePower | undefined): string {
             </span>
             <span class="text-[22px] font-semibold tabular-nums leading-tight">
               <Tick :text="value(byKind.get(b.kind))" />
+              <span class="ml-1 text-[13px] font-normal text-ink-2">
+                {{ words(b.kind, byKind.get(b.kind)?.power) }}
+              </span>
             </span>
           </span>
         </button>
@@ -111,6 +124,10 @@ function value(n: RolePower | undefined): string {
 </template>
 
 <style scoped>
+/* The shadow of the selected node reaches past its box. */
+foreignObject {
+  overflow: visible;
+}
 .edge {
   stroke-dasharray: 2 9;
   transition: stroke 0.4s ease;
@@ -132,6 +149,10 @@ function value(n: RolePower | undefined): string {
 }
 .node:hover {
   background: var(--well);
+}
+.node.selected {
+  background: var(--fill);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
 }
 .node:active {
   transform: scale(0.98);
