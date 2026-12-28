@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dombyte/pvmon/internal/derive"
+	"github.com/dombyte/pvmon/internal/storage"
 	"github.com/dombyte/pvmon/internal/util"
 )
 
@@ -35,8 +36,6 @@ type GaugePoint struct {
 	Cover int       `json:"cover"`
 }
 
-const slotSeconds = 900
-
 // Gauge answers gauge requests.
 type Gauge struct {
 	d   GaugeDeriver
@@ -64,7 +63,7 @@ func (s *Gauge) Series(ctx context.Context, names []string, from, to time.Time,
 		gs := GaugeSeries{Name: r.Name, Unit: r.Unit, Points: make([]GaugePoint, len(r.Points))}
 		for j, p := range r.Points {
 			gs.Points[j] = GaugePoint{
-				At:  time.Unix(p.Slot*slotSeconds, 0).In(s.loc),
+				At:  time.Unix(p.Slot*storage.SlotSeconds, 0).In(s.loc),
 				Avg: util.Round(p.Avg, decimals), Min: util.Round(p.Min, decimals),
 				Max: util.Round(p.Max, decimals), Cover: p.Cover,
 			}

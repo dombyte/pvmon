@@ -159,7 +159,7 @@ func (s *Service) starts(ctx context.Context, fs []Formula, ids map[string]int64
 		if m, ok := s.site.Meters[meter]; ok && m.Role == profile.RoleGrid {
 			continue
 		}
-		day := time.Unix(from[id]*slotSeconds, 0).In(s.loc).Format(time.DateOnly)
+		day := time.Unix(from[id]*storage.SlotSeconds, 0).In(s.loc).Format(time.DateOnly)
 		out[name] = start{slot: from[id], day: day}
 	}
 	return out, nil

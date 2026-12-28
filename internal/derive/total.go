@@ -31,7 +31,7 @@ func (s *Service) sumLifetime(ctx context.Context, ids map[string]int64) (map[st
 		return nil, err
 	}
 	now := s.clock.Now()
-	start := time.Unix(min(first, Slot(now))*slotSeconds, 0)
+	start := time.Unix(min(first, Slot(now))*storage.SlotSeconds, 0)
 	years, err := Periods(LevelYear, start, now, s.loc)
 	if err != nil {
 		return nil, err
