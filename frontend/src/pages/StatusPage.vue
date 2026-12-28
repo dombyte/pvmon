@@ -55,7 +55,7 @@ const dayLink = (id: string) => (day: string) => ({
 
 <template>
   <Page :title="t('nav.status')">
-    <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
+    <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <StatusLegend />
       <div v-if="desktop" class="seg flex" role="group" :aria-label="t('status.range')">

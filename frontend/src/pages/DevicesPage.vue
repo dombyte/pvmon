@@ -24,7 +24,7 @@ const devices = computed(() => data.value?.devices ?? [])
 
 <template>
   <Page :title="t('nav.devices')">
-    <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
+    <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <!-- A dense table on wide screens, stacked rows when narrow. -->
     <Card v-if="devices.length && !narrow" class="overflow-x-auto">
       <table class="w-full text-left text-sm">

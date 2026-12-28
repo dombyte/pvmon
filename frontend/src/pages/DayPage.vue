@@ -237,7 +237,7 @@ const summary = computed(() =>
 
 <template>
   <Page :title="t('nav.day')" :range="date ? { from: date, to: date } : undefined">
-    <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
+    <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <div v-if="site.model && date" class="flex flex-wrap items-center gap-2">
       <div class="seg flex w-full md:w-auto" role="group" :aria-label="t('day.view')">
         <button

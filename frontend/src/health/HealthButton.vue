@@ -214,7 +214,7 @@ const sections = computed(() =>
       :style="phone ? undefined : anchor"
       @close="closed"
     >
-      <p v-if="quality.error.value" class="text-sm" style="color: var(--fault)">
+      <p v-if="quality.error.value" class="text-sm text-fault" role="alert">
         {{ t(quality.error.value) }}
       </p>
       <div v-if="q">

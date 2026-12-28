@@ -190,7 +190,7 @@ const tiles = computed(() => {
 
 <template>
   <Page :title="t('nav.history')" :range="range ? bounds(range) : undefined">
-    <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
+    <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <RangePicker
       v-if="range && site.model"
       :range="range"

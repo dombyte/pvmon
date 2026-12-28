@@ -29,8 +29,7 @@
     "label": "Theme",
     "system": "System",
     "light": "Light",
-    "dark": "Dark",
-    "toggle": "Switch theme (now: {current})"
+    "dark": "Dark"
   },
   "notify": {
     "fault": "Fault: {register}",

@@ -48,7 +48,7 @@ const detail = (e: AuditEntry) => (e.detail ? JSON.stringify(e.detail, null, 2) 
       <button
         v-if="more"
         type="button"
-        class="min-h-11 self-start rounded-control px-3 text-sm text-ink-2 hover:bg-well"
+        class="min-h-11 self-start rounded-full px-3 text-sm text-ink-2 hover:bg-well"
         @click="shown += step"
       >
         {{ t('settings.audit.more') }}

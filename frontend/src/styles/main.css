@@ -186,7 +186,8 @@ dialog::backdrop {
 
 /* Only the top dialog scrolls: the page and a dialog under it stay still (spec 11.3). */
 body:has(dialog[open]) main,
-dialog:has(dialog[open]) {
+dialog:has(dialog[open]),
+dialog:has(dialog[open]) > div {
   overflow: hidden;
 }
 dialog {
@@ -200,11 +201,30 @@ dialog {
   border-style: dashed;
 }
 
-/* Surfaces: cards, sidebar and sheets. The class keeps its name from the glass look. */
+/* Surfaces: cards, sidebar and phone sheets. The class keeps its name from the glass look. */
 .glass {
   background: var(--card-solid);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
+}
+
+/* Floating layers only (spec 11.9): menus, lists, popovers and tooltips. */
+:root {
+  --float: color-mix(in srgb, var(--card-solid) 88%, transparent);
+  --float-blur: blur(24px);
+}
+.float {
+  background: var(--float);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.22);
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --float: var(--card-solid);
+    --float-blur: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -240,19 +260,12 @@ dialog {
 /* The bottom bar is docked: full width, only a top edge, its items above the home
    indicator and clear of the rounded display corners. */
 .compact-nav {
-  background: color-mix(in srgb, var(--card-solid) 88%, transparent);
+  background: var(--float);
   border-top: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: var(--float-blur);
+  backdrop-filter: var(--float-blur);
   padding: 0 max(0.75rem, var(--safe-right))
     max(0.75rem, calc(var(--safe-bottom) * 0.5 + 0.25rem)) max(0.75rem, var(--safe-left));
-}
-@media (prefers-reduced-transparency: reduce) {
-  .compact-nav {
-    background: var(--card-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }
 /* A bar item; the active one carries a rounded accent bar on the top edge. */
 .tab {

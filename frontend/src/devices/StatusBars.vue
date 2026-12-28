@@ -117,7 +117,7 @@ const first = computed(() =>
       <Transition name="pop">
         <div
           v-if="card"
-          class="glass pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-64 rounded-control px-3 py-2 text-xs"
+          class="float pointer-events-none absolute bottom-full z-20 mb-2 w-max max-w-64 rounded-control px-3 py-2 text-xs"
           :style="{ left: card.left, transform: `translateX(${card.shift})` }"
           aria-hidden="true"
         >

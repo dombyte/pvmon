@@ -16,7 +16,7 @@ const { t } = useI18n()
         <h1 class="text-xl font-semibold">{{ title }}</h1>
         <slot />
       </section>
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <LanguageSelect />
         <ThemeToggle />
       </div>

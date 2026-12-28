@@ -54,7 +54,7 @@ watch(device, async (d) => {
     >
       <ChevronLeft :size="16" aria-hidden="true" />{{ t('nav.devices') }}
     </RouterLink>
-    <p v-if="error" class="text-sm" style="color: var(--fault)">{{ t(error) }}</p>
+    <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
     <div
       v-if="device"
       class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"

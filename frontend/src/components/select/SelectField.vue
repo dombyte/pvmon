@@ -159,7 +159,7 @@ function onListKey(e: KeyboardEvent): void {
           tabindex="-1"
           :aria-label="label"
           :aria-activedescendant="`${id}-${active}`"
-          class="glass fixed z-50 max-h-60 overflow-y-auto overscroll-contain rounded-control p-1 text-ink"
+          class="float fixed z-50 max-h-60 overflow-y-auto overscroll-contain rounded-control p-1 text-ink"
           :class="up ? 'origin-bottom' : 'origin-top'"
           :style="place"
           @keydown="onListKey"

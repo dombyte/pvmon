@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// The one modal dialog: a bottom sheet with `bottom`, else a box with a close button (the
-// parent's class places it). The dialog takes the focus itself (autofocus), so opening by
+// The one modal dialog: a bottom sheet with `bottom`, else a glass popover with a close button
+// (the parent's class places it). The dialog takes the focus itself (autofocus), so opening by
 // tap marks no button with a ring; Tab still reaches them. Content exists only while open.
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -39,18 +39,19 @@ defineExpose({ show, close })
     ref="dialog"
     autofocus
     tabindex="-1"
-    class="glass p-0 text-ink"
-    :class="bottom ? 'bottom-sheet' : 'rounded-card'"
+    class="p-0 text-ink"
+    :class="bottom ? 'glass bottom-sheet' : 'float rounded-card open:flex flex-col'"
     :aria-label="label"
     @click.self="close"
     @close="closed"
   >
     <SheetHandle v-if="bottom" />
-    <div v-if="open" class="flex flex-col gap-3 p-4">
-      <!-- Stays on top while the sheet scrolls; the handle above it is 13 px high. -->
+    <!-- A popover keeps its title by scrolling the body; a sheet scrolls as a whole, and its
+         title sticks below the handle, which is 13 px high. -->
+    <template v-if="open">
       <div
-        class="sticky z-10 -m-4 mb-0 flex items-center justify-between gap-3 bg-card-solid p-4 pb-1"
-        :class="bottom ? 'top-[13px]' : 'top-0'"
+        class="flex shrink-0 items-center justify-between gap-3 px-4 pt-4 pb-1"
+        :class="bottom ? 'sticky top-[13px] z-10 bg-card-solid' : ''"
       >
         <h2 class="text-lg font-semibold">{{ label }}</h2>
         <button
@@ -63,8 +64,10 @@ defineExpose({ show, close })
           <X :size="20" aria-hidden="true" />
         </button>
       </div>
-      <slot />
-      <SheetDone v-if="bottom" @click="close" />
-    </div>
+      <div class="flex flex-col gap-3 p-4 pt-2" :class="bottom ? '' : 'min-h-0 overflow-y-auto'">
+        <slot />
+        <SheetDone v-if="bottom" @click="close" />
+      </div>
+    </template>
   </dialog>
 </template>

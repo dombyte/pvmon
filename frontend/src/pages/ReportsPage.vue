@@ -194,7 +194,7 @@ const note = computed<QualityNote | undefined>(() => {
             {{ f === 'pdf' ? t('reports.pdf') : t('reports.csv') }}
           </button>
         </div>
-        <p v-if="downloadError" class="text-sm" style="color: var(--fault)" role="alert">
+        <p v-if="downloadError" class="text-sm text-fault" role="alert">
           {{ t(downloadError) }}
         </p>
       </SheetOrInline>
@@ -206,7 +206,7 @@ const note = computed<QualityNote | undefined>(() => {
         </template>
       </p>
     </div>
-    <p v-if="error" class="text-sm" style="color: var(--fault)" role="alert">
+    <p v-if="error" class="text-sm text-fault" role="alert">
       {{ t(error) }}
     </p>
     <template v-if="report">

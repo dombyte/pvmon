@@ -70,7 +70,7 @@ async function save(): Promise<void> {
     <ProblemList v-if="error" :error="error" />
     <button
       type="button"
-      class="min-h-11 self-start rounded-control bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+      class="min-h-11 self-start rounded-full bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
       :disabled="busy || changes.length === 0"
       @click="save"
     >

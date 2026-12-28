@@ -19,7 +19,7 @@ const version = useVersionStore()
         <template v-if="version.unavailable">{{ t('update.unavailable') }}</template>
       </span>
       <span class="flex items-center">
-        <button type="button" class="min-h-11 rounded-control px-3 font-semibold underline" @click="version.update()">
+        <button type="button" class="min-h-11 rounded-full px-3 font-semibold underline" @click="version.update()">
           {{ t('update.reload') }}
         </button>
         <button

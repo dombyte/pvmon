@@ -277,7 +277,7 @@ function apply(): void {
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="min-h-11 rounded-control border border-line px-3 text-sm disabled:opacity-60"
+        class="min-h-11 rounded-full bg-fill px-3 text-sm disabled:opacity-60"
         :disabled="!ready || busy"
         @click="test"
       >
@@ -286,7 +286,7 @@ function apply(): void {
       <button
         v-if="isModbus"
         type="button"
-        class="min-h-11 rounded-control border border-line px-3 text-sm disabled:opacity-60"
+        class="min-h-11 rounded-full bg-fill px-3 text-sm disabled:opacity-60"
         :disabled="!ready || busy"
         @click="scan"
       >
@@ -294,7 +294,7 @@ function apply(): void {
       </button>
       <button
         type="submit"
-        class="min-h-11 rounded-control bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+        class="min-h-11 rounded-full bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
         :disabled="!ready || busy"
       >
         {{ editing ? t('wizard.device.update') : t('wizard.next') }}

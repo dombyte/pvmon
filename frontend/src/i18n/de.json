@@ -29,8 +29,7 @@
     "label": "Darstellung",
     "system": "System",
     "light": "Hell",
-    "dark": "Dunkel",
-    "toggle": "Darstellung wechseln (aktuell: {current})"
+    "dark": "Dunkel"
   },
   "notify": {
     "fault": "Störung: {register}",

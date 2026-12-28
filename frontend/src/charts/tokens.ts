@@ -51,8 +51,9 @@ export function chartTheme(t: Tokens): object {
       splitLine: { lineStyle: { color: t.line } },
     },
     tooltip: {
-      backgroundColor: t.tile,
       borderColor: t.line,
+      // As .float in main.css: the inline style of ECharts wins over a class.
+      extraCssText: 'background:var(--float);backdrop-filter:var(--float-blur)',
       textStyle: { color: t.ink, fontSize: 13 },
     },
   }

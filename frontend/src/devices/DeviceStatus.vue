@@ -147,7 +147,7 @@ const dayLabel = computed(() =>
       <button
         v-if="day"
         type="button"
-        class="min-h-9 rounded-control border border-line px-3 text-sm"
+        class="min-h-9 rounded-full bg-fill px-3 text-sm"
         @click="select(day)"
       >
         {{ t('status.clearDay') }}

@@ -1163,7 +1163,7 @@ defineWidget({
 **Rules (MUST):**
 
 - The style is modern and calm: flat neutral surfaces, one soft shadow (`0 1px 2px`), 1 px hairline borders. Colour is in marks, icons and bars. Do not use gloss, highlights, bevels, inner shadows, gradients on controls or bars, or stacked shadows. The exceptions are the hatched bar of a compared period in reports and the striped status bars of warning and fault.
-- Cards and the sidebar are opaque. Only the bottom navigation is translucent (`backdrop-filter`), and it is opaque with `prefers-reduced-transparency`.
+- Cards and the sidebar are opaque. Only floating layers are translucent (`backdrop-filter`): the bottom navigation, menus, select lists, popovers and tooltips. They are opaque with `prefers-reduced-transparency`. Bottom sheets are always opaque. Floating layers have one deeper shadow than cards.
 - **Rounded containers never get a coloured border.** Colour accents are flat fills or straight, inset lines.
 - Use colours only from tokens, never hex in components. Use role colours for marks and icons, not for body text.
 - Text contrast is at least 4.5:1 (3:1 from 24 px) against the worst background point.
