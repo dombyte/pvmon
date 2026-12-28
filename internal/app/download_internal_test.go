@@ -66,8 +66,8 @@ func TestDatabaseDownloadEndsWithTheServer(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "pvmon.db")
 	db, err := database.Open(context.Background(), path)
 	require.NoError(t, err)
-	_, err = db.Exec(`CREATE TABLE t AS WITH RECURSIVE c(x) AS
-		(SELECT 1 UNION ALL SELECT x + 1 FROM c LIMIT 2000000) SELECT x FROM c`)
+	// Large enough that the copy is still being made when the stop arrives.
+	_, err = db.Exec(`CREATE TABLE t AS SELECT zeroblob(20000000) AS b`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 	stopping := make(chan struct{})
