@@ -25,9 +25,10 @@ func TestHealthReport(t *testing.T) {
 	})
 	require.NoError(t, err)
 	healthy := []health.ComponentStatus{{Name: "c", State: "healthy"}}
+	since := map[string]time.Time{}
 	snap := func(devs map[string]string, comps []health.ComponentStatus, fatal bool) {
 		src.EXPECT().Snapshot().Return(health.Snapshot{
-			At: clock.Now(), Devices: devs,
+			At: clock.Now(), Devices: devs, OfflineSince: since,
 			Components: comps, Fatal: fatal,
 		}).Once()
 	}
@@ -42,11 +43,13 @@ func TestHealthReport(t *testing.T) {
 	snap(map[string]string{"meter": "online"}, []health.ComponentStatus{{State: "recovering"}},
 		false)
 	check(service.StatusDegraded, http.StatusOK)
+	since = map[string]time.Time{"meter": t0, "goe": t0}
 	snap(map[string]string{"meter": "offline", "goe": "offline"}, healthy, false)
 	check(service.StatusDegraded, http.StatusOK)
 	clock.Advance(16 * time.Minute)
 	snap(map[string]string{"meter": "offline"}, healthy, false)
 	check(service.StatusFailed, http.StatusServiceUnavailable)
+	since = nil
 	snap(map[string]string{"meter": "online"}, healthy, true)
 	check(service.StatusFailed, http.StatusServiceUnavailable)
 	src.EXPECT().Snapshot().Return(health.Snapshot{At: clock.Now().Add(-time.Minute)}).Once()
