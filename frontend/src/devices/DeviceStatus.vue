@@ -25,7 +25,8 @@ const router = useRouter()
 const site = useSiteStore()
 const { today, days } = useStatusDays()
 
-const refreshMs = 15_000
+// As slow as the day bars of the list: an answer can hold thousands of changes.
+const refreshMs = 60_000
 const { data, error } = usePolled(
   () => (days.value[0] ? { id: props.device.id, start: days.value[0], end: today.value } : null),
   fetchStatus,

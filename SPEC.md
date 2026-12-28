@@ -836,7 +836,7 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET /api/v1/quality?from=&to=` | read | data quality: `slots` expected per series, and per stored energy series `measured`, `estimated`, `missing`. Default range is today. Only closed slots since the first stored slot are expected. A slot with a gap, or with energy partly in a span, is missing |
 | `GET /api/v1/report?from=&to=&compare=last_year\|previous\|none&granularity=&format=json\|csv\|pdf&lang=de\|en` | read | report (section 12) |
 | `GET /api/v1/devices`, `GET /api/v1/devices/{id}` | read | devices, state, live channels, profile info |
-| `GET /api/v1/devices/{id}/status?start=&end=` | read | status changes (newest 1000; with a range, plus the change active at its start) |
+| `GET /api/v1/devices/{id}/status?start=&end=` | read | status changes (newest 5000; with a range, plus the change active at its start) |
 | `GET /api/v1/status?start=&end=` | read | generic level of every device over time (devices page) |
 | `GET /api/v1/profiles` | admin | available profiles |
 | `GET /api/v1/config`, `GET\|PUT\|DELETE /api/v1/config/{kind}/{id}`, `GET\|PUT /api/v1/config/settings` | admin | UI configuration; file-owned objects return `locked: true` and reject writes with 409 |
@@ -891,7 +891,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
   - `read` (Modbus read mode)
   - `status` (the status registers: `name`, and the profile `label` {de, en} when set)
   - `blocks` (per meter: `meter`, `label`, `role`, `block`, `channels[{name, key, unit}]`; the keys are for `/ws`)
-- `GET /api/v1/devices/{id}/status?start=&end=` answers `{ "events": [ { "register", "at", "code", "level", "texts": [{ "de", "en" }] } ] }`. It lists the changes in the range, newest first, at most 1000. After them it lists the change of each register that was active at `start`. The default range is the last 90 days.
+- `GET /api/v1/devices/{id}/status?start=&end=` answers `{ "events": [ { "register", "at", "code", "level", "texts": [{ "de", "en" }] } ] }`. It lists the changes in the range, newest first, at most 5000, the same limit as `/api/v1/status`. After them it lists the change of each register that was active at `start`. The default range is the last 90 days.
 - The service evaluates levels and texts with the current profile.
 - The register `@connection` carries the connection. Its levels are `ok` (online), `fault` (stale), `offline` and `none` (pvmon stopped). It has no texts.
 - `GET /api/v1/status?start=&end=` answers `{ "devices": [ { "id", "changes": [ { "at", "level" } ] } ] }`. For each device it lists the generic level (`ok`, `notice`, `fault`, `offline`, `none`), oldest first, only where it changes. The first entry is the level active at `start`.

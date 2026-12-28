@@ -74,7 +74,7 @@ func TestDevicesStatus(t *testing.T) {
 	svc, st := newDevices(t)
 	ctx := context.Background()
 	from, to := time.UnixMilli(1000), time.UnixMilli(5000)
-	st.EXPECT().StatusEvents(mock.Anything, "wr1", int64(1000), int64(5000), 1000).Return(
+	st.EXPECT().StatusEvents(mock.Anything, "wr1", int64(1000), int64(5000), 5000).Return(
 		[]storage.StatusEvent{
 			{Device: "wr1", Register: "operating", At: 2000, Code: 0},
 			{Device: "wr1", Register: "operating", At: 900, Code: 3},

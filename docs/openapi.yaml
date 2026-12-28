@@ -220,7 +220,7 @@ paths:
       operationId: getDeviceStatus
       summary: Status changes of a device (read)
       description: >-
-        The list starts with the newest change and contains at most 1000 changes. Then it
+        The list starts with the newest change and contains at most 5000 changes. Then it
         gives the change of each register that was active at `start`. The default range is
         the last 90 days. The register `@connection` shows the connection.
       security: [{}, { session: [] }, { token: [] }]
