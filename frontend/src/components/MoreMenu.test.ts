@@ -31,7 +31,6 @@ describe('MoreMenu', () => {
     await w.get('[aria-haspopup="dialog"]').trigger('click')
     expect(w.findAll('dialog a').map((a) => a.text())).toEqual([
       'Geräte',
-      'Status',
       'Einstellungen',
     ])
     await w.get('dialog').trigger('click')
@@ -45,7 +44,7 @@ describe('MoreMenu', () => {
     await w.get('dialog').trigger('click')
     expect(trigger.attributes('aria-expanded')).toBe('false')
     await trigger.trigger('click')
-    await router.push('/status')
+    await router.push('/devices')
     await flushPromises()
     expect(trigger.attributes('aria-expanded')).toBe('false')
     expect(trigger.classes()).toContain('tab-on')

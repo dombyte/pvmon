@@ -39,12 +39,8 @@ export function createAppRouter(): Router {
         component: () => import('@/pages/DevicePage.vue'),
         meta: { titleKey: 'nav.devices' },
       },
-      {
-        path: '/status',
-        name: 'status',
-        component: () => import('@/pages/StatusPage.vue'),
-        meta: { titleKey: 'nav.status' },
-      },
+      // The former status page is part of the device list.
+      { path: '/status', redirect: { name: 'devices' } },
       {
         path: '/settings',
         name: 'settings',

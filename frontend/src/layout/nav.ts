@@ -1,5 +1,4 @@
 import {
-  Activity,
   CalendarDays,
   ChartColumn,
   Cpu,
@@ -47,7 +46,6 @@ export const desktopNav: readonly NavItem[] = [
   history,
   reports,
   devices,
-  { to: '/status', labelKey: 'nav.status', icon: Activity, match: ['/status'] },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings, match: ['/settings'] },
 ]
 
@@ -56,7 +54,7 @@ export const compactNav: readonly NavItem[] = [overview, day, history, reports]
 
 /** Entries of the compact "More" menu (spec 11.3). */
 export const moreNav: readonly NavItem[] = desktopNav.filter((i) =>
-  ['/devices', '/status', '/settings'].includes(i.to),
+  ['/devices', '/settings'].includes(i.to),
 )
 
 export function isActive(item: NavItem, path: string): boolean {

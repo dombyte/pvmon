@@ -38,7 +38,7 @@ const notifier = createNotifier(
     Notification.permission === 'granted',
   ({ tag, device, register }) => {
     const body = register ? i18n.global.t('notify.fault', { register }) : i18n.global.t('notify.stale')
-    // A refused notification changes nothing: the badge and the status page show the fault.
+    // A refused notification changes nothing: the badge and the devices page show the fault.
     showNotification(device, { body, tag }).catch(() => undefined)
   },
 )

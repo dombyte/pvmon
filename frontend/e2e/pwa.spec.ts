@@ -68,7 +68,7 @@ test('pwa is installable', async ({ page, context }) => {
   expect(icons).toEqual(
     expect.arrayContaining(['192x192 any', '512x512 any', '192x192 maskable', '512x512 maskable']),
   )
-  expect(manifest.shortcuts.map((s) => s.url)).toEqual(['/day', '/history', '/reports', '/status'])
+  expect(manifest.shortcuts.map((s) => s.url)).toEqual(['/day', '/history', '/reports', '/devices'])
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1)
 })
 

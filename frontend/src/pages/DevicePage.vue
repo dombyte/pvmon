@@ -4,23 +4,23 @@ import { computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
 import { ChevronLeft, TriangleAlert } from '@lucide/vue'
-import { fetchDevice } from '@/api/client'
+import { fetchDevice, fetchStatusOverview } from '@/api/client'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
 import { usePolled } from '@/composables/usePolled'
 import { formatChannel } from '@/devices/channel'
 import { channelTable } from '@/devices/channels'
 import DeviceStatus from '@/devices/DeviceStatus.vue'
-import StateBadge from '@/devices/StateBadge.vue'
+import StateLine from '@/devices/StateLine.vue'
+import { newest } from '@/devices/status'
 import { usePollText } from '@/devices/usePollText'
+import { useStatusDays } from '@/devices/useStatusDays'
 import { formatDateTime, type Lang } from '@/format'
 import { useSiteStore } from '@/stores/site'
 import { useSubscription } from '@/live/useSubscription'
-import { useLayout } from '@/layout/mode'
 
 const pollText = usePollText()
 const { t, locale } = useI18n()
-const { phone } = useLayout()
 const lang = computed(() => locale.value as Lang)
 const route = useRoute()
 const id = computed(() => String(route.params.id ?? ''))
@@ -28,15 +28,36 @@ const site = useSiteStore()
 const refreshMs = 15_000
 const { data: device, error } = usePolled(id, fetchDevice, refreshMs)
 const keys = computed(() => device.value?.blocks.flatMap((b) => b.channels.map((c) => c.key)) ?? [])
-const { values } = useSubscription(keys)
+const { values, connected } = useSubscription(keys)
 const table = computed(() =>
   channelTable(device.value?.blocks ?? [], (k) => values.value[k]?.value !== undefined),
 )
+const { today, days } = useStatusDays()
+const statusRefreshMs = 60_000
+const status = usePolled(
+  () => (days.value[0] ? { start: days.value[0], end: today.value } : null),
+  fetchStatusOverview,
+  statusRefreshMs,
+)
+const last = computed(() =>
+  newest(status.data.value?.devices.find((s) => s.id === id.value)?.changes ?? []),
+)
+/** How pvmon reads the device: one line under its values. */
+const facts = computed(() => {
+  const d = device.value
+  if (!d) return ''
+  return [
+    `${t('devices.profile')}: ${d.profile}`,
+    `${t('devices.transport')}: ${d.transport}${d.read ? ` · ${d.read}` : ''}`,
+    `${t('devices.interval')}: ${t('devices.every', { n: d.interval_s })}`,
+    ...(d.netting ? [`${t('devices.netting')}: ${d.netting}`] : []),
+  ].join(' · ')
+})
 const name = useChannelName()
 const value = (c: { key: string; unit?: string } | undefined) =>
   c ? formatChannel(values.value[c.key]?.value, values.value[c.key]?.unit ?? c.unit, lang.value) : ''
 
-// A link from the status page (#status) scrolls to the status once the device is loaded.
+// A day in the device list (#status) scrolls to the status once the device is loaded.
 let scrolled = false
 watch(device, async (d) => {
   if (!d || scrolled || route.hash !== '#status') return
@@ -55,45 +76,33 @@ watch(device, async (d) => {
       <ChevronLeft :size="16" aria-hidden="true" />{{ t('nav.devices') }}
     </RouterLink>
     <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
-    <div
-      v-if="device"
-      class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
-    >
-      <Card class="min-w-0" :title="t('devices.channels')">
-        <div v-if="!phone" class="overflow-x-auto" tabindex="0" :aria-label="t('devices.channels')">
-          <table class="w-full text-sm whitespace-nowrap">
-            <!-- A column per meter: a device has few meters but many channels. -->
-            <thead>
-              <tr class="border-b border-line">
-                <th scope="col" class="py-2 text-left font-normal text-ink-2">
-                  {{ t('devices.meter') }}
-                </th>
-                <th v-for="r in table.rows" :key="r.block.meter" scope="col" class="pl-4 text-right">
-                  {{ r.block.label }}
-                  <span class="block text-xs font-normal text-ink-2">
-                    {{ t(`roles.${r.block.role}`) }}
-                  </span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="n in table.columns" :key="n" class="border-b border-line last:border-0">
-                <th scope="row" class="py-2 text-left font-normal text-ink-2">{{ name(n) }}</th>
-                <td
-                  v-for="r in table.rows"
-                  :key="r.block.meter"
-                  class="pl-4 text-right font-semibold tabular-nums"
-                >
-                  {{ value(r.cells[n]) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+    <template v-if="device">
+      <Card class="min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <p class="text-ink-2">{{ device.vendor }} · {{ device.models.join(', ') }}</p>
+          <div class="flex flex-col items-end gap-1">
+            <StateLine :state="device.state" :last="last" />
+            <p v-if="device.last_poll" class="text-sm text-ink-2">
+              {{ t('devices.lastPoll') }}:
+              <span :style="device.last_poll.ok ? undefined : { color: 'var(--fault)' }">
+                {{ pollText(device.last_poll) }}
+              </span>
+              <template v-if="site.model">
+                ·
+                {{ formatDateTime(device.last_poll.at, lang, site.model.tz, { timeStyle: 'medium' }) }}
+              </template>
+            </p>
+          </div>
         </div>
-        <template v-else>
-          <section v-for="r in table.rows" :key="r.block.meter" class="mb-4 last:mb-0">
+        <p v-if="!connected && Object.keys(values).length" class="text-sm text-ink-2" role="status">
+          {{ t('devices.disconnected') }}
+        </p>
+        <h2 class="sr-only">{{ t('devices.channels') }}</h2>
+        <!-- A column per meter. -->
+        <div class="mt-4 grid grid-cols-[repeat(auto-fit,minmax(min(14rem,100%),1fr))] gap-x-8 gap-y-4">
+          <section v-for="r in table.rows" :key="r.block.meter">
             <h3 class="font-semibold">{{ r.block.label }} · {{ t(`roles.${r.block.role}`) }}</h3>
-            <dl class="flex flex-col">
+            <dl class="flex flex-col" :class="connected ? '' : 'text-ink-2'">
               <div
                 v-for="n in table.columns.filter((c) => r.cells[c])"
                 :key="n"
@@ -104,7 +113,7 @@ watch(device, async (d) => {
               </div>
             </dl>
           </section>
-        </template>
+        </div>
         <details v-if="table.empty.length" class="mt-3 text-sm text-ink-2">
           <summary class="flex min-h-9 cursor-pointer items-center">
             {{ t('devices.emptyChannels') }}
@@ -113,41 +122,13 @@ watch(device, async (d) => {
             {{ e.label }}: {{ e.names.map(name).join(', ') }}
           </p>
         </details>
-      </Card>
-      <Card :title="t('devices.info')">
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          <dt class="text-ink-2">{{ t('devices.stateLabel') }}</dt>
-          <dd><StateBadge :state="device.state" /></dd>
-          <dt class="text-ink-2">{{ t('devices.profile') }}</dt>
-          <dd>{{ device.profile }}</dd>
-          <dt class="text-ink-2">{{ t('devices.model') }}</dt>
-          <dd>{{ device.vendor }} · {{ device.models.join(', ') }}</dd>
-          <dt class="text-ink-2">{{ t('devices.transport') }}</dt>
-          <dd>{{ device.transport }}{{ device.read ? ` · ${device.read}` : '' }}</dd>
-          <dt class="text-ink-2">{{ t('devices.interval') }}</dt>
-          <dd>{{ t('devices.every', { n: device.interval_s }) }}</dd>
-          <template v-if="device.last_poll">
-            <dt class="text-ink-2">{{ t('devices.lastPoll') }}</dt>
-            <dd>
-              <span :style="device.last_poll.ok ? undefined : { color: 'var(--fault)' }">
-                {{ pollText(device.last_poll) }}
-              </span>
-              <span v-if="site.model" class="text-ink-2">
-                · {{ formatDateTime(device.last_poll.at, lang, site.model.tz, { timeStyle: 'medium' }) }}
-              </span>
-            </dd>
-          </template>
-          <template v-if="device.netting">
-            <dt class="text-ink-2">{{ t('devices.netting') }}</dt>
-            <dd>{{ device.netting }}</dd>
-          </template>
-        </dl>
-        <p v-if="!device.verified" class="mt-3 flex items-start gap-1.5 text-sm" style="color: var(--notice)">
+        <p class="mt-4 border-t border-line pt-3 text-xs break-words text-ink-2">{{ facts }}</p>
+        <p v-if="!device.verified" class="mt-2 flex items-start gap-1.5 text-sm" style="color: var(--notice)">
           <TriangleAlert :size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
           {{ t('devices.unverifiedLong') }}
         </p>
       </Card>
-      <DeviceStatus :device="device" class="min-[1024px]:col-span-2" />
-    </div>
+      <DeviceStatus :device="device" />
+    </template>
   </Page>
 </template>
