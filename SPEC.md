@@ -1117,6 +1117,9 @@ defineWidget({
 
 - Every chart is interactive. Hover (mouse) or tap (touch) shows a tooltip with all visible series of that point. A second tap elsewhere moves the tooltip. A tap outside closes it.
 - Day view: the crosshair is synchronised across all power charts. The tooltip shows the 15-minute slot with the averages (min–max of PV when its band is on).
+- Day view, Energy: the two charts are linked by time. A tooltip names the time range that its values cover.
+- Phones: a linked chart shows its tooltip only when 90 % of its height is visible above the bottom bar. The chart in use keeps its tooltip.
+- Tooltips stay below the bottom bar and the update notice.
 - History: the crosshair is synchronised across the energy, grid and ratio charts.
 - Tooltip rows carry the colour dot of their series.
 - There is no chart zoom or drag-to-pan anywhere (desktop and phone). On phones, a horizontal swipe scrolls bar charts when the range does not fit. The minimum bar slot is 18 px for days, 24 px for months and 40 px for years. The initial position is at the newest value.

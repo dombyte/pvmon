@@ -8,6 +8,8 @@ import {
   energySlots,
   gridCharge,
   hourlySources,
+  hourOfSlot,
+  lastSlotOfHour,
   pvSplit,
   sources,
 } from './energy'
@@ -37,6 +39,14 @@ const day = { pv: 10000, consumption: 8000, gridIn: 2000, gridOut: 3000, charge:
 
 const site = (capacity?: number) =>
   ({ meters: [{ id: 'bat', role: 'battery', capacity_wh: capacity }] }) as unknown as SiteModel
+
+describe('hour links', () => {
+  const times = ['00:00', '00:15', '00:30', '00:45', '01:00', '01:15']
+  it('maps slots to bars and bars to their last slot', () => {
+    expect(times.map((_, i) => hourOfSlot(times, i))).toEqual([0, 0, 0, 0, 1, 1])
+    expect([lastSlotOfHour(times, 0), lastSlotOfHour(times, 1)]).toEqual([3, 5])
+  })
+})
 
 describe('day energies', () => {
   it('ends the running total at the first gap', () => {

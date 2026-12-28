@@ -379,6 +379,11 @@ a,
   }
 }
 
+/* The tooltip of a chart that is partly scrolled away, unless it is the one in use. */
+[data-offscreen]:not(:hover) > div + div {
+  visibility: hidden !important;
+}
+
 /* A dialog takes the focus itself (autofocus): no ring around the whole sheet. */
 dialog:focus-visible {
   outline: none;

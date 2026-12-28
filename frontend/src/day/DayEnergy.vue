@@ -18,6 +18,8 @@ import {
   firstGap,
   gridCharge,
   hourlySources,
+  hourOfSlot,
+  lastSlotOfHour,
   pvSplit,
   sources,
   type Peak,
@@ -83,13 +85,20 @@ const text = computed(() => ({ lang: lang.value, noData: t('trend.noData') }))
 
 const curveEl = ref<HTMLElement | null>(null)
 const hourEl = ref<HTMLElement | null>(null)
-const curve = useChart(curveEl, (tk, a) =>
-  slots.value.length ? cumulativeOption(times.value, lines.value, tk, text.value, a) : null,
+// The charts differ in their categories (quarter hours, hours): linked by time.
+const curve = useChart(
+  curveEl,
+  (tk, a) =>
+    slots.value.length ? cumulativeOption(times.value, lines.value, tk, text.value, a) : null,
+  { onPoint: (i) => hourly.showAt(i === null ? null : hourOfSlot(times.value, i)) },
 )
-useChart(hourEl, (tk, a) =>
-  slots.value.length
-    ? sourcesOption(hourlySources(slots.value), partNames.value, tk, text.value, a)
-    : null,
+const hourly = useChart(
+  hourEl,
+  (tk, a) =>
+    slots.value.length
+      ? sourcesOption(hourlySources(slots.value), partNames.value, tk, text.value, a)
+      : null,
+  { onPoint: (i) => curve.showAt(i === null ? null : lastSlotOfHour(times.value, i)) },
 )
 
 /** Day totals; a site without PV or battery has 0 there, any other gap hides the splits. */
