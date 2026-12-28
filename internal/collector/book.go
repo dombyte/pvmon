@@ -300,11 +300,9 @@ func (r *deviceRun) bookNetting(b *booking) {
 	if np == nil {
 		return
 	}
-	if !nettable(b, np) {
-		if firstReading(b, np) {
-			r.netPower(b, np) // the next poll integrates from this one
-		}
-		return // nothing to net without both counters (first reading or invalid values)
+	if !nettable(b, np) || r.doubted(b, np) {
+		r.skipNetting(b, np)
+		return
 	}
 	method := r.nettingMethod(b, np)
 	net, ok := r.netAmount(b, np, method)
@@ -316,6 +314,17 @@ func (r *deviceRun) bookNetting(b *booking) {
 		r.drift.booked += net
 		from := r.bookNet(b, np, net)
 		r.markEstimated(b, np.imp, from, np.in, np.out)
+	}
+	r.netAt = b.at
+}
+
+// skipNetting is a poll without both counters. Nothing is netted: the poll that has them
+// again books the whole time from the counters, never from power.
+func (r *deviceRun) skipNetting(b *booking, np *nettingPlan) {
+	r.netInt.Reset()
+	if firstReading(b, np) {
+		r.netPower(b, np) // the next poll integrates from this one
+		r.netAt = b.at
 	}
 }
 
@@ -347,6 +356,16 @@ func (r *deviceRun) takeNet(net float64) float64 {
 	return net
 }
 
+// doubted reports whether a lifetime counter of the meter is held as suspicious.
+func (r *deviceRun) doubted(b *booking, np *nettingPlan) bool {
+	for _, x := range []ref{np.imp, np.exp} {
+		if _, ok := r.life[x]; ok && b.deltas[x].Held {
+			return true
+		}
+	}
+	return false
+}
+
 // firstReading reports whether both counters were read for the first time ever.
 func firstReading(b *booking, np *nettingPlan) bool {
 	_, readImp := b.deltas[np.imp]
@@ -365,7 +384,7 @@ func nettable(b *booking, np *nettingPlan) bool {
 func (r *deviceRun) bookCancelled(b *booking, np *nettingPlan, wh float64) {
 	if wh >= 0 {
 		// Cancelling happens within this poll, not since the last change of the counter.
-		from := maxTime(b.from[np.imp], r.lastOK)
+		from := maxTime(b.from[np.imp], r.netAt)
 		b.acc.AddEnergy(r.ids[np.cancelled], Energy{Wh: wh, From: from, To: b.at})
 	}
 }
@@ -380,12 +399,12 @@ func (r *deviceRun) netPower(b *booking, np *nettingPlan) (float64, bool) {
 	return r.netInt.Update(p.Num, b.at, false)
 }
 
-// bookNet books the net of this poll since the last successful poll and returns that
-// start. Both counters were read there, so their deltas since their bases are the deltas
-// since that poll, also when a counter has not moved for hours. When that poll is further
+// bookNet books the net of this poll since the last netted poll and returns that start.
+// Both counters were read there, so their deltas since their bases are the deltas since
+// that poll, also when a counter has not moved for hours. When that poll is further
 // back than the limit, the net is a span: nothing tells when it flowed.
 func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time {
-	from := maxTime(b.from[np.imp], r.lastOK)
+	from := maxTime(b.from[np.imp], r.netAt)
 	key, other := np.in, np.out
 	if net < 0 {
 		key, other, net = np.out, np.in, -net

@@ -491,6 +491,8 @@ default:
 
 When the last successful poll is more than the limit back (5.3), only the net across that time is known. Pvmon books it as a span in its direction, and the other direction gets a span of 0 Wh (5.3, 5.4). Pvmon never books raw counter values. `site/grid_net` is the same in both modes.
 
+A change of `netting` moves the counter to the other series. While a netted `lifetime` counter is held, the other counter keeps its base and pvmon nets nothing. The poll that releases it books the net of the whole time from the counters. At start pvmon continues from the state of the two series that was read last, so nothing is booked twice. An invalid value of one counter makes pvmon skip both counters in that poll.
+
 **Detect which mode a meter needs.** The setup shows this check. It never changes the setting.
 
 | Observation | Meter | Setting |

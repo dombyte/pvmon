@@ -131,6 +131,9 @@ func (c *Collector) setup(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("collector: %s: %w", id, err)
 		}
+		if err := c.adoptTwins(ctx, pl, ids, states); err != nil {
+			return fmt.Errorf("collector: %s: %w", id, err)
+		}
 		last, err := c.d.Store.LastStatus(ctx, id)
 		if err != nil {
 			return fmt.Errorf("collector: %s: %w", id, err)
@@ -144,6 +147,34 @@ func (c *Collector) setup(ctx context.Context) error {
 		c.devs = append(c.devs, r)
 	}
 	c.nextFlush = flushTime(now)
+	return nil
+}
+
+// adoptTwins replaces the state of a counter by the one of its twin series when that was
+// read later: the netting setting changed, and the counter is the same register.
+func (c *Collector) adoptTwins(ctx context.Context, pl *devicePlan,
+	ids map[storage.SeriesKey]int64, states map[int64]storage.CounterState,
+) error {
+	for _, cp := range pl.counters {
+		if cp.twin == nil {
+			continue
+		}
+		twin, err := c.d.Store.SeriesID(ctx, *cp.twin)
+		if errors.Is(err, storage.ErrNotFound) {
+			continue // the setting never changed
+		}
+		if err != nil {
+			return err
+		}
+		other, err := c.d.Store.CounterStates(ctx, []int64{twin})
+		if err != nil {
+			return err
+		}
+		own := states[ids[cp.input]]
+		if st := other[twin]; max(st.Seen, st.At) > max(own.Seen, own.At) {
+			states[ids[cp.input]] = st
+		}
+	}
 	return nil
 }
 

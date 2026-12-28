@@ -2,6 +2,7 @@ package collector
 
 import (
 	"context"
+	"maps"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/profile"
@@ -39,7 +40,8 @@ type deviceRun struct {
 	booked  map[ref]time.Time // last poll that booked a delta of the counter
 	read    map[ref]time.Time // last poll of the run before that read the counter
 	netInt  Integrator
-	netHeld float64 // Wh of method 1 net below nettingDeadband, not booked yet
+	netHeld float64   // Wh of method 1 net below nettingDeadband, not booked yet
+	netAt   time.Time // last netted poll; restored from the last read of the import counter
 	netMode string
 	drift   drift
 	still   map[ref]*stillCounter
@@ -105,6 +107,9 @@ func (r *deviceRun) restoreCounter(cp counterPlan, st storage.CounterState,
 		// The last read, not the last change: a coarse counter may not move for hours.
 		r.lastOK = maxTime(r.lastOK, maxTime(rs.at, rs.seen))
 		r.read[cp.ref] = rs.seen
+		if np := r.plan.netting; np != nil && np.imp == cp.ref {
+			r.netAt = rs.seen // a daily base is older: it dates from its last change
+		}
 	}
 	if st.ResetAt > 0 {
 		rs.resetAt = time.UnixMilli(st.ResetAt)
@@ -254,6 +259,7 @@ func (r *deviceRun) pinResets(at time.Time) {
 // deltas runs every counter tracker for one poll.
 func (r *deviceRun) deltas(vals decoded, at time.Time, gap bool) map[ref]Delta {
 	out := map[ref]Delta{}
+	vals = r.pairNetted(vals, at)
 	for x, l := range r.life {
 		if v, ok := vals.get(x); ok {
 			out[x] = l.Update(v.Num, at, gap)
@@ -272,6 +278,50 @@ func (r *deviceRun) deltas(vals decoded, at time.Time, gap bool) map[ref]Delta {
 	return out
 }
 
+// pairNetted hides grid counters of a netted meter from their trackers, so that neither
+// moves its base alone and loses that energy.
+func (r *deviceRun) pairNetted(vals decoded, at time.Time) decoded {
+	np := r.plan.netting
+	if np == nil {
+		return vals
+	}
+	hide := r.unpaired(np, vals, at)
+	if len(hide) == 0 {
+		return vals
+	}
+	return vals.without(np.imp.block, hide)
+}
+
+// unpaired returns the counters to hide: both when one is invalid, and the sound one while
+// the other would be held as suspicious.
+func (r *deviceRun) unpaired(np *nettingPlan, vals decoded, at time.Time) []ref {
+	iv, imp := vals.get(np.imp)
+	ev, exp := vals.get(np.exp)
+	if imp != exp {
+		return []ref{np.imp, np.exp}
+	}
+	impHeld := imp && r.holds(np.imp, iv.Num, at)
+	expHeld := exp && r.holds(np.exp, ev.Num, at)
+	switch {
+	case impHeld == expHeld:
+		return nil
+	case impHeld:
+		return []ref{np.exp}
+	}
+	return []ref{np.imp}
+}
+
+// holds reports whether the lifetime tracker of x would hold the reading v: a dry run on
+// a copy, which the tracker allows as it replaces its readings and never changes one.
+func (r *deviceRun) holds(x ref, v float64, at time.Time) bool {
+	l, ok := r.life[x]
+	if !ok {
+		return false
+	}
+	dry := *l
+	return dry.Update(v, at, false).Held
+}
+
 // decoded holds the channel values of every block of a poll.
 type decoded map[string]map[string]profile.Value
 
@@ -286,6 +336,16 @@ func decodeAll(p *profile.Profile, n profile.Needs, raw profile.Raw) decoded {
 	for _, b := range n.Blocks() {
 		out[b] = p.Channels(b, raw)
 	}
+	return out
+}
+
+// without returns a copy that lacks the channels refs of block.
+func (d decoded) without(block string, refs []ref) decoded {
+	out, channels := maps.Clone(d), maps.Clone(d[block])
+	for _, x := range refs {
+		delete(channels, x.channel)
+	}
+	out[block] = channels
 	return out
 }
 

@@ -139,6 +139,8 @@ type StatusEvent struct {
 type CollectorStore interface {
 	EnsureSeries(ctx context.Context, slot int64, defs []SeriesDef) (map[SeriesKey]int64, error)
 	CounterStates(ctx context.Context, ids []int64) (map[int64]CounterState, error)
+	// SeriesID returns the active series of a meter channel, or ErrNotFound.
+	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
 	Flush(ctx context.Context, b Batch) error
 	AddStatus(ctx context.Context, events []StatusEvent) error
 	LastStatus(ctx context.Context, device string) (map[string]StatusEvent, error)

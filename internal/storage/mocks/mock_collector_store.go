@@ -370,3 +370,69 @@ func (_c *MockCollectorStore_LastStatus_Call) RunAndReturn(run func(ctx context.
 	_c.Call.Return(run)
 	return _c
 }
+
+// SeriesID provides a mock function for the type MockCollectorStore
+func (_mock *MockCollectorStore) SeriesID(ctx context.Context, key storage.SeriesKey) (int64, error) {
+	ret := _mock.Called(ctx, key)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SeriesID")
+	}
+
+	var r0 int64
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, storage.SeriesKey) (int64, error)); ok {
+		return returnFunc(ctx, key)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, storage.SeriesKey) int64); ok {
+		r0 = returnFunc(ctx, key)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, storage.SeriesKey) error); ok {
+		r1 = returnFunc(ctx, key)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCollectorStore_SeriesID_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SeriesID'
+type MockCollectorStore_SeriesID_Call struct {
+	*mock.Call
+}
+
+// SeriesID is a helper method to define mock.On call
+//   - ctx context.Context
+//   - key storage.SeriesKey
+func (_e *MockCollectorStore_Expecter) SeriesID(ctx any, key any) *MockCollectorStore_SeriesID_Call {
+	return &MockCollectorStore_SeriesID_Call{Call: _e.mock.On("SeriesID", ctx, key)}
+}
+
+func (_c *MockCollectorStore_SeriesID_Call) Run(run func(ctx context.Context, key storage.SeriesKey)) *MockCollectorStore_SeriesID_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 storage.SeriesKey
+		if args[1] != nil {
+			arg1 = args[1].(storage.SeriesKey)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCollectorStore_SeriesID_Call) Return(n int64, err error) *MockCollectorStore_SeriesID_Call {
+	_c.Call.Return(n, err)
+	return _c
+}
+
+func (_c *MockCollectorStore_SeriesID_Call) RunAndReturn(run func(ctx context.Context, key storage.SeriesKey) (int64, error)) *MockCollectorStore_SeriesID_Call {
+	_c.Call.Return(run)
+	return _c
+}

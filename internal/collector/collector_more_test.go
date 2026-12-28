@@ -486,6 +486,8 @@ func mockStore(t *testing.T) *storagemocks.MockCollectorStore {
 		})
 	st.EXPECT().CounterStates(mock.Anything, mock.Anything).
 		Return(map[int64]storage.CounterState{}, nil)
+	st.EXPECT().SeriesID(mock.Anything, mock.Anything).
+		Return(int64(0), storage.ErrNotFound)
 	st.EXPECT().LastStatus(mock.Anything, mock.Anything).
 		Return(map[string]storage.StatusEvent{}, nil)
 	return st

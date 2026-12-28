@@ -59,6 +59,11 @@ func boolInt(b bool) int {
 	return 0
 }
 
+// SeriesID returns the active series of a meter channel.
+func (c *collectorStore) SeriesID(ctx context.Context, key SeriesKey) (int64, error) {
+	return (&readStore{s: c.s}).SeriesID(ctx, key)
+}
+
 // CounterStates loads the persisted counter states of ids; missing ids are absent.
 func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 ) (map[int64]CounterState, error) {
