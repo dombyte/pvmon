@@ -19,6 +19,11 @@ describe('popoverStyle', () => {
     expect(popoverStyle(box(1100, 100), 'house', win).left).toBe('820px')
   })
 
+  it('stays in the window beside a node that is partly scrolled away', () => {
+    expect(popoverStyle(box(445, -40), 'pv', win).top).toBe('8px')
+    expect(popoverStyle(box(445, 860), 'battery', win).bottom).toBe('8px')
+  })
+
   it('stands below the grid node', () => {
     expect(popoverStyle(box(275, 322), 'grid', win)).toMatchObject({ left: '275px', top: '405px' })
   })

@@ -18,11 +18,13 @@ export function popoverStyle(node: Box, kind: NodeKind, win: { w: number; h: num
   const down = win.h - (beside ? node.top : node.bottom) >= (beside ? node.bottom : node.top)
   const fits = node.right + gap + popoverWidth <= win.w - gap
   const left = !beside ? node.left : fits ? node.right + gap : node.left - gap - popoverWidth
-  const edge = down
+  const wanted = down
     ? beside
       ? node.top
       : node.bottom + gap
     : win.h - (beside ? node.bottom : node.top - gap)
+  // A node that is partly scrolled away must not take the dialog out of the window.
+  const edge = Math.max(gap, wanted)
   return {
     margin: '0',
     width: `${popoverWidth}px`,
