@@ -10,6 +10,7 @@ import { useLayout } from '@/layout/mode'
 import { useSessionStore } from '@/stores/session'
 import AppSettings from '@/settings/AppSettings.vue'
 import AuditCard from '@/settings/AuditCard.vue'
+import BackupCard from '@/settings/BackupCard.vue'
 import DevicesSection from '@/settings/DevicesSection.vue'
 import GeneralSettings from '@/settings/GeneralSettings.vue'
 import LogCard from '@/settings/LogCard.vue'
@@ -116,6 +117,7 @@ const section = computed<Section | null>(() => {
             :keys="['storage.retention', 'storage.backup_interval', 'storage.max_backups']"
             @saved="saved"
           />
+          <BackupCard />
         </template>
         <LogCard v-else-if="section === 'syslog'" />
         <AuditCard v-else :version="changes" />

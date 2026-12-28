@@ -176,6 +176,8 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	}
 	rt := newRuntime(runtimeDeps{o: o, sup: sup, d: d, cs: cs, snap: snap}, log)
 	rt.register()
+	rt.download.clean(log)
+	rt.download.stopping = root.Done()
 	return runServer(root, o, rt, log)
 }
 

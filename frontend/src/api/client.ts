@@ -59,6 +59,8 @@ const knownCodes = new Set([
   'conflict',
   'internal',
   'network',
+  'wrong_password',
+  'backup_busy',
 ])
 
 /** i18n key for any thrown value. */
@@ -196,7 +198,7 @@ function reportParams(q: ReportQuery, extra: Record<string, string> = {}): strin
 export const fetchReport = (q: ReportQuery, signal?: AbortSignal) =>
   getJSON<ReportResponse>(`/api/v1/report?${reportParams(q)}`, signal)
 
-/** A report file with the name the server gave it. */
+/** A downloaded file with the name the server gave it. */
 export interface ReportFile {
   name: string
   blob: Blob
@@ -208,8 +210,22 @@ export async function downloadReport(
   lang: string,
 ): Promise<ReportFile> {
   const res = await request(`/api/v1/report?${reportParams(q, { format, lang })}`)
+  return fileOf(res, `pvmon-report.${format}`)
+}
+
+async function fileOf(res: Response, fallback: string): Promise<ReportFile> {
   const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
-  return { name: name ?? `pvmon-report.${format}`, blob: await res.blob() }
+  return { name: name ?? fallback, blob: await res.blob() }
+}
+
+/** A verified copy of the database; the server asks for the password again. */
+export async function downloadBackup(password: string): Promise<ReportFile> {
+  const res = await request('/api/v1/backup', undefined, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password }),
+  })
+  return fileOf(res, 'pvmon.db')
 }
 
 /** Sends a JSON body; the answer is parsed unless it is 204. Same-origin fetches carry

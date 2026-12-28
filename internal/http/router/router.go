@@ -34,6 +34,7 @@ type AuthHandlers struct {
 	Login, Logout, Me, Setup                   http.HandlerFunc
 	Users, AddUser, DeleteUser, SetPassword    http.HandlerFunc
 	Tokens, CreateToken, RevokeToken, AuditLog http.HandlerFunc
+	Backup                                     http.HandlerFunc
 }
 
 // ConfigHandlers serve the UI configuration and the profile list.
@@ -144,6 +145,7 @@ func admin(h AuthHandlers) []route {
 		{"POST /api/v1/tokens", accessAdmin, h.CreateToken},
 		{"DELETE /api/v1/tokens/{id}", accessAdmin, h.RevokeToken},
 		{"GET /api/v1/audit", accessAdmin, h.AuditLog},
+		{"POST /api/v1/backup", accessAdmin, h.Backup},
 	}
 }
 

@@ -29,6 +29,8 @@ var (
 	ErrInvalid       = errors.New("auth: invalid input")
 	ErrNotFound      = errors.New("auth: not found")
 	ErrLastUser      = errors.New("auth: the last user cannot be deleted")
+	// ErrSessionRequired refuses an API token where only a logged-in person may act.
+	ErrSessionRequired = errors.New("auth: a login session is required")
 )
 
 // RateLimitError means too many failed attempts; retry after RetryAfter.
@@ -75,7 +77,7 @@ type Service struct {
 	common map[string]bool
 	limit  *limiter
 	dummy  string        // hash verified for unknown users so timing does not reveal names
-	gate   chan struct{} // one Login or Setup at a time (see enter)
+	gate   chan struct{} // one password check at a time (see enter)
 
 	mu   sync.Mutex
 	code string // setup code; "" once used

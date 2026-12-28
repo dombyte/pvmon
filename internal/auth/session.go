@@ -22,6 +22,9 @@ const (
 	ActionUserPassword = "user_password"
 	ActionTokenCreate  = "token_create"
 	ActionTokenRevoke  = "token_revoke"
+	// The database download asks for the password again.
+	ActionBackupDownload = "backup_download"
+	ActionBackupRefused  = "backup_refused"
 )
 
 // Login is the result of a successful login or setup.
@@ -127,10 +130,7 @@ func (s *Service) Login(ctx context.Context, name, pw, ip string) (Login, error)
 	}
 	u, upgrade, err := s.check(ctx, name, pw)
 	if errors.Is(err, ErrBadCredential) {
-		s.limit.fail(now, keys...)
-		s.d.Log.Warn().Str("user", name).Str("ip", ip).Msg("login failed")
-		a := s.audit("", ActionLoginFailed, map[string]any{"user": name, "ip": ip})
-		return Login{}, errors.Join(err, s.d.Store.AddAudit(ctx, a))
+		return Login{}, s.refuse(ctx, ActionLoginFailed, name, ip, keys)
 	}
 	if err != nil {
 		return Login{}, err
@@ -145,7 +145,48 @@ func (s *Service) Login(ctx context.Context, name, pw, ip string) (Login, error)
 	return s.startSession(ctx, u, hash, ip)
 }
 
-// enter runs Login and Setup one at a time: each Argon2id hash takes 19 MiB, and the
+// refuse counts and audits a wrong password; it returns ErrBadCredential.
+func (s *Service) refuse(ctx context.Context, action, name, ip string, keys []string) error {
+	s.limit.fail(s.d.Clock.Now(), keys...)
+	s.d.Log.Warn().Str("user", name).Str("ip", ip).Str("action", action).Msg("wrong password")
+	a := s.audit("", action, map[string]any{"user": name, "ip": ip})
+	// Logged here: the callers answer "wrong password" and drop everything else.
+	if err := s.d.Store.AddAudit(ctx, a); err != nil {
+		s.d.Log.Error().Err(err).Msg("audit a wrong password")
+	}
+	return ErrBadCredential
+}
+
+// ConfirmBackup checks the password of the logged-in user again, before the database is
+// handed out, and audits the answer. Wrong passwords count against the login limit.
+func (s *Service) ConfirmBackup(ctx context.Context, p Principal, pw, ip string) error {
+	if p.Via != ViaSession {
+		return ErrSessionRequired
+	}
+	release, err := s.enter(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	keys := []string{"ip:" + ip, "user:" + strings.ToLower(p.Name)}
+	if d := s.limit.wait(s.d.Clock.Now(), keys...); d > 0 {
+		return &RateLimitError{RetryAfter: d}
+	}
+	if _, _, err := s.check(ctx, p.Name, pw); err != nil {
+		if errors.Is(err, ErrBadCredential) {
+			return s.refuse(ctx, ActionBackupRefused, p.Name, ip, keys)
+		}
+		return err
+	}
+	s.limit.succeed(keys...)
+	a := s.audit(p.Actor(), ActionBackupDownload, map[string]any{"ip": ip})
+	if err := s.d.Store.AddAudit(ctx, a); err != nil {
+		return fmt.Errorf("auth: %w", err)
+	}
+	return nil
+}
+
+// enter runs the password checks one at a time: each Argon2id hash takes 19 MiB, and the
 // limiter is asked only after the attempts ahead of this one were counted.
 func (s *Service) enter(ctx context.Context) (func(), error) {
 	select {

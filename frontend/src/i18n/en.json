@@ -65,7 +65,9 @@
     "conflict": "The data was changed in the meantime.",
     "internal": "Internal server error.",
     "network": "The server cannot be reached.",
-    "unknown": "Unexpected error."
+    "unknown": "Unexpected error.",
+    "wrong_password": "Wrong password.",
+    "backup_busy": "A download is running already."
   },
   "common": {
     "done": "Done",
@@ -516,6 +518,17 @@
       "none": "No messages for this filter.",
       "more": "Show more",
       "fields": "Fields"
+    },
+    "backup": {
+      "title": "Download the database",
+      "about": "A verified copy of all data, to keep on another device.",
+      "open": "Download the database…",
+      "content": "The file holds all measurements, password and token hashes, the change log and encrypted device credentials. Keep it safe.",
+      "key": "secret.key is not included. Keep a copy of it separately, else you must enter device credentials again after a restore.",
+      "plain": "This connection is not encrypted (HTTP). Others on the network can read the password and the file.",
+      "password": "Your password",
+      "download": "Download",
+      "busy": "Making and checking the copy …"
     }
   },
   "wizard": {

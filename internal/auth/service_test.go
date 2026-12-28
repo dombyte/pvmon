@@ -516,3 +516,25 @@ func isClientError(err error) bool {
 		errors.Is(err, auth.ErrNotFound) || errors.Is(err, auth.ErrNameTaken) ||
 		errors.Is(err, auth.ErrLastUser)
 }
+
+func TestConfirmBackup(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newEnv(t, defaults())
+	l := e.setup(t, "ann")
+	p, err := e.svc.Authenticate(ctx, l.Token)
+	require.NoError(t, err)
+	token := auth.Principal{Name: "ann", Via: auth.ViaToken}
+	require.ErrorIs(t, e.svc.ConfirmBackup(ctx, token, testPW, "ip"), auth.ErrSessionRequired)
+	require.NoError(t, e.svc.ConfirmBackup(ctx, p, testPW, "ip"))
+	for range 5 {
+		require.ErrorIs(t, e.svc.ConfirmBackup(ctx, p, "nope", "ip"), auth.ErrBadCredential)
+	}
+	var rl *auth.RateLimitError
+	require.ErrorAs(t, e.svc.ConfirmBackup(ctx, p, testPW, "ip"), &rl)
+	// The limit is the one of the login.
+	_, err = e.svc.Login(ctx, "ann", testPW, "other")
+	require.ErrorAs(t, err, &rl)
+	assert.Contains(t, e.actions(t), auth.ActionBackupDownload)
+	assert.Contains(t, e.actions(t), auth.ActionBackupRefused)
+}

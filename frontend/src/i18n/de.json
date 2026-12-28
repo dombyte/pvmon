@@ -65,7 +65,9 @@
     "conflict": "Die Daten wurden zwischenzeitlich geändert.",
     "internal": "Interner Serverfehler.",
     "network": "Der Server ist nicht erreichbar.",
-    "unknown": "Unerwarteter Fehler."
+    "unknown": "Unerwarteter Fehler.",
+    "wrong_password": "Passwort falsch.",
+    "backup_busy": "Ein Download läuft bereits."
   },
   "common": {
     "done": "Fertig",
@@ -516,6 +518,17 @@
       "none": "Keine Meldungen für diesen Filter.",
       "more": "Mehr anzeigen",
       "fields": "Felder"
+    },
+    "backup": {
+      "title": "Datenbank herunterladen",
+      "about": "Eine geprüfte Kopie aller Daten, zum Sichern auf einem anderen Gerät.",
+      "open": "Datenbank herunterladen…",
+      "content": "Die Datei enthält alle Messdaten, Passwort- und Token-Hashes, das Änderungsprotokoll und verschlüsselte Geräte-Zugangsdaten. Bewahre sie sicher auf.",
+      "key": "secret.key ist nicht enthalten. Sichere diese Datei getrennt, sonst müssen Zugangsdaten nach dem Wiederherstellen neu eingegeben werden.",
+      "plain": "Diese Verbindung ist unverschlüsselt (HTTP). Passwort und Datei können im Netzwerk mitgelesen werden.",
+      "password": "Dein Passwort",
+      "download": "Herunterladen",
+      "busy": "Kopie wird erstellt und geprüft …"
     }
   },
   "wizard": {

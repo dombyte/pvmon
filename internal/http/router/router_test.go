@@ -31,7 +31,7 @@ func TestRoutes(t *testing.T) {
 			Login: ok("login"), Logout: ok("logout"), Me: ok("me"), Setup: ok("setup"),
 			Users: ok("users"), AddUser: ok("adduser"), DeleteUser: ok("deluser"),
 			SetPassword: ok("password"), Tokens: ok("tokens"), CreateToken: ok("addtoken"),
-			RevokeToken: ok("deltoken"), AuditLog: ok("audit"),
+			RevokeToken: ok("deltoken"), AuditLog: ok("audit"), Backup: ok("backup"),
 		},
 		Config: ConfigHandlers{
 			Overview: ok("cfg"), Settings: ok("settings"), PutSettings: ok("putsettings"),
@@ -43,6 +43,7 @@ func TestRoutes(t *testing.T) {
 	}, Guards{Read: guard("R:"), Admin: guard("A:")})
 	cases := []struct{ method, path, want string }{
 		{"GET", "/health", "health"},
+		{"POST", "/api/v1/backup", "A:backup"},
 		{"GET", "/api/v1/logs", "A:logs"},
 		{"GET", "/api/v1/version", "version"},
 		{"GET", "/api/v1/site", "R:site"},

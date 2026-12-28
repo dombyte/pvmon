@@ -516,6 +516,33 @@ paths:
                   entries: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/v1/backup:
+    post:
+      tags: [Administration]
+      operationId: downloadBackup
+      summary: Download the database (admin, login session)
+      description: >-
+        pvmon makes a verified copy of the database and sends it. The request needs a login
+        session and the password of the user. An API token is refused. A wrong password gives
+        403 wrong_password and counts for the login limit. Only one download runs at a time.
+      security: [{ session: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: The database. secret.key is not in it.
+          content:
+            application/vnd.sqlite3:
+              schema: { type: string, format: binary }
+        default: { $ref: "#/components/responses/Error" }
+
   /api/v1/logs:
     get:
       tags: [Administration]
@@ -761,7 +788,7 @@ components:
           type: string
           enum: [invalid_param, invalid_range, range_too_long, unknown_series, not_found,
             unauthorized, forbidden, csrf, rate_limited, locked_by_file, validation_failed,
-            conflict, internal]
+            conflict, wrong_password, backup_busy, internal]
         message: { type: string }
         details: { type: array, items: { $ref: "#/components/schemas/Problem" } }
     Problem:

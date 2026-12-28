@@ -206,6 +206,75 @@ func (_c *MockAuthService_Audit_Call) RunAndReturn(run func(ctx context.Context,
 	return _c
 }
 
+// ConfirmBackup provides a mock function for the type MockAuthService
+func (_mock *MockAuthService) ConfirmBackup(ctx context.Context, p auth.Principal, pw string, ip string) error {
+	ret := _mock.Called(ctx, p, pw, ip)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ConfirmBackup")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, auth.Principal, string, string) error); ok {
+		r0 = returnFunc(ctx, p, pw, ip)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockAuthService_ConfirmBackup_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ConfirmBackup'
+type MockAuthService_ConfirmBackup_Call struct {
+	*mock.Call
+}
+
+// ConfirmBackup is a helper method to define mock.On call
+//   - ctx context.Context
+//   - p auth.Principal
+//   - pw string
+//   - ip string
+func (_e *MockAuthService_Expecter) ConfirmBackup(ctx any, p any, pw any, ip any) *MockAuthService_ConfirmBackup_Call {
+	return &MockAuthService_ConfirmBackup_Call{Call: _e.mock.On("ConfirmBackup", ctx, p, pw, ip)}
+}
+
+func (_c *MockAuthService_ConfirmBackup_Call) Run(run func(ctx context.Context, p auth.Principal, pw string, ip string)) *MockAuthService_ConfirmBackup_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 auth.Principal
+		if args[1] != nil {
+			arg1 = args[1].(auth.Principal)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockAuthService_ConfirmBackup_Call) Return(err error) *MockAuthService_ConfirmBackup_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockAuthService_ConfirmBackup_Call) RunAndReturn(run func(ctx context.Context, p auth.Principal, pw string, ip string) error) *MockAuthService_ConfirmBackup_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CreateToken provides a mock function for the type MockAuthService
 func (_mock *MockAuthService) CreateToken(ctx context.Context, by auth.Principal, name string, expires time.Duration) (auth.NewToken, error) {
 	ret := _mock.Called(ctx, by, name, expires)
