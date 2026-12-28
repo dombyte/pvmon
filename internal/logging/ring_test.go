@@ -72,7 +72,7 @@ func TestRingContinuesFromACursor(t *testing.T) {
 	lines, _, follows = r.Since(next)
 	assert.Empty(t, lines)
 	assert.True(t, follows)
-	for _, cursor := range []string{"b:1", "a:99", "a:x"} {
+	for _, cursor := range []string{"b:1", "a:99", "a:x", "a:-9223372036854775808"} {
 		lines, _, follows = r.Since(cursor)
 		assert.Len(t, lines, 3, cursor)
 		assert.False(t, follows, cursor)

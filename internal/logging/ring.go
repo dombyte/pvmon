@@ -45,7 +45,7 @@ func (r *Ring) Since(cursor string) (lines [][]byte, next string, follows bool) 
 	next = r.run + ":" + strconv.Itoa(r.count)
 	run, seq, _ := strings.Cut(cursor, ":")
 	seen, err := strconv.Atoi(seq)
-	if err != nil || run != r.run || seen > r.count || r.count-seen > len(all) {
+	if err != nil || run != r.run || seen < 0 || seen > r.count || r.count-seen > len(all) {
 		return all, next, false
 	}
 	return all[len(all)-(r.count-seen):], next, true
