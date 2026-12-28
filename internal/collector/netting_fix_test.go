@@ -135,6 +135,88 @@ func TestNettingInvalidCounterKeepsBoth(t *testing.T) {
 	assert.InDelta(t, 1000, got.Wh, 3)
 }
 
+// TestDailyStoppedForDays: after more than a day the register has reset, also when it
+// already shows more than before. A zero as the first reading changes nothing about that.
+func TestDailyStoppedForDays(t *testing.T) {
+	t.Parallel()
+	for name, badZero := range map[string]bool{"clean": false, "bad zero first": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, moreStart)
+			val, zero := uint32(30_000), false
+			src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+				if zero {
+					zero = false
+					return gridWords(0, 0, 500), nil
+				}
+				return gridWords(val, 0, 500), nil
+			}}
+			s := oneDevice(t, profHead+dailyBlocks, site.DeviceSpec{Unit: 1}, "grid")
+			e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+				moreStart.Add(time.Minute))
+			e.clock.Advance(48 * time.Hour)
+			val, zero = 35_000, badZero
+			e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+				e.clock.Now().Add(20*time.Minute))
+			got := e.total(t, "grid", "energy_in", moreStart, moreStart.Add(72*time.Hour))
+			assert.InDelta(t, 35_000, got.Wh, 1)
+		})
+	}
+}
+
+// TestDailyDeviceWasOff: a device that was off for days and wakes with its old values has
+// not reset, so nothing is booked again.
+func TestDailyDeviceWasOff(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	val := uint32(12_000)
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return gridWords(val, 0, 500), nil
+	}}
+	s := oneDevice(t, profHead+dailyBlocks, site.DeviceSpec{Unit: 1}, "grid")
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		moreStart.Add(time.Minute))
+	e.clock.Advance(48 * time.Hour)
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		e.clock.Now().Add(time.Minute))
+	got := e.total(t, "grid", "energy_in", moreStart, moreStart.Add(72*time.Hour))
+	assert.Zero(t, got.Wh)
+}
+
+// TestDailyStaleSurvivesInvalidRead: a first poll without a valid value books nothing and
+// does not use up the reset.
+func TestDailyStaleSurvivesInvalidRead(t *testing.T) {
+	t.Parallel()
+	const prof = `  grid:
+    role: grid
+    channels:
+      power: { addr: 104, type: i32, unit: W }
+      energy_in: { addr: 100, type: f32, unit: Wh, counter: daily_reset, reset_group: d, resolution: 1 }
+      energy_out: { addr: 102, type: f32, unit: Wh, counter: daily_reset, reset_group: d, resolution: 1 }
+`
+	e := newEnv(t, moreStart)
+	val, bad := float32(12_000), false
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		v := val
+		if bad {
+			v, bad = float32(math.NaN()), false
+		}
+		w := gridWords(0, 0, 500)
+		bits := math.Float32bits(v)
+		w[100], w[101] = uint16(bits>>16), uint16(bits)
+		return w, nil
+	}}
+	s := oneDevice(t, profHead+prof, site.DeviceSpec{Unit: 1}, "grid")
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		moreStart.Add(time.Minute))
+	e.clock.Advance(48 * time.Hour)
+	val, bad = 15_000, true
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		e.clock.Now().Add(time.Minute))
+	got := e.total(t, "grid", "energy_in", moreStart, moreStart.Add(72*time.Hour))
+	assert.InDelta(t, 15_000, got.Wh, 1)
+}
+
 // TestNettingGlitchThenFailedPoll: power books the time of a held low reading; the
 // counter delta that covers it again after a failed poll must not be booked twice.
 func TestNettingGlitchThenFailedPoll(t *testing.T) {
@@ -245,6 +327,30 @@ func checkGlitchCase(t *testing.T, tc glitchCase) {
 	assert.InDelta(t, 3000, e.total(t, "grid", "energy_in", moreStart, end).Wh, 60)
 	assert.InDelta(t, 0, e.total(t, "grid", "energy_out", moreStart, end).Wh, 60)
 }
+
+// TestDailyStaleDropBooksOnce: a member that booked its reset is not released again when
+// a late member confirms through a drop.
+func TestDailyStaleDropBooksOnce(t *testing.T) {
+	t.Parallel()
+	g := collector.NewGroup([]*collector.Daily{
+		collector.NewDaily(collector.CounterConfig{Resolution: 1}, ptr(12_000.0), moreStart),
+		collector.NewDaily(collector.CounterConfig{Resolution: 1}, ptr(9000.0), moreStart),
+	}, 0, berlin, moreStart, time.Time{})
+	at := moreStart.Add(48 * time.Hour)
+	total := 0.0
+	poll := func(after time.Duration, b collector.Reading) {
+		for _, d := range g.Update(at.Add(after), false,
+			[]collector.Reading{{Value: 15_000, Valid: true}, b}) {
+			total += d.Wh
+		}
+	}
+	poll(0, collector.Reading{})
+	poll(5*time.Second, collector.Reading{Value: 2000, Valid: true})
+	poll(20*time.Minute, collector.Reading{Value: 2000, Valid: true})
+	assert.InDelta(t, 17_000, total, 1)
+}
+
+func ptr(v float64) *float64 { return &v }
 
 // TestNettingDailyRestartKeepsTime: netted daily counters that stood still for hours and
 // step right after a restart book that step in its slot, not as unknown time.
