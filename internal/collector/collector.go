@@ -27,6 +27,13 @@ const FlushInterval = time.Minute
 // must not use up.
 const flushTimeout = 5 * time.Second
 
+// A batch of more than largeBatch buckets (after a long outage) gets longer in the loop:
+// on a slow board it would fail every retry. It reports progress, so it stays alive.
+const (
+	largeBatch        = 10_000
+	largeFlushTimeout = 2 * time.Minute
+)
+
 // LiveCache receives live values.
 type LiveCache interface {
 	Set(key string, v livecache.Value, interval time.Duration)
@@ -50,6 +57,8 @@ type Settings struct {
 	Connection string            // connection address key
 	Sources    map[string]Source // per device ID
 	Location   *time.Location    // site time zone (TZ)
+	// BookAfter is the process uptime before which devices with counters are not booked.
+	BookAfter time.Duration
 }
 
 // Deps are the collector's dependencies.
@@ -79,6 +88,7 @@ type Collector struct {
 	beat      health.Beat
 	state     atomic.Int32
 	nextFlush time.Time
+	unwritten bool // the last flush failed; loop-owned
 }
 
 // New builds a collector; nothing is read or written before Start.
@@ -131,6 +141,9 @@ func (c *Collector) setup(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("collector: %s: %w", id, err)
 		}
+		if err := c.adoptTwins(ctx, pl, ids, states); err != nil {
+			return fmt.Errorf("collector: %s: %w", id, err)
+		}
 		last, err := c.d.Store.LastStatus(ctx, id)
 		if err != nil {
 			return fmt.Errorf("collector: %s: %w", id, err)
@@ -144,6 +157,34 @@ func (c *Collector) setup(ctx context.Context) error {
 		c.devs = append(c.devs, r)
 	}
 	c.nextFlush = flushTime(now)
+	return nil
+}
+
+// adoptTwins replaces the state of a counter by the one of its twin series when that was
+// read later: the netting setting changed, and the counter is the same register.
+func (c *Collector) adoptTwins(ctx context.Context, pl *devicePlan,
+	ids map[storage.SeriesKey]int64, states map[int64]storage.CounterState,
+) error {
+	for _, cp := range pl.counters {
+		if cp.twin == nil {
+			continue
+		}
+		twin, err := c.d.Store.SeriesID(ctx, *cp.twin)
+		if errors.Is(err, storage.ErrNotFound) {
+			continue // the setting never changed
+		}
+		if err != nil {
+			return err
+		}
+		other, err := c.d.Store.CounterStates(ctx, []int64{twin})
+		if err != nil {
+			return err
+		}
+		own := states[ids[cp.input]]
+		if st := other[twin]; max(st.Seen, st.At) > max(own.Seen, own.At) {
+			states[ids[cp.input]] = st
+		}
+	}
 	return nil
 }
 
@@ -183,7 +224,7 @@ func (c *Collector) Stop() error {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.startCtx), flushTimeout)
 		defer cancel()
 		now := c.d.Clock.Now()
-		err = c.flush(ctx, now)
+		err = c.flush(ctx, now, flushTimeout)
 		c.storeStopped(ctx, now)
 		c.d.Transport.Stop()
 	})
@@ -243,10 +284,10 @@ func (c *Collector) step(ctx context.Context, r *deviceRun) {
 		r.next = maxTime(start.Add(r.dev.Interval), c.d.Clock.Now())
 	}
 	if now = c.d.Clock.Now(); !now.Before(c.nextFlush) {
-		fctx, cancel := context.WithTimeout(ctx, flushTimeout)
-		if err := c.flush(fctx, now); err != nil {
+		if err := c.flush(ctx, now, largeFlushTimeout); err != nil {
 			c.d.Log.Warn().Err(err).Msg("flush failed, retrying")
 		}
+		fctx, cancel := context.WithTimeout(ctx, flushTimeout)
 		c.saveStatus(fctx, nil)
 		cancel()
 		c.nextFlush = flushTime(now)
@@ -323,7 +364,9 @@ func (c *Collector) saveStatus(ctx context.Context, events []storage.StatusEvent
 func (c *Collector) reportDevice(r *deviceRun, now time.Time, err error,
 ) (storage.StatusEvent, bool) {
 	state, code := r.health(now)
-	if state != r.state {
+	// A failed poll never tells that a device is online. A new run does not know that a
+	// device was offline before, and the supervisor would restart its offline time.
+	if state != r.state && (!r.failed || state != health.DeviceOnline) {
 		r.state = state
 		c.logState(r, err)
 		c.d.Reporter.DeviceState(r.dev.ID, state)
@@ -349,8 +392,13 @@ func (c *Collector) logState(r *deviceRun, err error) {
 	e.Msg("device offline")
 }
 
+// updateState is Recovering while a device does not answer or the database refuses the
+// buckets: they are only in memory then, so /health must not report ok.
 func (c *Collector) updateState() {
 	state := health.Healthy
+	if c.unwritten {
+		state = health.Recovering
+	}
 	for _, r := range c.devs {
 		if r.state != health.DeviceOnline && r.state != health.DeviceStale {
 			state = health.Recovering
@@ -360,12 +408,21 @@ func (c *Collector) updateState() {
 }
 
 // flush writes everything pending; a failed batch is restored for the next attempt.
-func (c *Collector) flush(ctx context.Context, now time.Time) error {
+func (c *Collector) flush(ctx context.Context, now time.Time, large time.Duration) error {
 	if c.acc.Empty() {
 		return nil
 	}
 	b := c.acc.Batch(Slot(util.Midnight(now, c.s.Location)))
-	if err := c.d.Store.Flush(ctx, b); err != nil {
+	limit := flushTimeout
+	if len(b.Energy)+len(b.Gauges) > largeBatch {
+		limit = large
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	b.Progress = func() { c.beat.Set(c.d.Clock.Now()) }
+	err := c.d.Store.Flush(ctx, b)
+	c.unwritten = err != nil
+	if err != nil {
 		c.acc.Restore(b)
 		return fmt.Errorf("collector: flush: %w", err)
 	}

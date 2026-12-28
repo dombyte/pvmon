@@ -21,7 +21,7 @@ func TestImport(t *testing.T) {
 	pv := SeriesDef{SeriesKey: SeriesKey{"pv", "energy_out"}, Kind: 2, Origin: 1, Unit: "Wh"}
 	ids, err := s.Collector().EnsureSeries(ctx, 500, []SeriesDef{pv})
 	require.NoError(t, err)
-	require.NoError(t, s.Derive().CachePut(ctx, 0, 0, map[string]string{"pv|day|x": "{}"}))
+	require.NoError(t, s.Derive().CachePut(ctx, 0, map[string]string{"pv|day|x": "{}"}))
 
 	flags := FlagEstimated | FlagImported
 	bat := SeriesDef{SeriesKey: SeriesKey{"battery", "energy_in"}, Kind: 2, Origin: 1, Unit: "Wh"}
@@ -63,7 +63,7 @@ func TestImport(t *testing.T) {
 	assert.Empty(t, carry, "no carry row for 0")
 	_, err = r.SeriesID(ctx, SeriesKey{"backup", "energy_in"})
 	require.ErrorIs(t, err, ErrNotFound, "a series without buckets is not created")
-	got, err := s.Derive().CacheGet(ctx, []string{"pv|day|x"}, 0)
+	got, err := s.Derive().CacheGet(ctx, []string{"pv|day|x"})
 	require.NoError(t, err)
 	assert.Empty(t, got, "derived cache dropped")
 	var n int

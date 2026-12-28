@@ -348,6 +348,9 @@ Pvmon balances energy **for each meter** from its own counters. It then sums the
 - Buckets are slots of 900 s in UTC (`slot = unix_seconds / 900`). Pvmon forms local days, months and years only when it reads, with the `TZ` of the site. Every real time zone offset is a multiple of 15 min. Slots therefore never cross local boundaries. DST days have 92 or 100 slots.
 - All timestamps come from the server clock, never from devices.
 - A clock jump of more than 5 min (NTP correction) closes the open bucket. Pvmon logs it once. The next poll is a gap poll.
+- After a backwards clock step, the time since the last reading is unknown. The `max_power` limit of 5.3 then allows 25 h. Pvmon books the energy in the slot of the poll.
+- For 5 min after the machine booted, the server only shows the readings of devices with energy counters. It books nothing for them, so that the server can get the time first. A device with netting or with energy from power is booked at once. Status changes are recorded as always. A daily reset in these 5 min can lose the end of the old day, and of a small counter also the start of the new day. The first booking is then as after a longer stop. A restart on a running machine does not wait. Only Linux waits.
+- A board without a battery clock can boot with a wrong time. Until pvmon accepts a reading after a restart, it books a held Δ (see 5.3) that the next reading confirms. This applies when `max_power` can produce it in 25 h. The slot of that energy can be wrong.
 - No `time.Now()` inside the pipeline. Components receive the injected `Clock`.
 
 ### 5.3 Counter kinds: everything becomes energy deltas
@@ -356,7 +359,7 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 
 | Kind | Raw value | Δ per poll | Protection rules |
 | --- | --- | --- | --- |
-| `lifetime` | monotonic counter | current − previous | Pvmon detects a `u32` overflow. Pvmon holds a Δ that is larger than `max_power` × the time since the last reading that was not held + one counter step. A counter step is the resolution or one raw count of an integer register, whichever is larger. The held Δ is a glitch (for example swapped words). Pvmon checks it again on the next poll. Energy below one step at the previous reading is counted later. A clear decrease without a reset means that the meter was replaced. Pvmon then sets a new base and Δ = 0, logs it once, and the devices view asks the admin to confirm |
+| `lifetime` | monotonic counter | current − previous | Pvmon detects a `u32` overflow. Pvmon holds a Δ that is larger than `max_power` × the time since the last reading that was not held + one counter step. A counter step is the resolution or one raw count of an integer register, whichever is larger. The held Δ is a glitch (for example swapped words). Pvmon checks it again on the next poll. Energy below one step at the previous reading is counted later. A clear decrease without a reset means that the meter was replaced, but only when it persisted for 15 min. A reading that returns to the old level before that was a glitch and nothing is lost. A further fall, or a climb that `max_power` cannot explain, starts the 15 min again. After 15 min pvmon sets a new base, books the energy since the first low reading, and logs it once. The devices view asks the admin to confirm |
 | `daily_reset` | daily counter that resets itself | current − previous; after a reset: current | See the rules below this table |
 | `none` | power only | power × time (trapezoid) | only between two consecutive successful polls; otherwise `gap` |
 
@@ -364,10 +367,11 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 
 - A reset is a data event. Time never triggers it, because device clocks drift and often have no NTP and no DST.
 - A drop of a member beyond its resolution is pending. It must persist for 15 min. Meanwhile pvmon holds the members of the group, and the device counter buffers the energy.
-- Then every member of the `reset_group` (all counters of the device reset together) books its value since the reset plus any held pre-reset rise. The booking is spread from the poll before the drop. Nothing is lost or counted twice. The new base of a member is dated to its last change, so the next step covers all the time since then. For a member that still reads 0, that is the poll before the drop. Otherwise it is the poll that first read the new value. After a gap, the base is dated to the release.
+- Then every member of the `reset_group` (all counters of the device reset together) books its value since the reset plus any held pre-reset rise. The booking is spread from the poll before the drop. Nothing is lost or counted twice. A value above what `max_power` can produce in 25 h is a glitch: pvmon holds it as a jump. The new base of a member is dated to its last change, so the next step covers all the time since then. For a member that still reads 0, that is the poll before the drop. Otherwise it is the poll that first read the new value. After a gap, the base is dated to the release.
 - After a gap, pvmon places the reset at its expected instant. A restart that already saw the drop counts as a gap. The expected instant is the wall-clock time of the last confirmed reset (after a gap: the instant where pvmon placed it). Before the first reset it is the `rollover`. It is never before the last reading before the drop. The rest of the old day stays open and never becomes 0.
 - Held polls book nothing. Their slots stay open until the release books them.
 - A member can show the reset but keep its value. Pvmon logs this member as stuck, and it continues normally.
+- When pvmon did not read the group for more than 25 h, the registers reset in between, also when they show more than before. Within a run pvmon measures this time with the monotonic clock, so a step of the server clock does not count. That clock stops while the server is suspended: a suspend within a run does not count either. Each member then books its whole value. Without a visible drop pvmon does this at the first valid reading of each member, unless its value is more than `max_power` can produce in 25 h. When all members that show energy still read exactly their last values, the device was off and nothing is booked. A device that was off, did not reset and counted again before the first poll looks like a reset: pvmon then books its value twice. With a drop it confirms after 15 min as usual, for every member.
 - A drop that vanishes earlier is a glitch. A drop vanishes when the value returns to its old level in one reading. After a reset the counter climbs from the low value in steps that `max_power` can explain: the drop stays, also when the climb reaches or passes the old value within the 15 min. Such a member books its value since the reset. A register that reads low and then climbs back in steps counts as a reset.
 - A false reset that lasts longer than 15 min ends in an implausible jump. Pvmon holds this jump. It becomes the new base without energy when the next reading confirms it.
 - Pvmon never books the energy of a daily register before the last confirmed reset (`counter_state.reset`). For a member that kept its base at the poll before the drop, the limit is that poll until a restart. Before the first reset, the limit is the configured `rollover`.
@@ -377,10 +381,8 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 
 - the last raw value
 - the timestamp
-- the remainder below 1 Wh (float64)
-- the effective resolution
 - the last confirmed reset of its group
-- the last poll that read the series (`seen`, the restart point of a pending reset and of the outage check after a restart)
+- the last poll that read the series (`seen`, the restart point of a pending reset and of the outage check after a restart). For a `lifetime` counter, a held reading does not count
 - the start of the first outage since the last raw value changed (`gap`, 0 = none), so a delta booked in a later run is still flagged
 
 Pvmon writes the state in the same transaction as the bucket upsert. The raw base and the booked energy therefore always match after a crash.
@@ -491,6 +493,8 @@ default:
 
 When the last successful poll is more than the limit back (5.3), only the net across that time is known. Pvmon books it as a span in its direction, and the other direction gets a span of 0 Wh (5.3, 5.4). Pvmon never books raw counter values. `site/grid_net` is the same in both modes.
 
+A change of `netting` moves the counter to the other series. While a netted `lifetime` counter is held, the other counter keeps its base and pvmon nets nothing. The poll that releases it books the net of the whole time from the counters. At start pvmon continues from the state of the two series that was read last, so nothing is booked twice. An invalid value of one counter makes pvmon skip both counters in that poll.
+
 **Detect which mode a meter needs.** The setup shows this check. It never changes the setting.
 
 | Observation | Meter | Setting |
@@ -519,7 +523,7 @@ Reference: German utility meters net the phases continuously and count into 1.8.
 
 ## 7. Storage
 
-SQLite (WAL, one connection) stores only raw data in 15-minute buckets, plus master data. Pvmon computes every derived value on demand. It caches the value in a table that you can drop at any time. One retention applies to everything that depends on time.
+SQLite (WAL, `synchronous=FULL`, one connection) stores only raw data in 15-minute buckets, plus master data. Pvmon computes every derived value on demand. It caches the value in a table that you can drop at any time. One retention applies to everything that depends on time.
 
 | Class | Tables | Lost if deleted? |
 | --- | --- | --- |
@@ -572,8 +576,9 @@ CREATE TABLE unplaced_energy (          -- spans (5.3)
 CREATE TABLE counter_state (
   series_id INTEGER PRIMARY KEY,
   raw REAL, at INTEGER NOT NULL,         -- last raw value, unix ms
-  remainder REAL NOT NULL DEFAULT 0,     -- below 1 Wh
-  resolution REAL, reset INTEGER NOT NULL DEFAULT 0, -- unix ms of the last daily reset, 0 none
+  remainder REAL NOT NULL DEFAULT 0,     -- unused
+  resolution REAL,                       -- unused
+  reset INTEGER NOT NULL DEFAULT 0,      -- unix ms of the last daily reset, 0 none
   seen INTEGER NOT NULL DEFAULT 0,       -- unix ms of the last poll that read it
   gap INTEGER NOT NULL DEFAULT 0         -- unix ms of the first outage since raw changed, 0 none
 );
@@ -591,7 +596,7 @@ CREATE TABLE carry (
 
 CREATE TABLE derived_cache (
   key TEXT PRIMARY KEY,                  -- 'Europe/Berlin|pv/energy_out|month|2026-10'
-  config_rev INTEGER NOT NULL,          -- 0: a configuration change keeps the rows valid
+  config_rev INTEGER NOT NULL,          -- always 0: a configuration change keeps the rows valid
   value TEXT NOT NULL                    -- JSON: value, complete, estimated, missing_days
 ) WITHOUT ROWID;
 
@@ -674,7 +679,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 ### 7.6 Backups and migrations
 
-- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. Each backup is verified with `PRAGMA integrity_check`. Pvmon writes a backup under a temporary name and deletes it when the verification fails. Only the running server deletes old backups; backups before a migration or a CLI job stay until then.
+- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. A backup with a time in the future (the clock was ahead) does not count, and it never causes the deletion of the backup just written. Each backup is verified with `PRAGMA integrity_check`. Pvmon writes a backup under a temporary name and deletes it when the verification fails. Only the running server deletes old backups; backups before a migration or a CLI job stay until then. Pvmon counts and deletes only files with the name of a backup. A renamed copy stays.
 - A backup is the DB only. It is named `pvmon-<UTC YYYYMMDD-hhmmss.mmm>.db`. It never contains `secret.key`, so a person who gets a backup cannot decrypt the stored secrets. The user saves the key separately.
 - Migrations are versioned. They always run after a verified backup. Pvmon refuses a database that is newer than the binary.
 
@@ -778,16 +783,17 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
 - There is no `Restart()` method. No component restarts another component. A restart is Stop, then factory, then Start.
 - A config change (`config_rev`) rebuilds the affected collectors in the same way.
 - A component beats from its **loop**, not only after work. The reconnect loop beats on every attempt and while in backoff.
-- The healthy grace is 5 × the longest device interval of that component.
+- The healthy grace is 5 × the longest device interval of that component. A collector gets at least 30 s.
 - The collector handles ordinary failures internally as `Recovering`. Examples are a device timeout, a read error and a lost connection. It uses the transport recovery of section 4 (immediate reconnect, backoff 1 s → 30 s). Such failures never count as restarts.
+- A failed bucket write is not fatal, because a restart loses the data in memory. The collector keeps the data, writes it again and is `recovering` until then.
 - The restart budget is 3 per component. Restarts are at least one sweep apart. The counter resets only after a restarted instance kept beating for the healthy grace.
 - A fatal condition raises `ErrHealthFatal`. It cancels the root context through `context.WithCancelCause`. These conditions are fatal:
   - the budget is exhausted
   - a `Stop()` exceeded its timeout
-  - a non-restartable part (storage, HTTP server, event bus) failed
+  - a non-restartable part (HTTP server, event bus) failed
 - Health per device is one of these values:
   - `online`
-  - `offline` (no successful poll for 3 intervals)
+  - `offline` (no successful poll for 3 intervals. Before the first one after a start, a stored one that far in the future counts too)
   - `stale` (the device answers, but values are frozen). A PV counter is unchanged for 2 h, and the PV power in that time is at least 2 counter resolutions (at least 20 Wh). An outage or a restart starts the 2 h again
   - `unconfigured`
 - `GET /health` answers 200 with `ok` or `degraded`. `degraded` means a device is offline or a component is recovering. It answers 503 in these cases:

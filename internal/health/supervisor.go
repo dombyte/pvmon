@@ -40,6 +40,7 @@ type Supervisor struct {
 	mu      sync.Mutex
 	entries []*entry
 	devices map[string]string
+	offline map[string]time.Time // device → offline since
 	polls   map[string]Poll
 	swept   time.Time
 	fatal   error
@@ -55,8 +56,9 @@ func NewSupervisor(clock util.Clock, sweep time.Duration, cancel context.CancelC
 	}
 	return &Supervisor{
 		clock: clock, sweep: sweep, cancel: cancel, devices: map[string]string{},
-		polls: map[string]Poll{},
-		log:   log.With().Str("component", "health").Logger(),
+		offline: map[string]time.Time{},
+		polls:   map[string]Poll{},
+		log:     log.With().Str("component", "health").Logger(),
 	}, nil
 }
 
@@ -79,6 +81,11 @@ func (s *Supervisor) DeviceState(device, state string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.devices[device] = state
+	if state != DeviceOffline {
+		delete(s.offline, device)
+	} else if _, ok := s.offline[device]; !ok {
+		s.offline[device] = s.clock.Now()
+	}
 }
 
 // Set registers a component or replaces the one with the same name (configuration
@@ -149,6 +156,7 @@ func (s *Supervisor) ForgetDevice(device string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.devices, device)
+	delete(s.offline, device)
 	delete(s.polls, device)
 }
 
@@ -304,11 +312,12 @@ type ComponentStatus struct {
 
 // Snapshot is the health view for GET /health.
 type Snapshot struct {
-	At         time.Time // time of the last sweep
-	Components []ComponentStatus
-	Devices    map[string]string
-	Polls      map[string]Poll
-	Fatal      bool
+	At           time.Time // time of the last sweep
+	Components   []ComponentStatus
+	Devices      map[string]string
+	OfflineSince map[string]time.Time // offline devices only
+	Polls        map[string]Poll
+	Fatal        bool
 }
 
 // Snapshot returns the current state without blocking on components.
@@ -316,7 +325,8 @@ func (s *Supervisor) Snapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	snap := Snapshot{
-		At: s.swept, Devices: maps.Clone(s.devices), Polls: maps.Clone(s.polls),
+		At: s.swept, Devices: maps.Clone(s.devices),
+		OfflineSince: maps.Clone(s.offline), Polls: maps.Clone(s.polls),
 		Fatal: s.fatal != nil,
 	}
 	for _, e := range s.entries {

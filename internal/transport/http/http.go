@@ -38,7 +38,7 @@ var (
 	ErrUnavailable  = errors.New("http: device unavailable")
 	ErrUnauthorized = errors.New("http: unauthorized")
 	ErrStatus       = errors.New("http: unexpected status")
-	ErrRedirect     = errors.New("http: redirect to another host refused")
+	ErrRedirect     = errors.New("http: redirect to another host or to plain http refused")
 )
 
 // Settings describes one device endpoint base.
@@ -88,10 +88,12 @@ func New(s Settings, clock util.Clock, log zerolog.Logger) (*Client, error) {
 	return c, nil
 }
 
-// sameHost allows redirects only within the original host.
+// sameHost allows redirects only within the original host, never from https to http: Go
+// keeps the Authorization header on the same host.
 func sameHost(req *nethttp.Request, via []*nethttp.Request) error {
 	const maxRedirects = 3
-	if len(via) >= maxRedirects || req.URL.Host != via[0].URL.Host {
+	if len(via) >= maxRedirects || req.URL.Host != via[0].URL.Host ||
+		(via[0].URL.Scheme == "https" && req.URL.Scheme != "https") {
 		return ErrRedirect
 	}
 	return nil

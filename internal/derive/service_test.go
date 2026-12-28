@@ -213,7 +213,7 @@ func TestEnergyCaching(t *testing.T) {
 		"Europe/Berlin|pv/energy_out|day|2026-11-16", "Europe/Berlin|pv/energy_out|day|2026-11-17",
 		"Europe/Berlin|pv/energy_out|day|2026-11-18", "Europe/Berlin|pv/energy_out|day|2026-11-19",
 	}
-	got, err := e.st.Derive().CacheGet(ctx, keys, 0)
+	got, err := e.st.Derive().CacheGet(ctx, keys)
 	require.NoError(t, err)
 	assert.Contains(t, got, keys[0])
 	assert.Contains(t, got, keys[1])
@@ -270,7 +270,7 @@ func TestEnergyClosedYearCached(t *testing.T) {
 	got, err := e.st.Derive().CacheGet(context.Background(),
 		[]string{
 			"Europe/Berlin|pv/energy_out|year|2026", "Europe/Berlin|pv/energy_out|month|2026-11",
-		}, 0)
+		})
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
 }
@@ -362,7 +362,7 @@ func TestEnergyReaderErrors(t *testing.T) {
 		{"cache get", LevelDay, func(rd *mocks.MockReader, c *mocks.MockCache) {
 			rd.EXPECT().SeriesID(mock.Anything, key).Return(1, nil)
 			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
-			c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).
+			c.EXPECT().CacheGet(mock.Anything, mock.Anything).
 				Return(nil, errBoom)
 		}},
 		{"first slot", LevelDay, func(rd *mocks.MockReader, _ *mocks.MockCache) {
@@ -371,7 +371,7 @@ func TestEnergyReaderErrors(t *testing.T) {
 		}},
 		{"sum", LevelDay, func(rd *mocks.MockReader, c *mocks.MockCache) {
 			rd.EXPECT().SeriesID(mock.Anything, key).Return(1, nil)
-			c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).
+			c.EXPECT().CacheGet(mock.Anything, mock.Anything).
 				Return(nil, nil)
 			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything,
@@ -379,20 +379,20 @@ func TestEnergyReaderErrors(t *testing.T) {
 		}},
 		{"cache put", LevelDay, func(rd *mocks.MockReader, c *mocks.MockCache) {
 			rd.EXPECT().SeriesID(mock.Anything, key).Return(1, nil)
-			c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).
+			c.EXPECT().CacheGet(mock.Anything, mock.Anything).
 				Return(nil, nil)
 			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything,
 				mock.Anything, mock.Anything).Return(nil, nil)
 			expectNoSpans(rd)
-			c.EXPECT().CachePut(mock.Anything, int64(0), mock.Anything, mock.Anything).
+			c.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).
 				Return(errBoom)
 		}},
 		{"carry", LevelTotal, func(rd *mocks.MockReader, c *mocks.MockCache) {
 			rd.EXPECT().SeriesID(mock.Anything, key).Return(1, nil)
-			c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).
+			c.EXPECT().CacheGet(mock.Anything, mock.Anything).
 				Return(nil, nil).Maybe()
-			c.EXPECT().CachePut(mock.Anything, int64(0), mock.Anything, mock.Anything).
+			c.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).
 				Return(nil).Maybe()
 			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything,
@@ -402,7 +402,7 @@ func TestEnergyReaderErrors(t *testing.T) {
 		}},
 		{"spans", LevelDay, func(rd *mocks.MockReader, c *mocks.MockCache) {
 			rd.EXPECT().SeriesID(mock.Anything, key).Return(1, nil)
-			c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).
+			c.EXPECT().CacheGet(mock.Anything, mock.Anything).
 				Return(nil, nil)
 			rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything,
@@ -449,14 +449,14 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 	rd.EXPECT().SeriesID(mock.Anything, storage.SeriesKey{Meter: "pv", Channel: "energy_out"}).
 		Return(7, nil)
 	rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
-	c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).
-		RunAndReturn(func(_ context.Context, keys []string, _ int64) (map[string]string, error) {
+	c.EXPECT().CacheGet(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, keys []string) (map[string]string, error) {
 			return map[string]string{keys[0]: "{not json"}, nil
 		})
 	rd.EXPECT().SumEnergyMany(mock.Anything, []int64{7}, mock.Anything, mock.Anything,
 		mock.Anything).Return(map[int64]storage.EnergySum{7: {Wh: 3, Buckets: 96, Closed: 96}}, nil)
 	c.EXPECT().CacheGen().Return(0)
-	c.EXPECT().CachePut(mock.Anything, int64(0), mock.Anything, mock.Anything).Return(nil)
+	c.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	expectNoSpans(rd)
 	svc, err := New(buildSite(t, false, false), rd, c,
 		clocktest.New(time.Date(2026, 11, 19, 12, 0, 0, 0, loc)), loc)
@@ -473,9 +473,9 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 	rd2.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything).Return(nil, nil).Maybe()
 	c2 := mocks.NewMockCache(t)
-	c2.EXPECT().CacheGet(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil).Maybe()
+	c2.EXPECT().CacheGet(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 	c2.EXPECT().CacheGen().Return(0).Maybe()
-	c2.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
+	c2.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).
 		Return(nil).Maybe()
 	svc, err = New(buildSite(t, false, false), rd2, c2,
 		clocktest.New(time.Date(2026, 11, 19, 12, 0, 0, 0, loc)), loc)

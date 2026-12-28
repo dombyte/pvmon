@@ -16,7 +16,7 @@ type Delta struct {
 
 // Counter events.
 const (
-	EventReplaced = "replaced" // clear decrease: meter replaced, new base
+	EventReplaced = "replaced" // persisted decrease: meter replaced, new base
 	EventJump     = "jump"     // implausible jump confirmed by the next reading: new base
 	EventOverflow = "overflow" // u32 wrap-around
 )
@@ -49,8 +49,13 @@ func (c CounterConfig) EffectiveResolution(v float64) float64 {
 
 // plausible reports whether d Wh can have been produced within elapsed at max power. A
 // counter counts in steps: the energy below one step at the previous reading shows up
-// later, so a delta may exceed max power × elapsed by one effective resolution.
+// later, so a delta may exceed max power × elapsed by one effective resolution. A negative
+// elapsed means the server clock went back: the time is unknown, a day is allowed, or the
+// counter's energy since the last reading would be dropped as a jump.
 func (c CounterConfig) plausible(d float64, elapsed time.Duration, v float64) bool {
+	if elapsed < 0 {
+		elapsed = ResetOverdue
+	}
 	return c.MaxPower == 0 ||
 		d <= c.MaxPower*elapsed.Hours()+c.EffectiveResolution(v)
 }
@@ -61,39 +66,72 @@ type reading struct {
 	at time.Time
 }
 
-// Lifetime tracks a monotonic counter (spec 5.3).
-type Lifetime struct {
+// guard is what both counter trackers keep: the accepted value and the glitch guard.
+type guard struct {
 	cfg  CounterConfig
 	base *reading
-	held *reading
+	held *reading  // implausible jump waiting for confirmation
 	seen time.Time // last reading that was not held: the glitch guard counts from there
+	// restored: base is from before a restart and no reading was accepted since.
+	restored bool
+}
+
+func newGuard(cfg CounterConfig, base *float64, at time.Time) guard {
+	g := guard{cfg: cfg, seen: at}
+	if base != nil {
+		g.base, g.restored = &reading{v: *base, at: at}, true
+	}
+	return g
+}
+
+// Base returns the current base value and its time (nil before the first reading).
+func (g *guard) Base() (*float64, time.Time) {
+	if g.base == nil {
+		return nil, time.Time{}
+	}
+	v := g.base.v
+	return &v, g.base.at
+}
+
+// seeing remembers when the counter was last read without holding the value.
+func (g *guard) seeing(d Delta, at time.Time) Delta {
+	if !d.Held {
+		g.seen, g.restored = at, false
+	}
+	return d
+}
+
+// hold keeps an implausible jump out of the books. When the next reading is consistent
+// with the held one, the jump is real: it becomes the new base without energy (e.g. after
+// a transient all-zero read). After a restart the server clock can be wrong (no battery
+// clock), so the time since the base is unknown: what a day can produce is booked.
+func (g *guard) hold(v float64, at time.Time) Delta {
+	if h := g.held; h != nil && v >= h.v && g.cfg.plausible(v-h.v, at.Sub(h.at), v) {
+		out := Delta{Event: EventJump}
+		if wh := v - g.base.v; g.restored && g.cfg.plausible(wh, ResetOverdue, v) {
+			out = Delta{Wh: wh}
+		}
+		g.base, g.held = &reading{v, at}, nil
+		return out
+	}
+	g.held = &reading{v, at}
+	return Delta{Held: true}
+}
+
+// Lifetime tracks a monotonic counter (spec 5.3).
+type Lifetime struct {
+	guard
+	drop *reading // first low reading, until it has persisted for ResetConfirm
 }
 
 // NewLifetime returns a tracker; base restores the persisted raw value (nil = none).
 func NewLifetime(cfg CounterConfig, base *float64, at time.Time) *Lifetime {
-	l := &Lifetime{cfg: cfg, seen: at}
-	if base != nil {
-		l.base = &reading{v: *base, at: at}
-	}
-	return l
-}
-
-// Base returns the current base value and its time (nil before the first reading).
-func (l *Lifetime) Base() (*float64, time.Time) {
-	if l.base == nil {
-		return nil, time.Time{}
-	}
-	v := l.base.v
-	return &v, l.base.at
+	return &Lifetime{guard: newGuard(cfg, base, at)}
 }
 
 // Update books the reading v at at.
 func (l *Lifetime) Update(v float64, at time.Time, gap bool) Delta {
-	d := l.update(v, at, gap)
-	if !d.Held {
-		l.seen = at
-	}
-	return d
+	return l.seeing(l.update(v, at, gap), at)
 }
 
 func (l *Lifetime) update(v float64, at time.Time, gap bool) Delta {
@@ -112,6 +150,7 @@ func (l *Lifetime) update(v float64, at time.Time, gap bool) Delta {
 	if d <= 0 {
 		return l.decrease(v, at, d)
 	}
+	l.drop = nil
 	if !l.cfg.plausible(d, elapsed, v) {
 		return l.hold(v, at)
 	}
@@ -121,26 +160,26 @@ func (l *Lifetime) update(v float64, at time.Time, gap bool) Delta {
 
 // decrease handles an unchanged or lower reading. Jitter within the resolution keeps the
 // base, so the next step is spread from the last change, as for daily counters (spec 5.3),
-// and drops a held glitch. A clear decrease means the meter was replaced (new base, no
-// energy).
+// and drops a held glitch. A clear decrease means the meter was replaced only when it
+// persisted for ResetConfirm: a single bad low reading must not move the base.
 func (l *Lifetime) decrease(v float64, at time.Time, d float64) Delta {
 	if -d <= l.cfg.EffectiveResolution(l.base.v) {
-		l.held = nil
+		l.held, l.drop = nil, nil
 		return Delta{}
 	}
-	l.base, l.held = &reading{v, at}, nil
-	return Delta{Event: EventReplaced}
-}
-
-// hold keeps an implausible jump out of the books. When the next reading is consistent
-// with the held one, the jump is real: it becomes the new base without energy.
-func (l *Lifetime) hold(v float64, at time.Time) Delta {
-	if h := l.held; h != nil && v >= h.v && l.cfg.plausible(v-h.v, at.Sub(h.at), v) {
-		l.base, l.held = &reading{v, at}, nil
-		return Delta{Event: EventJump}
+	// A further fall, or a climb that no meter can make, starts the wait again.
+	first := l.drop
+	if first == nil || first.v-v > l.cfg.EffectiveResolution(first.v) ||
+		!l.cfg.plausible(v-first.v, at.Sub(first.at), v) {
+		l.drop = &reading{v, at}
+		return Delta{Held: true}
 	}
-	l.held = &reading{v, at}
-	return Delta{Held: true}
+	if at.Sub(first.at) < ResetConfirm {
+		return Delta{Held: true}
+	}
+	// The new meter's energy since its first reading is real and is booked.
+	l.base, l.held, l.drop = &reading{v, at}, nil, nil
+	return Delta{Wh: max(0, v-first.v), Event: EventReplaced, From: first.at}
 }
 
 // Integrator integrates power between two consecutive successful polls (trapezoid).

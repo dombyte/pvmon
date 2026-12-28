@@ -23,33 +23,21 @@ const (
 
 // Daily is one daily_reset counter of a reset group.
 type Daily struct {
-	cfg  CounterConfig
-	base *reading
-	peak float64   // highest value held while waiting for the group
-	held *reading  // implausible jump waiting for confirmation
-	seen time.Time // last reading that was not held: the glitch guard counts from there
-	fell bool      // dropped, and the drop has not turned out to be a glitch
-	low  reading   // lowest value since the drop, when it was last read
-	last reading   // value since the drop, when it last changed
-	rose bool      // climbed from low, still below the base
+	guard
+	peak float64 // highest value held while waiting for the group
+	fell bool    // dropped, and the drop has not turned out to be a glitch
+	// stale: not read for ResetOverdue, so the register has reset since, also when it now
+	// shows more than before. Cleared once that is booked or ruled out.
+	stale bool
+	due   bool    // books its whole value at this poll
+	low   reading // lowest value since the drop, when it was last read
+	last  reading // value since the drop, when it last changed
+	rose  bool    // climbed from low, still below the base
 }
 
 // NewDaily returns a member; base restores the persisted raw value (nil = none).
 func NewDaily(cfg CounterConfig, base *float64, at time.Time) *Daily {
-	d := &Daily{cfg: cfg, seen: at}
-	if base != nil {
-		d.base = &reading{v: *base, at: at}
-	}
-	return d
-}
-
-// Base returns the current base value and its time (nil before the first reading).
-func (d *Daily) Base() (*float64, time.Time) {
-	if d.base == nil {
-		return nil, time.Time{}
-	}
-	v := d.base.v
-	return &v, d.base.at
+	return &Daily{guard: newGuard(cfg, base, at)}
 }
 
 // Group is a reset group: all its counters reset together once per device day.
@@ -62,6 +50,9 @@ type Group struct {
 	start     time.Time // poll before that reset's drop, if this run saw it without a gap
 	pending   *pendingReset
 	warned    time.Time // lastReset for which a missing reset was reported
+	// silent is the uptime since the last poll of this run, so that a step of the wall
+	// clock is no silence. 0 before the first poll of a run: the wall clock tells then.
+	silent time.Duration
 }
 
 // pendingReset is a drop waiting for confirmation.
@@ -92,8 +83,15 @@ type Reading struct {
 
 // Update books one poll of all members (same order as members).
 func (g *Group) Update(at time.Time, gap bool, readings []Reading) []Delta {
+	g.markStale(at)
 	stuck, dropped := g.drops(at, readings)
 	confirmed := g.track(at, gap, dropped)
+	if confirmed != nil && g.anyStale() {
+		g.unstick(stuck) // their registers reset, also ones that show no drop
+	}
+	if confirmed == nil && !dropped {
+		g.markDue(readings)
+	}
 	out := g.book(at, gap, readings, stuck, confirmed)
 	if confirmed != nil {
 		g.report(out, slices.Contains(stuck, true), EventResetPartial)
@@ -103,6 +101,89 @@ func (g *Group) Update(at time.Time, gap bool, readings []Reading) []Delta {
 	return out
 }
 
+// markStale flags the members of a group that was not read for ResetOverdue.
+func (g *Group) markStale(at time.Time) {
+	silent := g.silent
+	if silent == 0 && !g.last.IsZero() {
+		silent = at.Sub(g.last)
+	}
+	if silent <= ResetOverdue {
+		return
+	}
+	for _, m := range g.members {
+		m.stale = m.base != nil
+	}
+}
+
+func (g *Group) anyStale() bool {
+	return slices.ContainsFunc(g.members, func(m *Daily) bool { return m.stale })
+}
+
+// unstick releases the stale members with the rest; one that already booked its reset
+// stays as it is.
+func (g *Group) unstick(stuck []bool) {
+	for i, m := range g.members {
+		stuck[i] = stuck[i] && !m.stale
+	}
+}
+
+// markDue picks the stale members that book their whole value now, without a visible drop.
+func (g *Group) markDue(readings []Reading) {
+	unchanged := g.unchanged(readings)
+	for i, m := range g.members {
+		r := readings[i]
+		if !m.stale || !r.Valid {
+			continue
+		}
+		// More than a day can produce is a glitch, not a new day's value.
+		m.due = !unchanged && m.cfg.plausible(r.Value, ResetOverdue, r.Value)
+		m.stale = false
+	}
+}
+
+// unchanged reports whether every stale counter that shows energy still reads exactly its base:
+// the device itself was off and has not reset.
+func (g *Group) unchanged(readings []Reading) bool {
+	seen := false
+	for i, m := range g.members {
+		if !m.stale || !readings[i].Valid || m.base == nil ||
+			m.base.v <= m.cfg.EffectiveResolution(m.base.v) {
+			continue
+		}
+		if readings[i].Value != m.base.v {
+			return false
+		}
+		seen = true
+	}
+	return seen
+}
+
+// confirm learns a confirmed reset and returns whether its booking spans a gap, and from
+// when it books. A confirmation releases what was held since the drop: after a gap, every
+// member's booking spans it. The start is taken before members get new bases.
+func (g *Group) confirm(p *pendingReset, gap bool) (bool, time.Time) {
+	from := g.resetFrom(p)
+	g.start = time.Time{}
+	g.learn(p, from)
+	return gap || p.gap, from
+}
+
+// follow books a member that no confirmed reset releases.
+func (g *Group) follow(m *Daily, v float64, at time.Time, gap bool) Delta {
+	if m.due {
+		return g.releaseDue(m, v, at)
+	}
+	return m.update(v, at, gap, false, g.pending != nil)
+}
+
+// releaseDue books the reset of a due member from its expected instant.
+func (g *Group) releaseDue(m *Daily, v float64, at time.Time) Delta {
+	m.due = false
+	from := maxTime(g.expectedReset(at), m.base.at)
+	g.start, g.lastReset = time.Time{}, from
+	return g.release(m, v, at, true, from)
+}
+
 // book updates every member; on a confirmed reset all but the stuck members reset.
 func (g *Group) book(at time.Time, gap bool, readings []Reading, stuck []bool,
 	confirmed *pendingReset,
@@ -110,22 +191,18 @@ func (g *Group) book(at time.Time, gap bool, readings []Reading, stuck []bool,
 	out := make([]Delta, len(g.members))
 	var from time.Time
 	if confirmed != nil {
-		// A confirmation releases what was held since the drop: after a gap, every
-		// member's booking spans it. The start is taken before members get new bases.
-		gap = gap || confirmed.gap
-		from = g.resetFrom(confirmed)
-		g.start = time.Time{}
-		g.learn(confirmed, from)
+		gap, from = g.confirm(confirmed, gap)
 	}
 	for i, m := range g.members {
 		if !readings[i].Valid {
 			continue
 		}
-		if confirmed == nil || stuck[i] {
-			out[i] = m.update(readings[i].Value, at, gap, false, g.pending != nil)
+		v := readings[i].Value
+		if !m.due && confirmed != nil && !stuck[i] {
+			out[i] = g.release(m, v, at, gap, from)
 			continue
 		}
-		out[i] = g.release(m, readings[i].Value, at, gap, from)
+		out[i] = g.follow(m, v, at, gap)
 	}
 	return out
 }
@@ -193,8 +270,8 @@ func (g *Group) dropOpened(at time.Time) bool {
 func (g *Group) drops(at time.Time, readings []Reading) ([]bool, bool) {
 	stuck, dropped := make([]bool, len(g.members)), false
 	for i, m := range g.members {
-		if !readings[i].Valid || m.base == nil {
-			continue
+		if !readings[i].Valid || m.base == nil || m.due {
+			continue // a due member's reset is confirmed already
 		}
 		if m.watch(readings[i].Value, at); m.fell {
 			dropped = true
@@ -313,11 +390,7 @@ func (d *Daily) watch(v float64, at time.Time) {
 }
 
 func (d *Daily) update(v float64, at time.Time, gap, reset, awaiting bool) Delta {
-	out := d.step(v, at, gap, reset, awaiting)
-	if !out.Held {
-		d.seen = at
-	}
-	return out
+	return d.seeing(d.step(v, at, gap, reset, awaiting), at)
 }
 
 func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
@@ -335,7 +408,7 @@ func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
 	case diff <= 0:
 		return Delta{} // jitter; keep the base
 	case !d.cfg.plausible(diff, at.Sub(d.seen), v): // since the last read, not the last step
-		return d.hold(v, at)
+		return d.jump(v, at)
 	case awaiting:
 		d.peak = max(d.peak, v)
 		return Delta{Held: true}
@@ -344,25 +417,31 @@ func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
 	return Delta{Wh: diff}
 }
 
-// hold keeps an implausible jump out of the books; a next reading consistent with it
-// makes it the new base without energy (e.g. after a transient all-zero read).
-func (d *Daily) hold(v float64, at time.Time) Delta {
-	if h := d.held; h != nil && v >= h.v && d.cfg.plausible(v-h.v, at.Sub(h.at), v) {
-		d.base, d.peak, d.held = &reading{v, at}, 0, nil
-		return Delta{Event: EventJump}
+// jump holds an implausible value; a confirmed one starts over without a peak.
+func (d *Daily) jump(v float64, at time.Time) Delta {
+	out := d.hold(v, at)
+	if !out.Held {
+		d.peak = 0
 	}
-	d.held = &reading{v, at}
-	return Delta{Held: true}
+	return out
 }
 
 // afterReset books a confirmed group reset: a member that dropped books its held
 // pre-reset rise plus its new value; a member that could not show the reset books only
-// its new value, so nothing is counted twice.
+// its new value, so nothing is counted twice. More than a day can produce is a glitch.
 func (d *Daily) afterReset(v float64, at time.Time, gap bool) Delta {
+	if !d.cfg.plausible(v, ResetOverdue, v) {
+		// The reset is confirmed: this member books it at a later poll (due), or not at
+		// all when the value persists and becomes the base.
+		out := d.jump(v, at)
+		d.due = out.Held
+		d.fell = d.fell && d.due
+		return out
+	}
 	wh := v
 	if d.fell && d.peak > d.base.v {
 		wh += d.peak - d.base.v
 	}
-	d.base, d.peak, d.held, d.fell = &reading{v, at}, 0, nil, false
+	d.base, d.peak, d.held, d.fell, d.stale = &reading{v, at}, 0, nil, false, false
 	return Delta{Wh: wh, ResetSeen: true}
 }

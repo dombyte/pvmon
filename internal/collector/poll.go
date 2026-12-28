@@ -2,7 +2,6 @@ package collector
 
 import (
 	"context"
-	"maps"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/health"
@@ -32,7 +31,24 @@ func (c *Collector) poll(ctx context.Context, r *deviceRun) (pollResult, error) 
 		r.failed = true
 		return pollResult{}, err
 	}
+	r.answered = sample.At
+	if c.holding(r) {
+		c.publishLive(r, decodeAll(r.dev.Profile.Profile, r.plan.needs, raw), sample.At)
+		r.failed = false
+		return pollResult{statusEvents: r.statusChanges(raw, sample.At)}, nil
+	}
 	return c.process(r, raw, sample.At), nil
+}
+
+// holding reports whether the energy readings of r are only shown, not booked. Right after
+// a start the server clock can still be wrong (no battery clock, time not yet set). The
+// counters keep the energy: the first booking is as after a longer stop. A device with
+// energy from power (netting, integration, no counter) is booked at once, or that energy
+// would be lost.
+func (c *Collector) holding(r *deviceRun) bool {
+	p := r.plan
+	return len(p.counters) > 0 && len(p.integrates) == 0 && p.netting == nil &&
+		c.d.Clock.Uptime() < c.s.BookAfter
 }
 
 // process books one successful poll.
@@ -40,23 +56,24 @@ func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollRes
 	res := pollResult{}
 	vals := decodeAll(r.dev.Profile.Profile, r.plan.needs, raw)
 	gap := r.isGap(at)
-	from := map[ref]time.Time{}
-	for _, cp := range r.plan.counters {
-		_, baseAt := r.counterBase(cp.ref)
-		// Without a base (first poll ever) nothing is known about the day so far.
-		gr, ok := r.groups[cp.group]
-		if ok && cp.kind == profile.CounterDailyReset && !baseAt.IsZero() {
-			baseAt = maxTime(baseAt, gr.g.PeriodStart(at))
-		}
-		from[cp.ref] = baseAt
-	}
+	r.hear(c.d.Clock.Uptime())
 	r.noteOutage(at)
+	// from and gapFrom are what each counter had before this poll moves any base.
+	from, gapFrom := map[ref]time.Time{}, map[ref]time.Time{}
+	for _, cn := range r.counters {
+		_, baseAt := cn.base()
+		// Without a base (first poll ever) nothing is known about the day so far.
+		if cn.resets != nil && !baseAt.IsZero() {
+			baseAt = maxTime(baseAt, cn.resets.PeriodStart(at))
+		}
+		from[cn.ref], gapFrom[cn.ref] = baseAt, cn.gapFrom
+	}
 	r.watchStale(vals, at)
 	c.logDrift(r, at)
 	r.addPower(vals, at)
 	b := &booking{
 		acc: c.acc, at: at, gap: gap, vals: vals, from: from, res: &res,
-		gapFrom: maps.Clone(r.gapFrom),
+		gapFrom: gapFrom,
 	}
 	b.deltas = r.deltas(vals, at, gap)
 	r.pinResets(at)

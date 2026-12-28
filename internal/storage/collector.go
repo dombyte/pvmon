@@ -59,6 +59,11 @@ func boolInt(b bool) int {
 	return 0
 }
 
+// SeriesID returns the active series of a meter channel.
+func (c *collectorStore) SeriesID(ctx context.Context, key SeriesKey) (int64, error) {
+	return (&readStore{s: c.s}).SeriesID(ctx, key)
+}
+
 // CounterStates loads the persisted counter states of ids; missing ids are absent.
 func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 ) (map[int64]CounterState, error) {
@@ -68,8 +73,7 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 	}
 	in := placeholders(len(ids))
 	//nolint:gosec // only "?" placeholders are concatenated; all values are bound
-	q := `SELECT series_id, raw, at, remainder, coalesce(resolution, 0), reset,
-		seen, gap FROM counter_state
+	q := `SELECT series_id, raw, at, reset, seen, gap FROM counter_state
 		WHERE series_id IN (` + in + `)`
 	rows, err := c.s.db.QueryContext(ctx, q, int64Args(ids)...)
 	if err != nil {
@@ -78,8 +82,8 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 	defer rows.Close()
 	for rows.Next() {
 		var st CounterState
-		if err := rows.Scan(&st.SeriesID, &st.Raw, &st.At, &st.Remainder, &st.Resolution,
-			&st.ResetAt, &st.Seen, &st.GapFrom); err != nil {
+		if err := rows.Scan(&st.SeriesID, &st.Raw, &st.At, &st.ResetAt, &st.Seen,
+			&st.GapFrom); err != nil {
 			return nil, fmt.Errorf("storage: scan counter state: %w", err)
 		}
 		out[st.SeriesID] = st
@@ -104,23 +108,17 @@ func wrapRows(err error) error {
 	return nil
 }
 
+// progressRows is how often a flush reports progress.
+const progressRows = 1000
+
 // Flush writes gauge and energy buckets, spans and counter states in one transaction; energy is
 // added to stored buckets, gauges are merged by covered seconds (spec 5.1, 5.3).
 func (c *collectorStore) Flush(ctx context.Context, b Batch) error {
 	tables := []string{"b15_gauge", "b15_energy", "unplaced_energy", "counter_state"}
 	return c.s.write(ctx, DomainCollector, tables, func(tx *sql.Tx) error {
-		var slots []int64
-		for _, g := range b.Gauges {
-			if err := upsertGauge(ctx, tx, g); err != nil {
-				return err
-			}
-			slots = append(slots, g.Slot)
-		}
-		for _, e := range b.Energy {
-			if err := upsertEnergy(ctx, tx, e); err != nil {
-				return err
-			}
-			slots = append(slots, e.Slot)
+		slots, err := writeBuckets(ctx, tx, b)
+		if err != nil {
+			return err
 		}
 		// The slots of a span are in the energy buckets, so they invalidate its days.
 		if err := addSpans(ctx, tx, b.Spans); err != nil {
@@ -133,27 +131,84 @@ func (c *collectorStore) Flush(ctx context.Context, b Batch) error {
 	})
 }
 
-func upsertGauge(ctx context.Context, tx *sql.Tx, g GaugeBucket) error {
+// writeBuckets upserts the buckets and returns their slots. A batch after a long outage
+// has many rows, so each statement is prepared once.
+func writeBuckets(ctx context.Context, tx *sql.Tx, b Batch) ([]int64, error) {
+	slots := make([]int64, 0, len(b.Gauges)+len(b.Energy))
+	step := func(slot int64) {
+		slots = append(slots, slot)
+		if b.Progress != nil && len(slots)%progressRows == 0 {
+			b.Progress()
+		}
+	}
+	if err := writeGauges(ctx, tx, b.Gauges, step); err != nil {
+		return nil, err
+	}
+	return slots, writeEnergy(ctx, tx, b.Energy, step)
+}
+
+func writeGauges(ctx context.Context, tx *sql.Tx, gs []GaugeBucket, step func(int64)) error {
+	return prepared(ctx, tx, upsertGaugeSQL, func(stmt *sql.Stmt) error {
+		for _, g := range gs {
+			if err := upsertGauge(ctx, stmt, g); err != nil {
+				return err
+			}
+			step(g.Slot)
+		}
+		return nil
+	})
+}
+
+func writeEnergy(ctx context.Context, tx *sql.Tx, es []EnergyBucket, step func(int64)) error {
+	return prepared(ctx, tx, upsertEnergySQL, func(stmt *sql.Stmt) error {
+		for _, e := range es {
+			if err := upsertEnergy(ctx, stmt, e); err != nil {
+				return err
+			}
+			step(e.Slot)
+		}
+		return nil
+	})
+}
+
+// prepared runs fn with query prepared in tx.
+func prepared(ctx context.Context, tx *sql.Tx, query string, fn func(*sql.Stmt) error) error {
+	stmt, err := tx.PrepareContext(ctx, query)
+	if err != nil {
+		return fmt.Errorf("storage: prepare: %w", err)
+	}
+	defer stmt.Close()
+	return fn(stmt)
+}
+
+const upsertGaugeSQL = `INSERT INTO b15_gauge(series_id, slot, avg, min, max, cover)
+	VALUES(?,?,?,?,?,?) ON CONFLICT(series_id, slot) DO UPDATE SET
+	avg = CASE WHEN cover + excluded.cover > 0
+		THEN CAST(round((avg * cover + excluded.avg * excluded.cover) * 1.0
+			/ (cover + excluded.cover)) AS INTEGER)
+		ELSE excluded.avg END,
+	min = min(min, excluded.min), max = max(max, excluded.max),
+	cover = min(?, cover + excluded.cover)`
+
+const upsertEnergySQL = `INSERT INTO b15_energy(series_id, slot, wh, counter, flags)
+	VALUES(?,?,?,?,?) ON CONFLICT(series_id, slot) DO UPDATE SET
+	wh = wh + excluded.wh, counter = coalesce(excluded.counter, counter),
+	flags = flags | excluded.flags`
+
+func upsertGauge(ctx context.Context, stmt *sql.Stmt, g GaugeBucket) error {
 	vals, err := fixedAll(g.Avg, g.Min, g.Max)
 	if err != nil {
 		return fmt.Errorf("storage: gauge %d/%d: %w", g.SeriesID, g.Slot, err)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO b15_gauge(series_id, slot, avg, min, max, cover)
-		VALUES(?,?,?,?,?,?) ON CONFLICT(series_id, slot) DO UPDATE SET
-		avg = CASE WHEN cover + excluded.cover > 0
-			THEN CAST(round((avg * cover + excluded.avg * excluded.cover) * 1.0
-				/ (cover + excluded.cover)) AS INTEGER)
-			ELSE excluded.avg END,
-		min = min(min, excluded.min), max = max(max, excluded.max),
-		cover = min(?, cover + excluded.cover)`,
-		g.SeriesID, g.Slot, vals[0], vals[1], vals[2], g.Cover, maxCover)
+	_, err = stmt.ExecContext(ctx, g.SeriesID, g.Slot, vals[0], vals[1], vals[2], g.Cover,
+		maxCover)
 	if err != nil {
 		return fmt.Errorf("storage: upsert gauge %d/%d: %w", g.SeriesID, g.Slot, err)
 	}
 	return nil
 }
 
-func upsertEnergy(ctx context.Context, tx *sql.Tx, e EnergyBucket) error {
+func upsertEnergy(ctx context.Context, stmt *sql.Stmt, e EnergyBucket) error {
 	wh, err := toFixed(e.Wh)
 	if err != nil {
 		return fmt.Errorf("storage: energy %d/%d: %w", e.SeriesID, e.Slot, err)
@@ -162,11 +217,7 @@ func upsertEnergy(ctx context.Context, tx *sql.Tx, e EnergyBucket) error {
 	if err != nil {
 		return fmt.Errorf("storage: counter %d/%d: %w", e.SeriesID, e.Slot, err)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO b15_energy(series_id, slot, wh, counter, flags)
-		VALUES(?,?,?,?,?) ON CONFLICT(series_id, slot) DO UPDATE SET
-		wh = wh + excluded.wh, counter = coalesce(excluded.counter, counter),
-		flags = flags | excluded.flags`,
-		e.SeriesID, e.Slot, wh, counter, e.Flags)
+	_, err = stmt.ExecContext(ctx, e.SeriesID, e.Slot, wh, counter, e.Flags)
 	if err != nil {
 		return fmt.Errorf("storage: upsert energy %d/%d: %w", e.SeriesID, e.Slot, err)
 	}
@@ -191,14 +242,11 @@ func addSpans(ctx context.Context, tx *sql.Tx, spans []Span) error {
 
 func saveCounters(ctx context.Context, tx *sql.Tx, states []CounterState) error {
 	for _, st := range states {
-		_, err := tx.ExecContext(ctx, `INSERT INTO counter_state(series_id, raw, at, remainder,
-			resolution, reset, seen, gap) VALUES(?,?,?,?,?,?,?,?)
+		_, err := tx.ExecContext(ctx, `INSERT INTO counter_state(series_id, raw, at, reset,
+			seen, gap) VALUES(?,?,?,?,?,?)
 			ON CONFLICT(series_id) DO UPDATE SET raw=excluded.raw, at=excluded.at,
-			remainder=excluded.remainder, resolution=excluded.resolution, reset=excluded.reset,
-			seen=excluded.seen,
-			gap=excluded.gap`,
-			st.SeriesID, st.Raw, st.At, st.Remainder, st.Resolution, st.ResetAt, st.Seen,
-			st.GapFrom)
+			reset=excluded.reset, seen=excluded.seen, gap=excluded.gap`,
+			st.SeriesID, st.Raw, st.At, st.ResetAt, st.Seen, st.GapFrom)
 		if err != nil {
 			return fmt.Errorf("storage: save counter %d: %w", st.SeriesID, err)
 		}

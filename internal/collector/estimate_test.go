@@ -103,6 +103,60 @@ func (r *coarseRun) slot(t *testing.T, m int) storage.EnergyTotal {
 	return r.e.total(t, "backup", "energy_in", from, from.Add(15*time.Minute))
 }
 
+// TestClockCorrectedForward: the board boots days behind and gets the true time later. The
+// correction is no silence of the device: a daily counter is not booked a second time.
+func TestClockCorrectedForward(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, constant(6000))
+	r.session(t, minutes(20))
+	r.idle(minutes(60))
+	boot := moreStart.AddDate(0, 0, -3)
+	r.e.clock.Set(boot)
+	r.l.last = boot
+	c := r.e.build(t, r.s, map[string]collector.Source{"d1": r.source()})
+	require.NoError(t, c.Start(context.Background()))
+	r.e.runUntil(boot.Add(10*time.Minute), pollInterval)
+	step := minutes(70).Sub(r.e.clock.Now())
+	r.e.clock.Step(step)
+	r.l.last = r.l.last.Add(step - 2*time.Minute) // the counter moved across the step
+	r.e.runUntil(minutes(80), pollInterval)
+	require.NoError(t, c.Stop())
+	tot := r.e.total(t, "backup", "energy_in", boot, minutes(90))
+	assert.InDelta(t, 8200, tot.Wh, 500, "20 + 40 + 10 + 2 + 10 min at 6 kW")
+}
+
+// TestBookingWaitsForTheClock: the board boots shortly after the last reading and gets the
+// true time two minutes later. Nothing is booked before that, so the downtime energy does
+// not land on the wrong clock.
+func TestBookingWaitsForTheClock(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, constant(6000))
+	// A power-only grid block would be integrated, so the device would not wait.
+	r.s = oneDevice(t, coarseProfile+`      energy_in: { addr: 101, type: u16, scale: 0.1,
+        unit: kWh, counter: daily_reset, reset_group: daily, resolution: 0.1 }
+`, site.DeviceSpec{Unit: 1}, "backup", "grid")
+	r.session(t, minutes(20))
+	r.idle(minutes(140))
+	r.e.clock.Set(minutes(21))
+	r.l.last = minutes(21)
+	c, err := collector.New(collector.Settings{
+		Site: r.s, Connection: onlyConnection(r.s), Location: berlin,
+		Sources:   map[string]collector.Source{"d1": r.source()},
+		BookAfter: r.e.clock.Uptime() + 5*time.Minute,
+	}, r.e.deps(t, r.e.store.Collector(), quietReporter(t)))
+	require.NoError(t, err)
+	require.NoError(t, c.Start(context.Background()))
+	r.e.runUntil(minutes(23), pollInterval)
+	step := minutes(142).Sub(r.e.clock.Now())
+	r.e.clock.Step(step)
+	r.l.last = r.l.last.Add(step)
+	r.e.runUntil(minutes(150), pollInterval)
+	require.NoError(t, c.Stop())
+	assert.Less(t, r.slot(t, 15).Wh, 2000.0, "not all in the slot of the boot")
+	tot := r.e.total(t, "backup", "energy_in", moreStart, minutes(165))
+	assert.InDelta(t, 15000, tot.Wh, 500, "150 min at 6 kW")
+}
+
 func minutes(m int) time.Time { return moreStart.Add(time.Duration(m) * time.Minute) }
 
 func constant(w float64) func(time.Time) float64 { return func(time.Time) float64 { return w } }
@@ -502,4 +556,33 @@ func TestLifetimeRestartAfterIdleDays(t *testing.T) {
 	down := e.total(t, "grid", "energy_in", stop.Add(-15*time.Minute), stop.Add(45*time.Minute))
 	assert.InDelta(t, 5000, down.Wh, 1e-6)
 	assert.NotZero(t, down.Flags&storage.FlagEstimated, "the downtime is an outage")
+}
+
+// TestRestartWithWrongClock: a board without a battery clock boots with a time before or
+// shortly after the last reading. The energy of the downtime is still booked.
+func TestRestartWithWrongClock(t *testing.T) {
+	t.Parallel()
+	for name, boot := range map[string]time.Time{
+		"behind": minutes(10), "ahead": minutes(21),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newCoarseRun(t, constant(6000))
+			r.session(t, minutes(20))
+			r.idle(minutes(140))
+			r.e.clock.Set(boot)
+			r.l.last = boot
+			r.session(t, boot.Add(15*time.Minute))
+			tot := r.e.total(t, "backup", "energy_in", moreStart, minutes(45))
+			// 20 + 120 min, then 15 min on the wrong clock, at 6 kW
+			assert.InDelta(t, 15500, tot.Wh, 500)
+		})
+	}
+}
+
+func onlyConnection(s *site.Site) string {
+	for name := range s.Connections {
+		return name
+	}
+	return ""
 }

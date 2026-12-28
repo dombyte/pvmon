@@ -55,7 +55,7 @@ func TestSeriesAndFlush(t *testing.T) {
 	b := Batch{
 		Gauges:   []GaugeBucket{{SeriesID: pw, Slot: 100, Avg: 100, Min: 50, Max: 150, Cover: 60}},
 		Energy:   []EnergyBucket{{SeriesID: en, Slot: 100, Wh: 10, Counter: ptr(1000)}},
-		Counters: []CounterState{{SeriesID: en, Raw: ptr(1000), At: 5, Remainder: 0.25}},
+		Counters: []CounterState{{SeriesID: en, Raw: ptr(1000), At: 5}},
 	}
 	require.NoError(t, c.Flush(ctx, b))
 	b = Batch{
@@ -64,7 +64,7 @@ func TestSeriesAndFlush(t *testing.T) {
 			{SeriesID: en, Slot: 100, Wh: 5, Flags: FlagGap},
 			{SeriesID: en, Slot: 101, Wh: 1, Flags: FlagEstimated},
 		},
-		Counters: []CounterState{{SeriesID: en, Raw: ptr(1016), At: 6, Resolution: 0.1, ResetAt: 1, Seen: 7, GapFrom: 5}},
+		Counters: []CounterState{{SeriesID: en, Raw: ptr(1016), At: 6, ResetAt: 1, Seen: 7, GapFrom: 5}},
 	}
 	require.NoError(t, c.Flush(ctx, b))
 
@@ -189,14 +189,14 @@ func TestSpans(t *testing.T) {
 	c, r := s.Collector(), s.Read()
 	span := Span{SeriesID: 1, First: 10, Last: 20, Wh: 5.5}
 	// A value cached for a day of the span is dropped with the write: its rows are in it.
-	require.NoError(t, s.Derive().CachePut(ctx, 0, s.Derive().CacheGen(),
+	require.NoError(t, s.Derive().CachePut(ctx, s.Derive().CacheGen(),
 		map[string]string{"x|day|1970-01-01": "{}"}))
 	batch := Batch{
 		TodayStart: 1000, Spans: []Span{span},
 		Energy: []EnergyBucket{{SeriesID: 1, Slot: 10, Wh: 1, Flags: FlagUnplaced}},
 	}
 	require.NoError(t, c.Flush(ctx, batch))
-	cached, err := s.Derive().CacheGet(ctx, []string{"x|day|1970-01-01"}, 0)
+	cached, err := s.Derive().CacheGet(ctx, []string{"x|day|1970-01-01"})
 	require.NoError(t, err)
 	assert.Empty(t, cached)
 	require.NoError(t, c.Flush(ctx, Batch{Spans: []Span{span}}), "the same span adds up")

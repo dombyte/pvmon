@@ -77,8 +77,22 @@ func TestLifetime(t *testing.T) {
 		},
 		"replaced": {
 			{1000, 0, false, Delta{}},
-			{10, 5, false, Delta{Event: EventReplaced}},
-			{15, 10, false, Delta{Wh: 5}},
+			{10, 5, false, Delta{Held: true}},
+			{12, 600, false, Delta{Held: true}},
+			{14, 905, false, Delta{Wh: 4, Event: EventReplaced, From: sec(5)}},
+			{19, 910, false, Delta{Wh: 5}},
+		},
+		"low then impossible climb": {
+			{10_000, 0, false, Delta{}},
+			{0, 5, false, Delta{Held: true}},
+			{5000, 10, false, Delta{Held: true}},
+			{5001, 910, false, Delta{Wh: 1, Event: EventReplaced, From: sec(10)}},
+		},
+		"bad low readings": {
+			{1000, 0, false, Delta{}},
+			{0, 5, false, Delta{Held: true}},
+			{0, 10, false, Delta{Held: true}},
+			{1012, 15, false, Delta{Wh: 12}},
 		},
 		"glitch": {
 			{1000, 0, false, Delta{}},
@@ -180,4 +194,42 @@ func TestIntegrator(t *testing.T) {
 	i.Reset()
 	_, ok = i.Update(0, sec(9000), false)
 	assert.False(t, ok)
+}
+
+// TestClockStepBack: after the server clock went back, the time since the last reading is
+// unknown. The counter still tells the energy: it is booked, not dropped as a jump.
+func TestClockStepBack(t *testing.T) {
+	t.Parallel()
+	cfg := CounterConfig{Resolution: 1, MaxPower: 10000}
+	base := 1000.0
+	l := NewLifetime(cfg, &base, sec(3600))
+	assert.Equal(t, Delta{Wh: 4000}, l.Update(5000, sec(0), true))
+	d := NewDaily(cfg, &base, sec(3600))
+	assert.Equal(t, Delta{Wh: 4000}, d.update(5000, sec(0), true, false, false))
+}
+
+// TestClockAheadAfterRestart: the clock of a board without a battery clock can also boot
+// shortly after the last reading, hours before the true time. The second reading confirms
+// the step and books it. A single garbled value is not booked.
+func TestClockAheadAfterRestart(t *testing.T) {
+	t.Parallel()
+	cfg := CounterConfig{Resolution: 1, MaxPower: 10000}
+	base := 1000.0
+	l := NewLifetime(cfg, &base, sec(0))
+	assert.Equal(t, Delta{Held: true}, l.Update(5000, sec(60), true))
+	assert.Equal(t, Delta{Wh: 4010}, l.Update(5010, sec(70), false))
+	assert.Equal(t, Delta{Held: true}, l.Update(9000, sec(71), false), "only after a restart")
+	assert.Equal(t, Delta{Event: EventJump}, l.Update(9000, sec(72), false))
+
+	d := NewDaily(cfg, &base, sec(0))
+	assert.Equal(t, Delta{Held: true}, d.update(5000, sec(60), true, false, false))
+	assert.Equal(t, Delta{Wh: 4000}, d.update(5000, sec(70), false, false, false))
+
+	garbled := NewLifetime(cfg, &base, sec(0))
+	assert.Equal(t, Delta{Held: true}, garbled.Update(6553500, sec(60), true))
+	assert.Equal(t, Delta{Wh: 1}, garbled.Update(1001, sec(70), false))
+
+	tooMuch := NewLifetime(cfg, &base, sec(0))
+	assert.Equal(t, Delta{Held: true}, tooMuch.Update(6553500, sec(60), true))
+	assert.Equal(t, Delta{Event: EventJump}, tooMuch.Update(6553500, sec(70), false))
 }

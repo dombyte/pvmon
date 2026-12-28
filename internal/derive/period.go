@@ -7,6 +7,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/dombyte/pvmon/internal/storage"
 	"github.com/dombyte/pvmon/internal/util"
 )
 
@@ -22,11 +23,8 @@ const (
 	LevelTotal  Level = "total"
 )
 
-// slotSeconds is the bucket length (spec 5.2).
-const slotSeconds = 900
-
 // slotsPerDay is the slot count of a day without a DST change.
-const slotsPerDay = 24 * 3600 / slotSeconds
+const slotsPerDay = 24 * 3600 / storage.SlotSeconds
 
 // Range limits (spec 9.1).
 const (
@@ -50,7 +48,7 @@ type Period struct {
 }
 
 // Slot returns the bucket slot of t.
-func Slot(t time.Time) int64 { return t.Unix() / slotSeconds }
+func Slot(t time.Time) int64 { return t.Unix() / storage.SlotSeconds }
 
 // Periods returns the periods of level covering the local days from..to (inclusive).
 // Months and years are whole even when from/to fall inside them. Bucket periods are
@@ -115,7 +113,7 @@ func buckets(start, end time.Time, loc *time.Location) ([]Period, error) {
 	}
 	out := make([]Period, 0, to-from)
 	for s := from; s < to; s++ {
-		key := time.Unix(s*slotSeconds, 0).In(loc).Format(time.RFC3339)
+		key := time.Unix(s*storage.SlotSeconds, 0).In(loc).Format(time.RFC3339)
 		out = append(out, Period{Key: key, From: s, To: s + 1})
 	}
 	return out, nil
@@ -123,14 +121,14 @@ func buckets(start, end time.Time, loc *time.Location) ([]Period, error) {
 
 // Days returns the day periods inside p (a day, month or year period).
 func Days(p Period, loc *time.Location) []Period {
-	start := time.Unix(p.From*slotSeconds, 0).In(loc)
-	end := time.Unix(p.To*slotSeconds, 0).In(loc)
+	start := time.Unix(p.From*storage.SlotSeconds, 0).In(loc)
+	end := time.Unix(p.To*storage.SlotSeconds, 0).In(loc)
 	return calendar(start, end, 0, 0, time.DateOnly)
 }
 
 // Months returns the month periods inside a year period.
 func Months(p Period, loc *time.Location) []Period {
-	start := time.Unix(p.From*slotSeconds, 0).In(loc)
-	end := time.Unix(p.To*slotSeconds, 0).In(loc)
+	start := time.Unix(p.From*storage.SlotSeconds, 0).In(loc)
+	end := time.Unix(p.To*storage.SlotSeconds, 0).In(loc)
 	return calendar(start, end, 0, 1, "2006-01")
 }

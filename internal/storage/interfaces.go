@@ -67,14 +67,12 @@ type SeriesDef struct {
 
 // CounterState is the persisted state of one counter input (spec 5.3).
 type CounterState struct {
-	SeriesID   int64
-	Raw        *float64 // last raw value; nil before the first reading
-	At         int64    // unix ms of Raw
-	Seen       int64    // unix ms of the last poll that read the counter (restart point)
-	Remainder  float64  // energy below 1 Wh not yet booked
-	Resolution float64
-	ResetAt    int64 // unix ms of the last confirmed daily reset of its group; 0 = none
-	GapFrom    int64 // unix ms of the first outage since Raw changed; 0 = none
+	SeriesID int64
+	Raw      *float64 // last raw value; nil before the first reading
+	At       int64    // unix ms of Raw
+	Seen     int64    // unix ms of the last poll that read the counter (restart point)
+	ResetAt  int64    // unix ms of the last confirmed daily reset of its group; 0 = none
+	GapFrom  int64    // unix ms of the first outage since Raw changed; 0 = none
 }
 
 // GaugeBucket is a (partial) 15-minute gauge aggregate; partials of a slot are merged.
@@ -106,6 +104,7 @@ type Span struct {
 
 // Batch is everything one collector writes in one transaction.
 type Batch struct {
+	Progress func() // optional: called while a large batch is written
 	Gauges   []GaugeBucket
 	Energy   []EnergyBucket
 	Counters []CounterState
@@ -139,6 +138,8 @@ type StatusEvent struct {
 type CollectorStore interface {
 	EnsureSeries(ctx context.Context, slot int64, defs []SeriesDef) (map[SeriesKey]int64, error)
 	CounterStates(ctx context.Context, ids []int64) (map[int64]CounterState, error)
+	// SeriesID returns the active series of a meter channel, or ErrNotFound.
+	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
 	Flush(ctx context.Context, b Batch) error
 	AddStatus(ctx context.Context, events []StatusEvent) error
 	LastStatus(ctx context.Context, device string) (map[string]StatusEvent, error)
@@ -198,13 +199,13 @@ type SlotCount struct {
 
 // DeriveStore is the write interface of derive: the derived cache only (spec 7.3).
 type DeriveStore interface {
-	// CacheGet returns the cached values of keys stored under configRev.
-	CacheGet(ctx context.Context, keys []string, configRev int64) (map[string]string, error)
+	// CacheGet returns the cached values of keys.
+	CacheGet(ctx context.Context, keys []string) (map[string]string, error)
 	// CacheGen returns the cache generation, taken before the buckets are read.
 	CacheGen() int64
-	// CachePut stores values (JSON) under configRev, replacing older entries, unless a past
+	// CachePut stores values (JSON), replacing older entries, unless a past
 	// slot was written since gen (the values may be stale then).
-	CachePut(ctx context.Context, configRev, gen int64, entries map[string]string) error
+	CachePut(ctx context.Context, gen int64, entries map[string]string) error
 }
 
 // RetentionStore is the write interface of the retention job (spec 7.4).

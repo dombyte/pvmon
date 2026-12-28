@@ -9,18 +9,18 @@ import (
 
 type deriveStore struct{ s *Storage }
 
-// CacheGet returns the cached values of keys stored under configRev; other keys are absent.
-func (d *deriveStore) CacheGet(ctx context.Context, keys []string, configRev int64,
+// CacheGet returns the cached values of keys; keys without one are absent.
+func (d *deriveStore) CacheGet(ctx context.Context, keys []string,
 ) (map[string]string, error) {
 	out := make(map[string]string, len(keys))
 	for _, part := range chunks(keys) {
-		args := []any{configRev}
+		args := make([]any, 0, len(part))
 		for _, k := range part {
 			args = append(args, k)
 		}
 		//nolint:gosec // only "?" placeholders are concatenated; all values are bound
 		rows, err := d.s.db.QueryContext(ctx, `SELECT key, value FROM derived_cache
-			WHERE config_rev=? AND key IN (`+placeholders(len(part))+`)`, args...)
+			WHERE key IN (`+placeholders(len(part))+`)`, args...)
 		if err != nil {
 			return nil, fmt.Errorf("storage: cache get: %w", err)
 		}
@@ -46,10 +46,10 @@ func scanCache(rows *sql.Rows, out map[string]string) error {
 // CacheGen returns the cache generation; pass it to CachePut before reading the buckets.
 func (d *deriveStore) CacheGen() int64 { return d.s.gen.Load() }
 
-// CachePut upserts all entries under configRev in one transaction. It stores nothing when a
+// CachePut upserts all entries in one transaction. It stores nothing when a
 // past slot was written since gen was taken: the entries may predate that write. The check
 // runs inside the write transaction, and the single connection serialises it with flushes.
-func (d *deriveStore) CachePut(ctx context.Context, configRev, gen int64,
+func (d *deriveStore) CachePut(ctx context.Context, gen int64,
 	entries map[string]string,
 ) error {
 	if len(entries) == 0 {
@@ -66,8 +66,8 @@ func (d *deriveStore) CachePut(ctx context.Context, configRev, gen int64,
 		}
 		for _, k := range keys {
 			_, err := tx.ExecContext(ctx, `INSERT INTO derived_cache(key, config_rev, value)
-				VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET config_rev=excluded.config_rev,
-				value=excluded.value`, k, configRev, entries[k])
+				VALUES(?,0,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`,
+				k, entries[k])
 			if err != nil {
 				return fmt.Errorf("storage: cache put %s: %w", k, err)
 			}

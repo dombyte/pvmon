@@ -486,6 +486,8 @@ func mockStore(t *testing.T) *storagemocks.MockCollectorStore {
 		})
 	st.EXPECT().CounterStates(mock.Anything, mock.Anything).
 		Return(map[int64]storage.CounterState{}, nil)
+	st.EXPECT().SeriesID(mock.Anything, mock.Anything).
+		Return(int64(0), storage.ErrNotFound)
 	st.EXPECT().LastStatus(mock.Anything, mock.Anything).
 		Return(map[string]storage.StatusEvent{}, nil)
 	return st
@@ -525,7 +527,10 @@ func TestFlushFailureIsRetriedAndStatusErrorTolerated(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	require.NoError(t, c.Start(ctx))
+	r.runUntil(start.Add(90 * time.Second))
+	assert.Equal(t, health.Recovering, c.State(), "the database refuses writes")
 	r.runUntil(start.Add(6 * time.Minute))
+	assert.Equal(t, health.Healthy, c.State(), "written again")
 	require.NoError(t, c.Stop())
 	mu.Lock()
 	defer mu.Unlock()

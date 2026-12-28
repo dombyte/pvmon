@@ -38,6 +38,9 @@ func ParseDay(s string, loc *time.Location) (time.Time, error) {
 // tests a clocktest.Clock that they advance by hand.
 type Clock interface {
 	Now() time.Time
+	// Uptime is the time the process has run, more than 0. A step of the wall clock does
+	// not change it.
+	Uptime() time.Duration
 	NewTimer(d time.Duration) Timer
 	NewTicker(d time.Duration) Ticker
 }
@@ -56,12 +59,14 @@ type Ticker interface {
 	Reset(d time.Duration)
 }
 
-type realClock struct{}
+type realClock struct{ start time.Time }
 
 // NewRealClock returns the Clock backed by the system time.
-func NewRealClock() Clock { return realClock{} }
+func NewRealClock() Clock { return realClock{start: time.Now()} }
 
 func (realClock) Now() time.Time { return time.Now() }
+
+func (r realClock) Uptime() time.Duration { return time.Since(r.start) }
 
 func (realClock) NewTimer(d time.Duration) Timer { return realTimer{time.NewTimer(d)} }
 

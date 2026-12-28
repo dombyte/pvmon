@@ -91,8 +91,8 @@ func (_c *MockDeriveStore_CacheGen_Call) RunAndReturn(run func() int64) *MockDer
 }
 
 // CacheGet provides a mock function for the type MockDeriveStore
-func (_mock *MockDeriveStore) CacheGet(ctx context.Context, keys []string, configRev int64) (map[string]string, error) {
-	ret := _mock.Called(ctx, keys, configRev)
+func (_mock *MockDeriveStore) CacheGet(ctx context.Context, keys []string) (map[string]string, error) {
+	ret := _mock.Called(ctx, keys)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CacheGet")
@@ -100,18 +100,18 @@ func (_mock *MockDeriveStore) CacheGet(ctx context.Context, keys []string, confi
 
 	var r0 map[string]string
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, int64) (map[string]string, error)); ok {
-		return returnFunc(ctx, keys, configRev)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) (map[string]string, error)); ok {
+		return returnFunc(ctx, keys)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, []string, int64) map[string]string); ok {
-		r0 = returnFunc(ctx, keys, configRev)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, []string) map[string]string); ok {
+		r0 = returnFunc(ctx, keys)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(map[string]string)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, []string, int64) error); ok {
-		r1 = returnFunc(ctx, keys, configRev)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, []string) error); ok {
+		r1 = returnFunc(ctx, keys)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -126,12 +126,11 @@ type MockDeriveStore_CacheGet_Call struct {
 // CacheGet is a helper method to define mock.On call
 //   - ctx context.Context
 //   - keys []string
-//   - configRev int64
-func (_e *MockDeriveStore_Expecter) CacheGet(ctx any, keys any, configRev any) *MockDeriveStore_CacheGet_Call {
-	return &MockDeriveStore_CacheGet_Call{Call: _e.mock.On("CacheGet", ctx, keys, configRev)}
+func (_e *MockDeriveStore_Expecter) CacheGet(ctx any, keys any) *MockDeriveStore_CacheGet_Call {
+	return &MockDeriveStore_CacheGet_Call{Call: _e.mock.On("CacheGet", ctx, keys)}
 }
 
-func (_c *MockDeriveStore_CacheGet_Call) Run(run func(ctx context.Context, keys []string, configRev int64)) *MockDeriveStore_CacheGet_Call {
+func (_c *MockDeriveStore_CacheGet_Call) Run(run func(ctx context.Context, keys []string)) *MockDeriveStore_CacheGet_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -141,14 +140,9 @@ func (_c *MockDeriveStore_CacheGet_Call) Run(run func(ctx context.Context, keys 
 		if args[1] != nil {
 			arg1 = args[1].([]string)
 		}
-		var arg2 int64
-		if args[2] != nil {
-			arg2 = args[2].(int64)
-		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -159,22 +153,22 @@ func (_c *MockDeriveStore_CacheGet_Call) Return(stringToString map[string]string
 	return _c
 }
 
-func (_c *MockDeriveStore_CacheGet_Call) RunAndReturn(run func(ctx context.Context, keys []string, configRev int64) (map[string]string, error)) *MockDeriveStore_CacheGet_Call {
+func (_c *MockDeriveStore_CacheGet_Call) RunAndReturn(run func(ctx context.Context, keys []string) (map[string]string, error)) *MockDeriveStore_CacheGet_Call {
 	_c.Call.Return(run)
 	return _c
 }
 
 // CachePut provides a mock function for the type MockDeriveStore
-func (_mock *MockDeriveStore) CachePut(ctx context.Context, configRev int64, gen int64, entries map[string]string) error {
-	ret := _mock.Called(ctx, configRev, gen, entries)
+func (_mock *MockDeriveStore) CachePut(ctx context.Context, gen int64, entries map[string]string) error {
+	ret := _mock.Called(ctx, gen, entries)
 
 	if len(ret) == 0 {
 		panic("no return value specified for CachePut")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, int64, map[string]string) error); ok {
-		r0 = returnFunc(ctx, configRev, gen, entries)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, int64, map[string]string) error); ok {
+		r0 = returnFunc(ctx, gen, entries)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -188,14 +182,13 @@ type MockDeriveStore_CachePut_Call struct {
 
 // CachePut is a helper method to define mock.On call
 //   - ctx context.Context
-//   - configRev int64
 //   - gen int64
 //   - entries map[string]string
-func (_e *MockDeriveStore_Expecter) CachePut(ctx any, configRev any, gen any, entries any) *MockDeriveStore_CachePut_Call {
-	return &MockDeriveStore_CachePut_Call{Call: _e.mock.On("CachePut", ctx, configRev, gen, entries)}
+func (_e *MockDeriveStore_Expecter) CachePut(ctx any, gen any, entries any) *MockDeriveStore_CachePut_Call {
+	return &MockDeriveStore_CachePut_Call{Call: _e.mock.On("CachePut", ctx, gen, entries)}
 }
 
-func (_c *MockDeriveStore_CachePut_Call) Run(run func(ctx context.Context, configRev int64, gen int64, entries map[string]string)) *MockDeriveStore_CachePut_Call {
+func (_c *MockDeriveStore_CachePut_Call) Run(run func(ctx context.Context, gen int64, entries map[string]string)) *MockDeriveStore_CachePut_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -205,19 +198,14 @@ func (_c *MockDeriveStore_CachePut_Call) Run(run func(ctx context.Context, confi
 		if args[1] != nil {
 			arg1 = args[1].(int64)
 		}
-		var arg2 int64
+		var arg2 map[string]string
 		if args[2] != nil {
-			arg2 = args[2].(int64)
-		}
-		var arg3 map[string]string
-		if args[3] != nil {
-			arg3 = args[3].(map[string]string)
+			arg2 = args[2].(map[string]string)
 		}
 		run(
 			arg0,
 			arg1,
 			arg2,
-			arg3,
 		)
 	})
 	return _c
@@ -228,7 +216,7 @@ func (_c *MockDeriveStore_CachePut_Call) Return(err error) *MockDeriveStore_Cach
 	return _c
 }
 
-func (_c *MockDeriveStore_CachePut_Call) RunAndReturn(run func(ctx context.Context, configRev int64, gen int64, entries map[string]string) error) *MockDeriveStore_CachePut_Call {
+func (_c *MockDeriveStore_CachePut_Call) RunAndReturn(run func(ctx context.Context, gen int64, entries map[string]string) error) *MockDeriveStore_CachePut_Call {
 	_c.Call.Return(run)
 	return _c
 }

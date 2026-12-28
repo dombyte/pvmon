@@ -224,13 +224,14 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
 - There is no `Restart()` method. No component restarts another component. A restart is Stop, then factory, then Start.
 - A config change (`config_rev`) rebuilds the affected collectors in the same way.
 - A component beats from its **loop**, not only after work. The reconnect loop beats on every attempt and while in backoff.
-- The healthy grace is 5 × the longest device interval of that component.
+- The healthy grace is 5 × the longest device interval of that component. A collector gets at least 30 s.
 - The collector handles ordinary failures internally as `Recovering`. Examples are a device timeout, a read error and a lost connection. It uses the transport recovery of SPEC.md section 4 (immediate reconnect, backoff 1 s → 30 s). Such failures never count as restarts.
+- A failed bucket write is not fatal, because a restart loses the data in memory. The collector keeps the data, writes it again and is `recovering` until then.
 - The restart budget is 3 per component. Restarts are at least one sweep apart. The counter resets only after a restarted instance kept beating for the healthy grace.
 - A fatal condition raises `ErrHealthFatal`. It cancels the root context through `context.WithCancelCause`. These conditions are fatal:
   - the budget is exhausted
   - a `Stop()` exceeded its timeout
-  - a non-restartable part (storage, HTTP server, event bus) failed
+  - a non-restartable part (HTTP server, event bus) failed
 
 Shutdown is single-phase with one hard deadline of 30 s. `log.Fatal` and `os.Exit` are allowed only in `main`; `cmd` sets the exit codes. SPEC.md sections 8.2 and 8.3 give device health, `/health`, the shutdown order and the exit codes.
 
@@ -539,6 +540,7 @@ Known limits. These are accepted:
 - **Reset in the middle of a slot.** When pvmon did not see the poll before the drop (the reset is placed in an outage or an earlier run, or pvmon restarted before the confirmation), the first slot of a reset booking is split by time only (`shortcut:` in `collector.Shape.after`). When the power changes around the reset, energy can move to the next slot. The total is exact.
 - **Restarts in short windows.** A pending daily reset and the held net of netting method 1 are not persisted. A restart before the reset is confirmed, after the new day passed the old value, loses the old value. A restart loses less than 2 Wh of held net.
 - **Bridged time across a slot boundary.** pvmon bridges up to the limit of SPEC.md section 5.3. Up to the energy of that time can then be in the adjacent slot. After a restart, pvmon has no earlier power reading. All the energy of the restart then goes into the slots measured after it. At 5 min, this is about 250 Wh at 3 kW. The totals are exact.
+- **Restart during a late reset.** After more than 25 h without a reading, pvmon does not persist which members are still unbooked. A restart in the 15 min confirmation books only the difference for a member that shows no drop.
 - **Fast climb after a reset.** A new day that reaches the old value in one reading counts as a glitch.
 - **Span queries.** `Spans` reads every span of a series before the end of the range. A counter without power adds many spans, so this query grows with its history. A test query over 400 000 spans took 7 ms with the SQLite of the development system, not with the embedded driver. An index on `(series_id, last)` removes the growth if it is necessary.
 - **OpenAPI.** The contract test compares routes and paths only. It does not compare the response schemas with the handlers. `docs/openapi.yaml` and the pages in `docs/site` have no generator. Change them together with the behaviour.

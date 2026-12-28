@@ -15,6 +15,7 @@ type Clock struct {
 	mu      sync.Mutex
 	cond    *sync.Cond
 	now     time.Time
+	up      time.Duration
 	waiters []*waiter
 }
 
@@ -28,7 +29,7 @@ type waiter struct {
 
 // New returns a fake clock standing at start.
 func New(start time.Time) *Clock {
-	c := &Clock{now: start}
+	c := &Clock{now: start, up: time.Second}
 	c.cond = sync.NewCond(&c.mu)
 	return c
 }
@@ -38,6 +39,24 @@ func (c *Clock) Now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.now
+}
+
+// Uptime returns the fake time that passed, without clock jumps.
+func (c *Clock) Uptime() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.up
+}
+
+// Step moves the wall clock by d without any time passing, as NTP does: the uptime stays
+// and no timer comes closer or gets later.
+func (c *Clock) Step(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+	for _, w := range c.waiters {
+		w.at = w.at.Add(d)
+	}
 }
 
 // NewTimer returns a timer that fires once the clock passed now+d.
@@ -89,6 +108,7 @@ func (c *Clock) Advance(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	end := c.now.Add(d)
+	c.up += d
 	for {
 		w := c.nextDue(end)
 		if w == nil {

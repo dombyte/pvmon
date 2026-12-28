@@ -25,21 +25,21 @@ type booking struct {
 
 // bookCounters books direct counters and saves every counter state.
 func (r *deviceRun) bookCounters(b *booking) {
-	for _, cp := range r.plan.counters {
-		d, read := b.deltas[cp.ref]
+	for _, c := range r.counters {
+		d, read := b.deltas[c.ref]
 		if d.Event != "" {
 			b.res.logs = append(b.res.logs,
-				fmt.Sprintf("%s %s: counter %s", r.dev.ID, cp.ref, d.Event))
+				fmt.Sprintf("%s %s: counter %s", r.dev.ID, c.ref, d.Event))
 		}
-		base, baseAt := r.counterBase(cp.ref)
+		base, baseAt := c.base()
 		if base == nil {
 			continue
 		}
-		if to := r.targets(b, cp); len(to) > 0 && bookable(d, read) {
-			r.bookDelta(b, cp, d, base, to)
+		if to := r.targets(b, c.counterPlan); len(to) > 0 && bookable(d, read) {
+			r.bookDelta(b, c, d, base, to)
 		}
-		r.settle(cp.ref, d, baseAt, b.at)
-		b.acc.SetCounter(r.counterState(cp, base, baseAt, b.at))
+		c.settle(d, baseAt, b.at)
+		b.acc.SetCounter(r.counterState(c, base, baseAt, c.seenAt(b.at)))
 	}
 }
 
@@ -74,26 +74,24 @@ func (r *deviceRun) targets(b *booking, cp counterPlan) []target {
 }
 
 // bookDelta books a counter delta, shaped by the meter's power where it covers the time.
-func (r *deviceRun) bookDelta(b *booking, cp counterPlan, d Delta, base *float64,
-	to []target,
-) {
-	from := b.from[cp.ref]
-	if s, ok := r.shapes[cp.ref]; !ok || !s.covers(from) {
-		from = r.spreadFrom(b, cp.ref, d)
+func (r *deviceRun) bookDelta(b *booking, c *counter, d Delta, base *float64, to []target) {
+	from := b.from[c.ref]
+	if c.shape == nil || !c.shape.covers(from) {
+		from = r.spreadFrom(b, c, d)
 	}
 	e := Energy{Wh: d.Wh, From: from, To: b.at, Flags: flagsOf(d), Counter: base}
 	if d.Wh == 0 {
 		// The slots up to the last booking have their rows; write only what changed.
-		e.From = maxTime(e.From, r.booked[cp.ref])
+		e.From = maxTime(e.From, c.booked)
 	}
-	w, lost := r.place(cp.ref, e)
+	w, lost := r.place(c.shape, e)
 	keys := make([]storage.SeriesKey, len(to))
 	for i, t := range to {
 		keys[i] = t.series
 		b.book(r.ids[t.series], t.of(e), w, t.of(lost))
 	}
-	r.booked[cp.ref] = b.at
-	r.markEstimated(b, cp.ref, e.From, keys...)
+	c.booked = b.at
+	r.markEstimated(b, c.ref, e.From, keys...)
 }
 
 // of is the part of e that belongs to the target.
@@ -105,15 +103,15 @@ func (t target) of(e Energy) Energy {
 	return e
 }
 
-// place tells where the delta e of counter x flowed: the weight of each slot from the
-// measured power, and what nothing measured as lost (zero when all of it is known).
-// Energy is never spread over unmeasured time (spec 5.3).
-func (r *deviceRun) place(x ref, e Energy) (map[int64]float64, Energy) {
+// place tells where the delta e of a counter with the power shape s flowed: the weight of
+// each slot from the measured power, and what nothing measured as lost (zero when all of it
+// is known). Energy is never spread over unmeasured time (spec 5.3).
+func (r *deviceRun) place(s *Shape, e Energy) (map[int64]float64, Energy) {
 	var (
 		w    map[int64]float64
 		lost Energy
 	)
-	if s, ok := r.shapes[x]; ok {
+	if s != nil {
 		w, lost = s.Weights(e.From, e.Wh)
 	}
 	if lost.From.IsZero() && !measured(w, e) {
@@ -167,15 +165,15 @@ func (b *booking) book(series int64, e Energy, w map[int64]float64, lost Energy)
 // spreadFrom is where an even spread of delta d starts. Without power, nothing tells when
 // the energy of an outage or an earlier run flowed since the base, but the counter stood
 // still while it was read. A reset is placed by its group instead.
-func (r *deviceRun) spreadFrom(b *booking, x ref, d Delta) time.Time {
-	from := b.from[x]
+func (r *deviceRun) spreadFrom(b *booking, c *counter, d Delta) time.Time {
+	from := b.from[c.ref]
 	if d.ResetSeen {
 		return from
 	}
-	if !b.gapFrom[x].IsZero() {
-		from = maxTime(from, b.gapFrom[x])
+	if !b.gapFrom[c.ref].IsZero() {
+		from = maxTime(from, b.gapFrom[c.ref])
 	}
-	return maxTime(from, r.read[x])
+	return maxTime(from, c.read)
 }
 
 // markEstimated flags the slots from the outage start to this poll estimated: there the
@@ -203,17 +201,16 @@ func (r *deviceRun) markEstimated(b *booking, x ref, from time.Time,
 func bookable(d Delta, read bool) bool { return read && !d.Held && d.Wh >= 0 }
 
 // counterState is the persisted state of a counter input after this poll.
-func (r *deviceRun) counterState(cp counterPlan, base *float64, at, seen time.Time,
+func (r *deviceRun) counterState(c *counter, base *float64, at, seen time.Time,
 ) storage.CounterState {
 	st := storage.CounterState{
-		SeriesID: r.ids[cp.input], Raw: base, At: at.UnixMilli(), Seen: seen.UnixMilli(),
-		Resolution: cp.cfg.EffectiveResolution(*base),
+		SeriesID: r.ids[c.input], Raw: base, At: at.UnixMilli(), Seen: seen.UnixMilli(),
 	}
-	if g := r.groupOf(cp.ref); g != nil && !g.LastReset().IsZero() {
-		st.ResetAt = g.LastReset().UnixMilli()
+	if c.resets != nil && !c.resets.LastReset().IsZero() {
+		st.ResetAt = c.resets.LastReset().UnixMilli()
 	}
-	if g := r.gapFrom[cp.ref]; !g.IsZero() {
-		st.GapFrom = g.UnixMilli()
+	if !c.gapFrom.IsZero() {
+		st.GapFrom = c.gapFrom.UnixMilli()
 	}
 	return st
 }
@@ -300,11 +297,9 @@ func (r *deviceRun) bookNetting(b *booking) {
 	if np == nil {
 		return
 	}
-	if !nettable(b, np) {
-		if firstReading(b, np) {
-			r.netPower(b, np) // the next poll integrates from this one
-		}
-		return // nothing to net without both counters (first reading or invalid values)
+	if !nettable(b, np) || r.doubted(b, np) {
+		r.skipNetting(b, np)
+		return
 	}
 	method := r.nettingMethod(b, np)
 	net, ok := r.netAmount(b, np, method)
@@ -316,6 +311,17 @@ func (r *deviceRun) bookNetting(b *booking) {
 		r.drift.booked += net
 		from := r.bookNet(b, np, net)
 		r.markEstimated(b, np.imp, from, np.in, np.out)
+	}
+	r.netAt = b.at
+}
+
+// skipNetting is a poll without both counters. Nothing is netted: the poll that has them
+// again books the whole time from the counters, never from power.
+func (r *deviceRun) skipNetting(b *booking, np *nettingPlan) {
+	r.netInt.Reset()
+	if firstReading(b, np) {
+		r.netPower(b, np) // the next poll integrates from this one
+		r.netAt = b.at
 	}
 }
 
@@ -347,6 +353,16 @@ func (r *deviceRun) takeNet(net float64) float64 {
 	return net
 }
 
+// doubted reports whether a lifetime counter of the meter is held as suspicious.
+func (r *deviceRun) doubted(b *booking, np *nettingPlan) bool {
+	for _, x := range []ref{np.imp, np.exp} {
+		if c := r.byRef[x]; c != nil && c.life != nil && b.deltas[x].Held {
+			return true
+		}
+	}
+	return false
+}
+
 // firstReading reports whether both counters were read for the first time ever.
 func firstReading(b *booking, np *nettingPlan) bool {
 	_, readImp := b.deltas[np.imp]
@@ -365,7 +381,7 @@ func nettable(b *booking, np *nettingPlan) bool {
 func (r *deviceRun) bookCancelled(b *booking, np *nettingPlan, wh float64) {
 	if wh >= 0 {
 		// Cancelling happens within this poll, not since the last change of the counter.
-		from := maxTime(b.from[np.imp], r.lastOK)
+		from := maxTime(b.from[np.imp], r.netAt)
 		b.acc.AddEnergy(r.ids[np.cancelled], Energy{Wh: wh, From: from, To: b.at})
 	}
 }
@@ -380,12 +396,12 @@ func (r *deviceRun) netPower(b *booking, np *nettingPlan) (float64, bool) {
 	return r.netInt.Update(p.Num, b.at, false)
 }
 
-// bookNet books the net of this poll since the last successful poll and returns that
-// start. Both counters were read there, so their deltas since their bases are the deltas
-// since that poll, also when a counter has not moved for hours. When that poll is further
+// bookNet books the net of this poll since the last netted poll and returns that start.
+// Both counters were read there, so their deltas since their bases are the deltas since
+// that poll, also when a counter has not moved for hours. When that poll is further
 // back than the limit, the net is a span: nothing tells when it flowed.
 func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time {
-	from := maxTime(b.from[np.imp], r.lastOK)
+	from := maxTime(b.from[np.imp], r.netAt)
 	key, other := np.in, np.out
 	if net < 0 {
 		key, other, net = np.out, np.in, -net
@@ -411,8 +427,7 @@ func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time 
 func (r *deviceRun) nettingMethod(b *booking, np *nettingPlan) string {
 	method := nettingCounters
 	for _, x := range []ref{np.imp, np.exp} {
-		base, _ := r.counterBase(x)
-		if base == nil || r.counterCfg(x).EffectiveResolution(*base) > 1 {
+		if !r.fine(x) {
 			method = nettingPower
 		}
 	}
@@ -423,13 +438,14 @@ func (r *deviceRun) nettingMethod(b *booking, np *nettingPlan) string {
 	return method
 }
 
-func (r *deviceRun) counterCfg(x ref) CounterConfig {
-	for _, cp := range r.plan.counters {
-		if cp.ref == x {
-			return cp.cfg
-		}
+// fine reports whether the counter of x has a base and resolves 1 Wh there.
+func (r *deviceRun) fine(x ref) bool {
+	c := r.byRef[x]
+	if c == nil {
+		return false
 	}
-	return CounterConfig{}
+	base, _ := c.base()
+	return base != nil && c.cfg.EffectiveResolution(*base) <= 1
 }
 
 // bookGauges adds every historised gauge channel.

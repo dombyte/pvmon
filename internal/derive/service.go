@@ -33,11 +33,12 @@ type Reader interface {
 	FirstSlot(ctx context.Context) (int64, bool, error)
 }
 
-// Cache is the derived cache (derive write domain).
+// Cache is the derived cache (derive write domain). A row is the sum of one stored series;
+// formulas apply after the cache, so a configuration change keeps it valid.
 type Cache interface {
-	CacheGet(ctx context.Context, keys []string, configRev int64) (map[string]string, error)
+	CacheGet(ctx context.Context, keys []string) (map[string]string, error)
 	CacheGen() int64
-	CachePut(ctx context.Context, configRev, gen int64, entries map[string]string) error
+	CachePut(ctx context.Context, gen int64, entries map[string]string) error
 }
 
 // UnknownSeriesError lists requested names that are not in the catalogue.
@@ -59,10 +60,6 @@ type PeriodValue struct {
 	Period string
 	Value
 }
-
-// cacheRev is the revision every cache row is stored under. A row is the sum of one stored
-// series; formulas apply after the cache, so a configuration change keeps it valid.
-const cacheRev = 0
 
 // Service answers energy requests from buckets and the derived cache.
 type Service struct {
@@ -162,7 +159,7 @@ func (s *Service) starts(ctx context.Context, fs []Formula, ids map[string]int64
 		if m, ok := s.site.Meters[meter]; ok && m.Role == profile.RoleGrid {
 			continue
 		}
-		day := time.Unix(from[id]*slotSeconds, 0).In(s.loc).Format(time.DateOnly)
+		day := time.Unix(from[id]*storage.SlotSeconds, 0).In(s.loc).Format(time.DateOnly)
 		out[name] = start{slot: from[id], day: day}
 	}
 	return out, nil
@@ -317,7 +314,7 @@ func (s *Service) cached(ctx context.Context, ids map[string]int64, level Level,
 		keys[k] = name
 		list = append(list, k)
 	}
-	raw, err := s.cache.CacheGet(ctx, list, cacheRev)
+	raw, err := s.cache.CacheGet(ctx, list)
 	if err != nil {
 		return nil, fmt.Errorf("derive: %w", err)
 	}
@@ -342,7 +339,7 @@ func (s *Service) store(ctx context.Context, level Level, p Period, gen int64,
 		}
 		entries[s.cacheKey(name, level, p)] = string(b)
 	}
-	if err := s.cache.CachePut(ctx, cacheRev, gen, entries); err != nil {
+	if err := s.cache.CachePut(ctx, gen, entries); err != nil {
 		return fmt.Errorf("derive: %w", err)
 	}
 	return nil

@@ -41,26 +41,31 @@ func (s *stillCounter) update(value, watts, step float64, at time.Time, outage b
 func (r *deviceRun) watchStale(vals decoded, at time.Time) {
 	r.stale = false
 	outage := r.isOutage(at)
-	for _, cp := range r.plan.counters {
-		v, ok := vals.get(cp.ref)
-		if !ok || cp.sign == 0 || r.dev.Profile.Blocks[cp.block].Role != profile.RolePV {
+	for _, c := range r.counters {
+		v, ok := vals.get(c.ref)
+		if !ok || c.sign == 0 || r.dev.Profile.Blocks[c.block].Role != profile.RolePV {
 			continue
 		}
-		s := r.still[cp.ref]
-		if s == nil {
-			s = &stillCounter{}
-			r.still[cp.ref] = s
-		}
-		p, _ := vals.get(cp.power) // without a power nothing says that it should move
-		step := math.Max(cp.cfg.EffectiveResolution(v.Num), smallStepWh)
-		r.stale = s.update(v.Num, cp.sign*p.Num, step, at, outage) || r.stale
+		p, _ := vals.get(c.power) // without a power nothing says that it should move
+		step := math.Max(c.cfg.EffectiveResolution(v.Num), smallStepWh)
+		r.stale = c.still.update(v.Num, c.sign*p.Num, step, at, outage) || r.stale
 	}
+}
+
+// silent reports whether the last success is too old, or none is known. A stored success
+// in the future is too old as well: the server clock is behind. Within a run a clock step
+// back does not make a device silent.
+func (r *deviceRun) silent(now time.Time) bool {
+	if !r.answered.IsZero() {
+		return now.Sub(r.answered) > staleAfter(r.dev.Interval)
+	}
+	return r.lastOK.IsZero() || now.Sub(r.lastOK).Abs() > staleAfter(r.dev.Interval)
 }
 
 // health is the state of a device that answers or not, with its connection code.
 func (r *deviceRun) health(now time.Time) (string, int64) {
 	switch {
-	case r.failed && (r.lastOK.IsZero() || now.Sub(r.lastOK) > staleAfter(r.dev.Interval)):
+	case r.failed && r.silent(now):
 		return health.DeviceOffline, storage.ConnectionOffline
 	case r.stale:
 		return health.DeviceStale, storage.ConnectionStale

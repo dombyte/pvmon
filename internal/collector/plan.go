@@ -29,6 +29,7 @@ type counterPlan struct {
 	group string // reset group of daily counters
 	cfg   CounterConfig
 	input storage.SeriesKey  // series holding its counter_state
+	twin  *storage.SeriesKey // series holding it under the other netting setting
 	book  *storage.SeriesKey // energy series booked directly (nil: netted or unused)
 	power ref                // power of the same block that shapes its delta (sign != 0)
 	sign  float64            // power sign that flows into the counter: +1, -1, 0 none
@@ -98,8 +99,11 @@ func buildPlan(s *site.Site, d *site.Device) *devicePlan {
 			planIntegration(pl, m, blk)
 		}
 	}
-	if m := gridMeter(meters); m != nil && d.Netting == "app" {
-		planNetting(pl, m)
+	if m := gridMeter(meters); m != nil {
+		planTwins(pl, m)
+		if d.Netting == "app" {
+			planNetting(pl, m)
+		}
 	}
 	return pl
 }
@@ -262,6 +266,27 @@ func planIntegration(pl *devicePlan, m *site.Meter, blk profile.Block) {
 	pl.integrates = append(pl.integrates, ip)
 }
 
+// rawChannels maps a grid counter to the series that holds its state while netted.
+func rawChannels() map[string]string {
+	return map[string]string{
+		"energy_in":  site.ChannelGridImportRaw,
+		"energy_out": site.ChannelGridExportRaw,
+	}
+}
+
+// planTwins names the netted series of each grid counter, so that a change of the netting
+// setting continues from the newest state instead of an old one (spec 6).
+func planTwins(pl *devicePlan, m *site.Meter) {
+	for i, cp := range pl.counters {
+		raw, ok := rawChannels()[cp.channel]
+		if !ok || cp.block != m.Source {
+			continue
+		}
+		twin := storage.SeriesKey{Meter: m.ID, Channel: raw}
+		pl.counters[i].twin = &twin
+	}
+}
+
 // planNetting moves the grid meter's counters to hidden raw series and books netted energy.
 func planNetting(pl *devicePlan, m *site.Meter) {
 	np := &nettingPlan{
@@ -271,14 +296,11 @@ func planNetting(pl *devicePlan, m *site.Meter) {
 		out:       storage.SeriesKey{Meter: m.ID, Channel: "energy_out"},
 		cancelled: storage.SeriesKey{Meter: m.ID, Channel: site.ChannelGridCancelled},
 	}
-	raw := map[string]string{
-		"energy_in":  site.ChannelGridImportRaw,
-		"energy_out": site.ChannelGridExportRaw,
-	}
 	for i, cp := range pl.counters {
-		if ch, ok := raw[cp.channel]; ok && cp.block == m.Source {
-			pl.counters[i].input = storage.SeriesKey{Meter: m.ID, Channel: ch}
-			pl.counters[i].book = nil
+		if raw, ok := rawChannels()[cp.channel]; ok && cp.block == m.Source {
+			public := storage.SeriesKey{Meter: m.ID, Channel: cp.channel}
+			pl.counters[i].input = storage.SeriesKey{Meter: m.ID, Channel: raw}
+			pl.counters[i].twin, pl.counters[i].book = &public, nil
 		}
 	}
 	pl.netting = np

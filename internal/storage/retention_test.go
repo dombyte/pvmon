@@ -38,7 +38,7 @@ func TestPurgeIsAtomic(t *testing.T) {
 			}))
 			require.NoError(t, s.Auth().AddAudit(ctx, AuditEntry{At: 1, Action: "login"}))
 			day := "Europe/Berlin|pv/energy_out|day|2000-01-01"
-			require.NoError(t, s.Derive().CachePut(ctx, 0, s.Derive().CacheGen(),
+			require.NoError(t, s.Derive().CachePut(ctx, s.Derive().CacheGen(),
 				map[string]string{day: "{}"}))
 			_, err = db.ExecContext(ctx, `CREATE TRIGGER fail BEFORE `+on+
 				` BEGIN SELECT RAISE(ABORT, 'boom'); END`)

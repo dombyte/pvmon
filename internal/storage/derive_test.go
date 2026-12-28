@@ -73,27 +73,20 @@ func TestDerivedCache(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newStorage(t)
 	d := s.Derive()
-	require.NoError(t, d.CachePut(ctx, 1, 0, nil))
-	got, err := d.CacheGet(ctx, nil, 1)
+	require.NoError(t, d.CachePut(ctx, 0, nil))
+	got, err := d.CacheGet(ctx, nil)
 	require.NoError(t, err)
 	assert.Empty(t, got)
 
-	require.NoError(t, d.CachePut(ctx, 1, 0, map[string]string{"a|day|x": `{"v":1}`, "b": "2"}))
-	got, err = d.CacheGet(ctx, []string{"a|day|x", "b", "c"}, 1)
+	require.NoError(t, d.CachePut(ctx, 0, map[string]string{"a|day|x": `{"v":1}`, "b": "2"}))
+	got, err = d.CacheGet(ctx, []string{"a|day|x", "b", "c"})
 	require.NoError(t, err)
 	assert.Equal(t, map[string]string{"a|day|x": `{"v":1}`, "b": "2"}, got)
 
-	got, err = d.CacheGet(ctx, []string{"a|day|x"}, 2)
+	require.NoError(t, d.CachePut(ctx, 0, map[string]string{"b": "3"}))
+	got, err = d.CacheGet(ctx, []string{"b"})
 	require.NoError(t, err)
-	assert.Empty(t, got, "other config_rev")
-
-	require.NoError(t, d.CachePut(ctx, 2, 0, map[string]string{"b": "3"}))
-	got, err = d.CacheGet(ctx, []string{"b"}, 1)
-	require.NoError(t, err)
-	assert.Empty(t, got)
-	got, err = d.CacheGet(ctx, []string{"b"}, 2)
-	require.NoError(t, err)
-	assert.Equal(t, map[string]string{"b": "3"}, got)
+	assert.Equal(t, map[string]string{"b": "3"}, got, "replaced")
 
 	entries := map[string]string{}
 	keys := make([]string, 0, 1300)
@@ -102,8 +95,8 @@ func TestDerivedCache(t *testing.T) {
 		entries[k] = k
 		keys = append(keys, k)
 	}
-	require.NoError(t, d.CachePut(ctx, 5, 0, entries))
-	got, err = d.CacheGet(ctx, keys, 5)
+	require.NoError(t, d.CachePut(ctx, 0, entries))
+	got, err = d.CacheGet(ctx, keys)
 	require.NoError(t, err)
 	assert.Equal(t, entries, got)
 }
@@ -118,9 +111,9 @@ func TestDeriveErrors(t *testing.T) {
 	require.ErrorContains(t, err, "storage: sum energy many")
 	_, err = r.Carry(ctx, []int64{1})
 	require.ErrorContains(t, err, "storage: carry")
-	_, err = d.CacheGet(ctx, []string{"a"}, 1)
+	_, err = d.CacheGet(ctx, []string{"a"})
 	require.ErrorContains(t, err, "storage: cache get")
-	require.Error(t, d.CachePut(ctx, 1, 0, map[string]string{"a": "b"}))
+	require.Error(t, d.CachePut(ctx, 0, map[string]string{"a": "b"}))
 }
 
 func TestDeriveCachePutRollsBack(t *testing.T) {
@@ -130,9 +123,9 @@ func TestDeriveCachePutRollsBack(t *testing.T) {
 	_, err := db.ExecContext(ctx, `CREATE TRIGGER nocache BEFORE INSERT ON derived_cache
 		WHEN new.key = 'bad' BEGIN SELECT RAISE(ABORT, 'no'); END`)
 	require.NoError(t, err)
-	err = s.Derive().CachePut(ctx, 1, 0, map[string]string{"a": "1", "bad": "2"})
+	err = s.Derive().CachePut(ctx, 0, map[string]string{"a": "1", "bad": "2"})
 	require.ErrorContains(t, err, "cache put bad")
-	got, err := s.Derive().CacheGet(ctx, []string{"a"}, 1)
+	got, err := s.Derive().CacheGet(ctx, []string{"a"})
 	require.NoError(t, err)
 	assert.Empty(t, got)
 }
@@ -151,8 +144,8 @@ func TestCachePutAfterPastWrite(t *testing.T) {
 	require.NoError(t, s.Collector().Flush(ctx, Batch{
 		TodayStart: 100, Energy: []EnergyBucket{{SeriesID: 1, Slot: 10, Wh: 1}},
 	}))
-	require.NoError(t, d.CachePut(ctx, 1, gen, entries))
-	got, err := d.CacheGet(ctx, key, 1)
+	require.NoError(t, d.CachePut(ctx, gen, entries))
+	got, err := d.CacheGet(ctx, key)
 	require.NoError(t, err)
 	assert.Empty(t, got, "computed before the past write: not stored")
 
@@ -160,8 +153,8 @@ func TestCachePutAfterPastWrite(t *testing.T) {
 	require.NoError(t, s.Collector().Flush(ctx, Batch{
 		TodayStart: 100, Energy: []EnergyBucket{{SeriesID: 1, Slot: 200, Wh: 1}},
 	}))
-	require.NoError(t, d.CachePut(ctx, 1, gen, entries))
-	got, err = d.CacheGet(ctx, key, 1)
+	require.NoError(t, d.CachePut(ctx, gen, entries))
+	got, err = d.CacheGet(ctx, key)
 	require.NoError(t, err)
 	assert.Len(t, got, 1, "a write to today keeps the generation")
 }

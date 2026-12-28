@@ -150,6 +150,22 @@ func TestOpenReadOnly(t *testing.T) {
 	require.Error(t, err, "a missing file is not created")
 }
 
+// "#" and "?" end the path of an SQLite URI: unescaped, another file was opened.
+func TestOpenPathWithURICharacters(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "a#b?c%20")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	path := filepath.Join(dir, "pvmon.db")
+	db, err := Open(ctx, path)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	assert.FileExists(t, path)
+	ro, err := OpenReadOnly(ctx, path)
+	require.NoError(t, err)
+	require.NoError(t, ro.Close())
+}
+
 func TestBackup(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -174,10 +190,10 @@ func TestBackup(t *testing.T) {
 	require.Len(t, list, 2, "pruned to max_backups")
 	assert.Contains(t, list[0], "20261119-150000")
 	assert.NoFileExists(t, oldCopy, "pruned with its backup")
-	newest, err := Newest(dir)
+	newest, err := Newest(dir, t0.Add(100*24*time.Hour))
 	require.NoError(t, err)
 	assert.Equal(t, t0.Add(3*time.Hour), newest)
-	none, err := Newest(t.TempDir())
+	none, err := Newest(t.TempDir(), t0)
 	require.NoError(t, err)
 	assert.True(t, none.IsZero())
 
@@ -194,9 +210,26 @@ func TestNewestLegacyName(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "pvmon-20261119-120000.db"), nil, 0o600))
-	newest, err := Newest(dir)
+	newest, err := Newest(dir, t0.Add(100*24*time.Hour))
 	require.NoError(t, err)
 	assert.Equal(t, t0, newest)
+}
+
+// A renamed copy is the user's file: it is not a backup to count or to delete.
+func TestForeignFilesAreNotBackups(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	own := filepath.Join(dir, "pvmon-20261119-120000.000.db")
+	foreign := filepath.Join(dir, "pvmon-before-upgrade.db")
+	for _, p := range []string{own, foreign} {
+		require.NoError(t, os.WriteFile(p, nil, 0o600))
+	}
+	newest, err := Newest(dir, t0.Add(100*24*time.Hour))
+	require.NoError(t, err)
+	assert.Equal(t, t0, newest)
+	require.NoError(t, Prune(dir, 1, own))
+	assert.FileExists(t, foreign)
+	assert.FileExists(t, own)
 }
 
 func TestVerify(t *testing.T) {
@@ -207,7 +240,7 @@ func TestVerify(t *testing.T) {
 	require.ErrorIs(t, Verify(context.Background(), filepath.Join(t.TempDir(), "x", "y.db")),
 		ErrBackupInvalid)
 	require.NoError(t, removeBackup(filepath.Join(t.TempDir(), "gone")))
-	require.Error(t, Prune("[", 1))
+	require.Error(t, Prune("[", 1, ""))
 }
 
 func TestParseMigrations(t *testing.T) {
@@ -246,4 +279,25 @@ func TestBackupFailureLeavesNothing(t *testing.T) {
 	left, err := os.ReadDir(dir)
 	require.NoError(t, err)
 	assert.Empty(t, left)
+}
+
+// A backup written while the clock was ahead must neither stop further backups nor push
+// the one just written out.
+func TestBackupAfterClockWasAhead(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, err := Open(ctx, filepath.Join(t.TempDir(), "pvmon.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	s := BackupSettings{Dir: t.TempDir(), MaxBackups: 1}
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	_, err = Backup(ctx, db, s, now.AddDate(1, 0, 0))
+	require.NoError(t, err)
+
+	newest, err := Newest(s.Dir, now)
+	require.NoError(t, err)
+	assert.True(t, newest.IsZero(), "a future backup does not count")
+	path, err := Backup(ctx, db, s, now)
+	require.NoError(t, err)
+	assert.FileExists(t, path)
 }

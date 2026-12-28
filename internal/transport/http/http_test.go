@@ -116,6 +116,17 @@ func TestBasicAndNoAuth(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// Go keeps the Authorization header on the same host, also without TLS.
+func TestRedirectToPlainHTTPRefused(t *testing.T) {
+	t.Parallel()
+	to := func(url string) *nethttp.Request {
+		return httptest.NewRequest(nethttp.MethodGet, url, nil)
+	}
+	err := sameHost(to("http://d/x"), []*nethttp.Request{to("https://d/x")})
+	require.ErrorIs(t, err, ErrRedirect)
+	require.NoError(t, sameHost(to("https://d/x"), []*nethttp.Request{to("http://d/x")}))
+}
+
 func TestRedirectsAndStatus(t *testing.T) {
 	t.Parallel()
 	other := httptest.NewServer(nethttp.HandlerFunc(func(w nethttp.ResponseWriter, _ *nethttp.Request) {

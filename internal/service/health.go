@@ -3,7 +3,6 @@ package service
 
 import (
 	"net/http"
-	"sync"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/health"
@@ -44,9 +43,6 @@ type Health struct {
 	src   SnapshotSource
 	clock util.Clock
 	s     HealthSettings
-
-	mu      sync.Mutex
-	offline map[string]time.Time // device → offline since
 }
 
 // NewHealth builds the service.
@@ -55,7 +51,7 @@ func NewHealth(src SnapshotSource, clock util.Clock, s HealthSettings) (*Health,
 		util.D("clock", clock)); err != nil {
 		return nil, err
 	}
-	return &Health{src: src, clock: clock, s: s, offline: map[string]time.Time{}}, nil
+	return &Health{src: src, clock: clock, s: s}, nil
 }
 
 // Report returns the health report and its HTTP status code.
@@ -63,42 +59,23 @@ func (h *Health) Report() (HealthReport, int) {
 	snap := h.src.Snapshot()
 	now := h.clock.Now()
 	rep := HealthReport{Status: StatusOK, Components: snap.Components, Devices: snap.Devices}
-	degraded := h.trackOffline(snap.Devices, now)
+	degraded := len(snap.OfflineSince) > 0
 	for _, c := range snap.Components {
 		degraded = degraded || c.State != health.Healthy.String()
 	}
 	if degraded {
 		rep.Status = StatusDegraded
 	}
-	if snap.Fatal || h.criticalDown(now) || now.Sub(snap.At) > staleSweeps*h.s.Sweep {
+	if snap.Fatal || h.criticalDown(snap.OfflineSince, now) ||
+		now.Sub(snap.At) > staleSweeps*h.s.Sweep {
 		rep.Status = StatusFailed
 		return rep, http.StatusServiceUnavailable
 	}
 	return rep, http.StatusOK
 }
 
-// trackOffline records since when devices are offline and reports whether any is.
-func (h *Health) trackOffline(devices map[string]string, now time.Time) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	offline := false
-	for id, state := range devices {
-		if state != health.DeviceOffline {
-			delete(h.offline, id)
-			continue
-		}
-		offline = true
-		if _, ok := h.offline[id]; !ok {
-			h.offline[id] = now
-		}
-	}
-	return offline
-}
-
-func (h *Health) criticalDown(now time.Time) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for id, since := range h.offline {
+func (h *Health) criticalDown(offline map[string]time.Time, now time.Time) bool {
+	for id, since := range offline {
 		if h.s.Critical[id] && now.Sub(since) > h.s.OfflineAfter {
 			return true
 		}
