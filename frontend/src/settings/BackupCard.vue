@@ -19,8 +19,19 @@ const password = ref('')
 const busy = ref(false)
 const error = ref<string | null>(null)
 const plain = location.protocol === 'http:'
+// The dialog can be closed while the copy is made: the card then tells how it ended.
+const open = ref(false)
+const saved = ref('')
+const failed = ref<string | null>(null)
 
+function show(): void {
+  open.value = true
+  saved.value = ''
+  failed.value = null
+  dialog.value?.show()
+}
 function closed(): void {
+  open.value = false
   password.value = ''
   error.value = null
 }
@@ -32,9 +43,11 @@ async function download(): Promise<void> {
   try {
     const file = await downloadBackup(password.value)
     saveBlob(file.blob, file.name)
+    saved.value = file.name
     dialog.value?.close()
   } catch (err) {
-    error.value = errorKey(err)
+    if (open.value) error.value = errorKey(err)
+    else failed.value = errorKey(err)
   } finally {
     busy.value = false
   }
@@ -48,10 +61,19 @@ async function download(): Promise<void> {
       <button
         type="button"
         class="flex min-h-11 items-center gap-2 rounded-full bg-fill px-4 text-sm font-semibold"
-        @click="dialog?.show()"
+        @click="show"
       >
         <Download :size="16" aria-hidden="true" />{{ t('settings.backup.open') }}
       </button>
+      <p v-if="busy && !open" class="text-sm text-ink-2" role="status">
+        {{ t('settings.backup.busy') }}
+      </p>
+      <p v-if="saved" class="text-sm text-ink-2" role="status">
+        {{ t('settings.backup.saved', { name: saved }) }}
+      </p>
+      <p v-if="failed" class="text-sm text-fault" role="alert">
+        {{ t('settings.backup.failed', { error: t(failed) }) }}
+      </p>
     </div>
     <Sheet
       ref="dialog"

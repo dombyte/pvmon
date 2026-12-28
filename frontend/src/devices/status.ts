@@ -135,3 +135,20 @@ export function daySpans(
     return [...spans.values()].sort((a, b) => b.ms - a.ms)
   })
 }
+
+const trouble = (l: StatusLevel) => l !== 'ok' && l !== 'none'
+
+/** The warnings, faults and outages that began before `day` and still held when it began. */
+export function carried(events: StatusEvent[], day: LocalDate): StatusEvent[] {
+  const registers = [...new Set(events.map((e) => e.register))]
+  return registers.flatMap((r) => {
+    const last = newest(events.filter((e) => e.register === r && e.at.slice(0, 10) < day))
+    return last && trouble(last.level) ? [last] : []
+  })
+}
+
+/** The registers with a warning, fault or outage at some time of `day`. */
+export function troubled(events: StatusEvent[], day: LocalDate): string[] {
+  const of = [...carried(events, day), ...events.filter((e) => e.at.slice(0, 10) === day)]
+  return [...new Set(of.filter((e) => trouble(e.level)).map((e) => e.register))]
+}

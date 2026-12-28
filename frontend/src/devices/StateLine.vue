@@ -15,6 +15,8 @@ const stateText = useStateText()
 const line = computed(() => deviceLine(props.state, props.last))
 const text = computed(() => {
   const level = line.value.level
+  // The time is when the last warning cleared, not when the device came online.
+  if (!level && props.state === 'online' && line.value.since) return t('status.level.ok')
   if (!level) return stateText(props.state)
   // Keys spelled out for the i18n key check.
   return level === 'fault' ? t('status.level.fault') : t('status.level.notice')

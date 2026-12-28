@@ -26,12 +26,18 @@ const site = useSiteStore()
 // Not usePolled: it also reloads when the tab gets the focus back.
 const data = shallowRef<LogEntry[] | null>(null)
 const error = ref<string | null>(null)
+const loading = ref(false)
+const loadedAt = ref<Date | null>(null)
 async function load(): Promise<void> {
+  loading.value = true
   try {
     data.value = (await fetchLogs()).entries
+    loadedAt.value = new Date()
     error.value = null
   } catch (err) {
     error.value = errorKey(err)
+  } finally {
+    loading.value = false
   }
 }
 void load()
@@ -59,6 +65,8 @@ const when = (e: LogEntry) =>
     dateStyle: 'short',
     timeStyle: 'medium',
   })
+const clock = (at: Date) =>
+  formatDateTime(at.toISOString(), locale.value as Lang, tz.value, { timeStyle: 'medium' })
 const color = (level: string) =>
   level === 'warn'
     ? 'var(--notice)'
@@ -117,10 +125,13 @@ function download(): void {
       <div class="flex flex-wrap gap-2">
         <button
           type="button"
-          class="flex min-h-11 items-center gap-2 rounded-full bg-fill px-4 text-sm font-semibold"
+          class="flex min-h-11 items-center gap-2 rounded-full bg-fill px-4 text-sm font-semibold
+            disabled:opacity-60"
+          :disabled="loading"
           @click="load"
         >
-          <RefreshCw :size="16" aria-hidden="true" />{{ t('settings.syslog.refresh') }}
+          <RefreshCw :size="16" aria-hidden="true" />
+          {{ loading ? t('common.loading') : t('settings.syslog.refresh') }}
         </button>
         <button
           type="button"
@@ -133,6 +144,9 @@ function download(): void {
           {{ t('settings.syslog.download', { n: found.length }) }}
         </button>
       </div>
+      <p v-if="loadedAt" class="text-xs text-ink-2" role="status">
+        {{ t('settings.syslog.asOf', { time: clock(loadedAt) }) }}
+      </p>
       <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
       <p v-else-if="data && !found.length" class="text-sm text-ink-2" role="status">
         {{ t('settings.syslog.none') }}

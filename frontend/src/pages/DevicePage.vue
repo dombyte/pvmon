@@ -3,7 +3,7 @@ import { useChannelName } from '@/devices/useChannelName'
 import { computed, nextTick, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
-import { ChevronLeft, TriangleAlert } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, TriangleAlert } from '@lucide/vue'
 import { fetchDevice, fetchStatusOverview } from '@/api/client'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
@@ -17,6 +17,8 @@ import { usePollText } from '@/devices/usePollText'
 import { useStatusDays } from '@/devices/useStatusDays'
 import { formatDateTime, type Lang } from '@/format'
 import { useSiteStore } from '@/stores/site'
+import { directed } from '@/overview/power'
+import { useDirectionText } from '@/overview/useNodeLabel'
 import { useSubscription } from '@/live/useSubscription'
 
 const pollText = usePollText()
@@ -54,8 +56,18 @@ const facts = computed(() => {
   ].join(' · ')
 })
 const name = useChannelName()
-const value = (c: { key: string; unit?: string } | undefined) =>
-  c ? formatChannel(values.value[c.key]?.value, values.value[c.key]?.unit ?? c.unit, lang.value) : ''
+const direction = useDirectionText()
+/** Battery and grid power read like in the device list: "discharging 1.2 kW", no sign. */
+function value(c: { key: string; name: string; unit?: string } | undefined, role: string) {
+  if (!c) return ''
+  const raw = values.value[c.key]?.value
+  const unit = values.value[c.key]?.unit ?? c.unit
+  if (c.name !== 'power' || (role !== 'grid' && role !== 'battery') || typeof raw !== 'number') {
+    return formatChannel(raw, unit, lang.value)
+  }
+  const power = formatChannel(directed(role, raw).power, unit, lang.value)
+  return `${direction(role, raw)} ${power}`.trim()
+}
 
 // A day in the device list (#status) scrolls to the status once the device is loaded.
 let scrolled = false
@@ -109,13 +121,14 @@ watch(device, async (d) => {
                 class="flex min-h-9 items-center justify-between gap-3 border-t border-line text-sm"
               >
                 <dt class="text-ink-2">{{ name(n) }}</dt>
-                <dd class="font-semibold tabular-nums">{{ value(r.cells[n]) }}</dd>
+                <dd class="font-semibold tabular-nums">{{ value(r.cells[n], r.block.role) }}</dd>
               </div>
             </dl>
           </section>
         </div>
-        <details v-if="table.empty.length" class="mt-3 text-sm text-ink-2">
-          <summary class="flex min-h-9 cursor-pointer items-center">
+        <details v-if="table.empty.length" class="group mt-3 text-sm text-ink-2">
+          <summary class="flex min-h-9 cursor-pointer items-center gap-1">
+            <ChevronRight :size="16" class="group-open:rotate-90" aria-hidden="true" />
             {{ t('devices.emptyChannels') }}
           </summary>
           <p v-for="e in table.empty" :key="e.label" class="py-1">

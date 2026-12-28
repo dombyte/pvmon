@@ -259,7 +259,9 @@
     "count": "Geräte: {n}",
     "countOffline": "{n} offline",
     "countWarnings": "{n} mit Warnung",
-    "disconnected": "Keine Verbindung zum Server: Die Werte sind nicht aktuell."
+    "disconnected": "Keine Verbindung zum Server: Die Werte sind nicht aktuell.",
+    "countFaults": "{n} mit Störung",
+    "lastPollFailed": "Letzte Abfrage fehlgeschlagen nach {ms} ms"
   },
   "status": {
     "subtitle": "Schlechtester Zustand je Gerät und Tag, letzte {n} Tage. Ein Tag öffnet die Meldungen des Geräts.",
@@ -284,7 +286,8 @@
     "dayLog": "Meldungen am {day}",
     "allLog": "Neueste Meldungen",
     "clearDay": "Alle Meldungen",
-    "noneDay": "Keine Änderungen an diesem Tag."
+    "noneDay": "Keine Änderungen an diesem Tag.",
+    "hiddenTrouble": "Meldungen ausgeblendeter Register: {names}"
   },
   "reports": {
     "period": "Zeitraum",
@@ -516,10 +519,11 @@
       "any": "alle",
       "search": "Suchen",
       "refresh": "Aktualisieren",
-      "download": "Angezeigte Zeilen als JSON laden ({n})",
+      "download": "Gefilterte Zeilen herunterladen ({n})",
       "none": "Keine Meldungen für diesen Filter.",
       "more": "Mehr anzeigen",
-      "fields": "Felder"
+      "fields": "Felder",
+      "asOf": "Stand: {time}"
     },
     "backup": {
       "title": "Datenbank herunterladen",
@@ -530,7 +534,9 @@
       "plain": "Diese Verbindung ist unverschlüsselt (HTTP). Passwort und Datei können im Netzwerk mitgelesen werden.",
       "password": "Dein Passwort",
       "download": "Herunterladen",
-      "busy": "Kopie wird erstellt und geprüft …"
+      "busy": "Kopie wird erstellt und geprüft …",
+      "saved": "Heruntergeladen: {name}",
+      "failed": "Download fehlgeschlagen: {error}"
     }
   },
   "wizard": {

@@ -259,7 +259,9 @@
     "count": "Devices: {n}",
     "countOffline": "{n} offline",
     "countWarnings": "{n} with a warning",
-    "disconnected": "No connection to the server: the values are not current."
+    "disconnected": "No connection to the server: the values are not current.",
+    "countFaults": "{n} with a fault",
+    "lastPollFailed": "Last poll failed after {ms} ms"
   },
   "status": {
     "subtitle": "Worst state per device and day, last {n} days. A day opens the messages of the device.",
@@ -284,7 +286,8 @@
     "dayLog": "Messages on {day}",
     "allLog": "Latest messages",
     "clearDay": "All messages",
-    "noneDay": "No changes on this day."
+    "noneDay": "No changes on this day.",
+    "hiddenTrouble": "Messages in hidden registers: {names}"
   },
   "reports": {
     "period": "Period",
@@ -516,10 +519,11 @@
       "any": "all",
       "search": "Search",
       "refresh": "Refresh",
-      "download": "Download shown lines as JSON ({n})",
+      "download": "Download filtered lines ({n})",
       "none": "No messages for this filter.",
       "more": "Show more",
-      "fields": "Fields"
+      "fields": "Fields",
+      "asOf": "As of {time}"
     },
     "backup": {
       "title": "Download the database",
@@ -530,7 +534,9 @@
       "plain": "This connection is not encrypted (HTTP). Others on the network can read the password and the file.",
       "password": "Your password",
       "download": "Download",
-      "busy": "Making and checking the copy …"
+      "busy": "Making and checking the copy …",
+      "saved": "Downloaded: {name}",
+      "failed": "Download failed: {error}"
     }
   },
   "wizard": {

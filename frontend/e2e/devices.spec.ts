@@ -81,3 +81,10 @@ test('a failed poll shows in the list, the interval on the detail page', async (
   await expect(page.getByText(/Abfrage: alle 5 s/)).toBeVisible()
   await expect(page.getByText('312 ms')).toBeVisible()
 })
+
+test('a day names the warning that began before it', async ({ page }) => {
+  await mockServer(page, site)
+  await page.goto('/devices/wr1?day=2026-11-15#status')
+  await expect(page.getByText('seit 12.11.2026, 03:00')).toBeVisible()
+  await expect(page.getByText('Keine Änderungen an diesem Tag.')).toHaveCount(0)
+})

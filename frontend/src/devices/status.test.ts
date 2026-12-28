@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StatusEvent, StatusLevel } from '@/api/types'
-import { dayLevels, daySpans, levelColor, levelFill, newest, registerDays, statusDays, worst } from './status'
+import { dayLevels, daySpans, levelColor, levelFill, newest, registerDays, statusDays, worst, carried, troubled } from './status'
 
 const h = 3_600_000
 
@@ -99,5 +99,22 @@ describe('levelFill', () => {
     expect(levelFill('ok')).toBe(levelColor('ok'))
     expect(levelFill('notice')).toMatch(/^repeating-linear-gradient\(45deg/)
     expect(levelFill('fault')).toMatch(/^repeating-linear-gradient\(0deg/)
+  })
+})
+
+describe('states carried into a day', () => {
+  const at = (day: string) => `2026-11-${day}T03:00:00+01:00`
+  const events: StatusEvent[] = [
+    { register: 'op', at: at('12'), code: 3, level: 'notice', texts: [] },
+    { register: 'grid', at: at('10'), code: 1, level: 'fault', texts: [] },
+    { register: 'grid', at: at('11'), code: 0, level: 'ok', texts: [] },
+    { register: 'mode', at: at('15'), code: 2, level: 'fault', texts: [] },
+  ]
+
+  it('keeps what still held, and names the registers with trouble', () => {
+    expect(carried(events, '2026-11-15').map((e) => e.register)).toEqual(['op'])
+    expect(troubled(events, '2026-11-15')).toEqual(['op', 'mode'])
+    expect(carried(events, '2026-11-12')).toEqual([])
+    expect(troubled(events, '2026-11-11')).toEqual(['grid'])
   })
 })

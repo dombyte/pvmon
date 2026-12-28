@@ -15,9 +15,8 @@ import StateLine from '@/devices/StateLine.vue'
 import StatusBars from '@/devices/StatusBars.vue'
 import StatusLegend from '@/devices/StatusLegend.vue'
 import { dayLevels, daySpans, newest, type DaySpan } from '@/devices/status'
-import { usePollText } from '@/devices/usePollText'
 import { statusChoices as choices, useStatusDays } from '@/devices/useStatusDays'
-import { formatPower, type Lang } from '@/format'
+import { formatNumber, formatPower, type Lang } from '@/format'
 import { useSubscription } from '@/live/useSubscription'
 import { directed } from '@/overview/power'
 import { useDirectionText } from '@/overview/useNodeLabel'
@@ -26,7 +25,6 @@ import { useSiteStore } from '@/stores/site'
 const { t, locale } = useI18n()
 const lang = computed(() => locale.value as Lang)
 const site = useSiteStore()
-const pollText = usePollText()
 const direction = useDirectionText()
 const { stored, n, today, days, desktop } = useStatusDays()
 
@@ -78,10 +76,12 @@ const rows = computed(() => {
 const summary = computed(() => {
   const count = (f: (r: (typeof rows.value)[number]) => boolean) => rows.value.filter(f).length
   const offline = count((r) => r.d.state === 'offline')
-  const warnings = count((r) => r.line.level !== null || r.d.state === 'stale')
+  const faults = count((r) => r.line.level === 'fault')
+  const warnings = count((r) => r.line.level === 'notice' || r.d.state === 'stale')
   return [
     t('devices.count', { n: rows.value.length }),
     ...(offline ? [t('devices.countOffline', { n: offline })] : []),
+    ...(faults ? [t('devices.countFaults', { n: faults })] : []),
     ...(warnings ? [t('devices.countWarnings', { n: warnings })] : []),
   ].join(' · ')
 })
@@ -138,7 +138,7 @@ const dayLink = (id: string) => (day: string) => ({
           <span class="flex flex-wrap items-center gap-x-3">
             <StateLine :state="r.d.state" :last="r.last" />
             <span v-if="r.d.last_poll && !r.d.last_poll.ok" class="text-sm text-ink-2">
-              {{ pollText(r.d.last_poll) }}
+              {{ t('devices.lastPollFailed', { ms: formatNumber(r.d.last_poll.took_ms, lang, 0) }) }}
             </span>
           </span>
           <span

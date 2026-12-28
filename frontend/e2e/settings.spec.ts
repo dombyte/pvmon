@@ -130,7 +130,7 @@ test('the system log filters and downloads what it shows', async ({ page }) => {
   await page.getByRole('button', { name: 'Fehler', exact: true }).click()
   await expect(page.getByText('poll failed')).toHaveCount(0)
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Angezeigte Zeilen als JSON laden (1)' }).click()
+  await page.getByRole('button', { name: 'Gefilterte Zeilen herunterladen (1)' }).click()
   const file = await (await download).createReadStream()
   const text = (await file.toArray()).join('')
   expect(JSON.parse(text)).toHaveLength(1)
