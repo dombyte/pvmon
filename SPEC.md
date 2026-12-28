@@ -348,6 +348,7 @@ Pvmon balances energy **for each meter** from its own counters. It then sums the
 - Buckets are slots of 900 s in UTC (`slot = unix_seconds / 900`). Pvmon forms local days, months and years only when it reads, with the `TZ` of the site. Every real time zone offset is a multiple of 15 min. Slots therefore never cross local boundaries. DST days have 92 or 100 slots.
 - All timestamps come from the server clock, never from devices.
 - A clock jump of more than 5 min (NTP correction) closes the open bucket. Pvmon logs it once. The next poll is a gap poll.
+- After a backwards clock step, the time since the last reading is unknown. The `max_power` limit of 5.3 then allows 25 h. Pvmon books the energy in the slot of the poll.
 - No `time.Now()` inside the pipeline. Components receive the injected `Clock`.
 
 ### 5.3 Counter kinds: everything becomes energy deltas

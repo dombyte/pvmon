@@ -195,3 +195,15 @@ func TestIntegrator(t *testing.T) {
 	_, ok = i.Update(0, sec(9000), false)
 	assert.False(t, ok)
 }
+
+// TestClockStepBack: after the server clock went back, the time since the last reading is
+// unknown. The counter still tells the energy: it is booked, not dropped as a jump.
+func TestClockStepBack(t *testing.T) {
+	t.Parallel()
+	cfg := CounterConfig{Resolution: 1, MaxPower: 10000}
+	base := 1000.0
+	l := NewLifetime(cfg, &base, sec(3600))
+	assert.Equal(t, Delta{Wh: 4000}, l.Update(5000, sec(0), true))
+	d := NewDaily(cfg, &base, sec(3600))
+	assert.Equal(t, Delta{Wh: 4000}, d.update(5000, sec(0), true, false, false))
+}

@@ -503,3 +503,17 @@ func TestLifetimeRestartAfterIdleDays(t *testing.T) {
 	assert.InDelta(t, 5000, down.Wh, 1e-6)
 	assert.NotZero(t, down.Flags&storage.FlagEstimated, "the downtime is an outage")
 }
+
+// TestRestartWithClockBehind: a board without a battery clock boots earlier than the last
+// reading. The energy of the downtime is still booked.
+func TestRestartWithClockBehind(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, constant(600))
+	r.session(t, minutes(20))
+	r.idle(minutes(140))
+	r.e.clock.Set(minutes(10))
+	r.l.last = minutes(10)
+	r.session(t, minutes(15))
+	tot := r.e.total(t, "backup", "energy_in", moreStart, minutes(30))
+	assert.InDelta(t, 1450, tot.Wh, 100, "20 + 120 + 5 min at 600 W")
+}

@@ -49,8 +49,13 @@ func (c CounterConfig) EffectiveResolution(v float64) float64 {
 
 // plausible reports whether d Wh can have been produced within elapsed at max power. A
 // counter counts in steps: the energy below one step at the previous reading shows up
-// later, so a delta may exceed max power × elapsed by one effective resolution.
+// later, so a delta may exceed max power × elapsed by one effective resolution. A negative
+// elapsed means the server clock went back: the time is unknown, a day is allowed, or the
+// counter's energy since the last reading would be dropped as a jump.
 func (c CounterConfig) plausible(d float64, elapsed time.Duration, v float64) bool {
+	if elapsed < 0 {
+		elapsed = ResetOverdue
+	}
 	return c.MaxPower == 0 ||
 		d <= c.MaxPower*elapsed.Hours()+c.EffectiveResolution(v)
 }
