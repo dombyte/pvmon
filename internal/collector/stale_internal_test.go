@@ -62,7 +62,7 @@ func TestOfflineAfterFailedPoll(t *testing.T) {
 		"just read":  {lastOK: now.Add(-time.Minute), want: health.DeviceOnline},
 		"only shown": {answered: now.Add(-time.Minute), want: health.DeviceOnline},
 		"clock stepped back": {
-			lastOK: now.Add(-time.Minute), answered: now.Add(time.Hour), want: health.DeviceOffline,
+			lastOK: now.Add(-time.Minute), answered: now.Add(time.Hour), want: health.DeviceOnline,
 		},
 		"booked long ago": {
 			lastOK: now.Add(-time.Hour), answered: now.Add(-time.Minute), want: health.DeviceOnline,

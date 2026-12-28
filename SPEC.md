@@ -349,7 +349,7 @@ Pvmon balances energy **for each meter** from its own counters. It then sums the
 - All timestamps come from the server clock, never from devices.
 - A clock jump of more than 5 min (NTP correction) closes the open bucket. Pvmon logs it once. The next poll is a gap poll.
 - After a backwards clock step, the time since the last reading is unknown. The `max_power` limit of 5.3 then allows 25 h. Pvmon books the energy in the slot of the poll.
-- After its start, the server only shows the readings of devices with energy counters for 5 min. It books nothing for them, so that the server can get the time first. A device with netting or with energy from power is booked at once. Status changes are recorded as always. A daily reset in these 5 min can lose the end of the old day. The first booking is then as after a longer stop. A configuration change does not start these 5 min again.
+- For 5 min after the machine booted, the server only shows the readings of devices with energy counters. It books nothing for them, so that the server can get the time first. A device with netting or with energy from power is booked at once. Status changes are recorded as always. A daily reset in these 5 min can lose the end of the old day, and of a small counter also the start of the new day. The first booking is then as after a longer stop. A restart on a running machine does not wait. Only Linux waits.
 - A board without a battery clock can boot with a wrong time. Until pvmon accepts a reading after a restart, it books a held Δ (see 5.3) that the next reading confirms. This applies when `max_power` can produce it in 25 h. The slot of that energy can be wrong.
 - No `time.Now()` inside the pipeline. Components receive the injected `Clock`.
 
@@ -793,7 +793,7 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
   - a non-restartable part (HTTP server, event bus) failed
 - Health per device is one of these values:
   - `online`
-  - `offline` (no successful poll for 3 intervals, or the last one is more than that in the future)
+  - `offline` (no successful poll for 3 intervals. Before the first one after a start, a stored one that far in the future counts too)
   - `stale` (the device answers, but values are frozen). A PV counter is unchanged for 2 h, and the PV power in that time is at least 2 counter resolutions (at least 20 Wh). An outage or a restart starts the 2 h again
   - `unconfigured`
 - `GET /health` answers 200 with `ok` or `degraded`. `degraded` means a device is offline or a component is recovering. It answers 503 in these cases:
