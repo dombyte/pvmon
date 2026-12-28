@@ -199,6 +199,23 @@ func TestNewestLegacyName(t *testing.T) {
 	assert.Equal(t, t0, newest)
 }
 
+// A renamed copy is the user's file: it is not a backup to count or to delete.
+func TestForeignFilesAreNotBackups(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	own := filepath.Join(dir, "pvmon-20261119-120000.000.db")
+	foreign := filepath.Join(dir, "pvmon-before-upgrade.db")
+	for _, p := range []string{own, foreign} {
+		require.NoError(t, os.WriteFile(p, nil, 0o600))
+	}
+	newest, err := Newest(dir, t0.Add(100*24*time.Hour))
+	require.NoError(t, err)
+	assert.Equal(t, t0, newest)
+	require.NoError(t, Prune(dir, 1, own))
+	assert.FileExists(t, foreign)
+	assert.FileExists(t, own)
+}
+
 func TestVerify(t *testing.T) {
 	t.Parallel()
 	bad := filepath.Join(t.TempDir(), "bad.db")

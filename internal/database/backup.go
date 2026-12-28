@@ -101,12 +101,17 @@ func removeBackup(path string) error {
 	return nil
 }
 
-// List returns the backups in dir, newest first.
+// List returns the backups in dir, newest first. Only files with the name of a backup count:
+// a renamed copy stays.
 func List(dir string) ([]string, error) {
 	matches, err := filepath.Glob(filepath.Join(dir, backupPrefix+"*"+backupExt))
 	if err != nil {
 		return nil, fmt.Errorf("database: list backups: %w", err)
 	}
+	matches = slices.DeleteFunc(matches, func(path string) bool {
+		_, err := backupTime(path)
+		return err != nil
+	})
 	sort.Sort(sort.Reverse(sort.StringSlice(matches)))
 	return matches, nil
 }
