@@ -263,8 +263,8 @@ func (g *Group) dropOpened(at time.Time) bool {
 func (g *Group) drops(at time.Time, readings []Reading) ([]bool, bool) {
 	stuck, dropped := make([]bool, len(g.members)), false
 	for i, m := range g.members {
-		if !readings[i].Valid || m.base == nil {
-			continue
+		if !readings[i].Valid || m.base == nil || m.due {
+			continue // a due member's reset is confirmed already
 		}
 		if m.watch(readings[i].Value, at); m.fell {
 			dropped = true
@@ -424,7 +424,12 @@ func (d *Daily) jump(v float64, at time.Time) Delta {
 // its new value, so nothing is counted twice. More than a day can produce is a glitch.
 func (d *Daily) afterReset(v float64, at time.Time, gap bool) Delta {
 	if !d.cfg.plausible(v, ResetOverdue, v) {
-		return d.jump(v, at)
+		// The reset is confirmed: this member books it at a later poll (due), or not at
+		// all when the value persists and becomes the base.
+		out := d.jump(v, at)
+		d.due = out.Event != EventJump
+		d.fell = d.fell && d.due
+		return out
 	}
 	wh := v
 	if d.fell && d.peak > d.base.v {

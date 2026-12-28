@@ -240,6 +240,28 @@ func TestDailyGarbledReadAtConfirmation(t *testing.T) {
 		{local(2026, 11, 19, 0, 15, 5), []float64{200, 6553500}, false, []Delta{
 			reset(200, before), {Held: true, From: before},
 		}},
-		{local(2026, 11, 19, 0, 15, 10), []float64{200, 0}, false, []Delta{none, none}},
+		{local(2026, 11, 19, 0, 15, 10), []float64{200, 0}, false, []Delta{
+			none, {ResetSeen: true, From: local(2026, 11, 19, 0, 0, 5)},
+		}},
+	})
+}
+
+// A held value must not make the confirmed reset open a second time.
+func TestDailyGarbledReadOfDroppedMember(t *testing.T) {
+	t.Parallel()
+	g := newGroup(2, 0)
+	before := local(2026, 11, 18, 23, 59, 55)
+	first := local(2026, 11, 19, 0, 0, 5)
+	runGroup(t, g, []poll{
+		{before, []float64{5000, 3000}, false, []Delta{none, none}},
+		{first, []float64{0, 0}, false, []Delta{held, held}},
+		{local(2026, 11, 19, 0, 5, 5), []float64{50, 50}, false, []Delta{held, held}},
+		{local(2026, 11, 19, 0, 15, 5), []float64{200, 6553500}, false, []Delta{
+			reset(200, before), {Held: true, From: before},
+		}},
+		{local(2026, 11, 19, 0, 15, 10), []float64{300, 150}, false, []Delta{
+			{Wh: 100}, {Wh: 150, ResetSeen: true, From: first},
+		}},
+		{local(2026, 11, 19, 0, 15, 15), []float64{300, 150}, false, []Delta{none, none}},
 	})
 }
