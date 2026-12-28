@@ -4,7 +4,8 @@ import "time"
 
 // catchUp moves every instant that was taken with a clock that was behind up to the true
 // time of the previous poll, which the uptime tells. The correction of the clock is no time
-// in which energy flowed or was missed (spec 5.2).
+// in which energy flowed or was missed (spec 5.2). The uptime stops during a suspend, which
+// therefore looks the same: the counters keep its energy, and it is booked at this poll.
 //
 // shortcut: the times are only those of this run; a restart between the boot with a wrong
 // clock and its correction still books over the recorded history.
@@ -17,7 +18,7 @@ func (r *deviceRun) catchUp(at time.Time, up time.Duration) {
 		return
 	}
 	raise(floor, &r.lastOK, &r.netAt)
-	r.netInt.raise(floor)
+	r.netInt.Reset() // this poll nets from the counters, which have all the energy
 	for _, i := range r.integ {
 		i.raise(floor)
 	}
@@ -54,6 +55,7 @@ func (i *Integrator) raise(floor time.Time) { i.prev = raised(floor, i.prev) }
 func (g *guard) raise(floor time.Time) {
 	g.base, g.held = raised(floor, g.base), raised(floor, g.held)
 	raise(floor, &g.seen)
+	g.restored = true // the time since the base is unknown, as after a restart
 }
 
 func (c *counter) raise(floor time.Time) {
