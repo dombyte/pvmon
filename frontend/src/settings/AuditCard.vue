@@ -40,7 +40,7 @@ const detail = (e: AuditEntry) => (e.detail ? JSON.stringify(e.detail, null, 2) 
             <span class="ml-auto text-xs text-ink-2">{{ when(e.at) }}</span>
           </div>
           <details v-if="e.detail" class="text-xs">
-            <summary class="cursor-pointer text-ink-2">{{ t('settings.audit.detail') }}</summary>
+            <summary class="press-flat cursor-pointer text-ink-2">{{ t('settings.audit.detail') }}</summary>
             <pre class="mt-1 overflow-x-auto rounded-chip bg-well p-2">{{ detail(e) }}</pre>
           </details>
         </li>

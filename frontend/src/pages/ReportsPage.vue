@@ -138,7 +138,7 @@ const note = computed<QualityNote | undefined>(() => {
           <li v-for="o in presetOptions" :key="o.value" class="border-t border-line first:border-t-0">
             <button
               type="button"
-              class="flex min-h-11 w-full items-center justify-between gap-2 text-left"
+              class="press-flat flex min-h-11 w-full items-center justify-between gap-2 text-left"
               :aria-pressed="o.value === preset"
               @click="preset = o.value"
             >

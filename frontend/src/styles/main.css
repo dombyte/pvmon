@@ -363,6 +363,14 @@ a,
 [role='option']:active {
   filter: var(--press);
 }
+/* A shrunk button keeps its click area: else a press at its edge ends beside it. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button:enabled, a[href], summary):not(svg *, .press-flat):active::after {
+    content: '';
+    position: absolute;
+    inset: -3%;
+  }
+}
 /* A full-width row only changes its tone: shrinking would move its text. */
 .press-flat.press-flat:active {
   scale: none;

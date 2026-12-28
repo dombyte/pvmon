@@ -127,7 +127,7 @@ watch(device, async (d) => {
           </section>
         </div>
         <details v-if="table.empty.length" class="group mt-3 text-sm text-ink-2">
-          <summary class="flex min-h-9 cursor-pointer items-center gap-1">
+          <summary class="press-flat flex min-h-9 cursor-pointer items-center gap-1">
             <ChevronRight :size="16" class="group-open:rotate-90" aria-hidden="true" />
             {{ t('devices.emptyChannels') }}
           </summary>

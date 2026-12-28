@@ -303,7 +303,7 @@ const compareNote = computed(() => {
   <Card>
     <button
       type="button"
-      class="flex min-h-11 w-full items-center justify-between gap-2 text-left"
+      class="press-flat flex min-h-11 w-full items-center justify-between gap-2 text-left"
       :aria-expanded="showTable"
       aria-controls="report-table"
       @click="showTable = !showTable"

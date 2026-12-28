@@ -41,7 +41,7 @@ const day = (p: DayPoint) =>
       <li v-for="p in points" :key="p.date" class="border-b border-line py-3 last:border-0">
         <button
           type="button"
-          class="w-full text-left"
+          class="press-flat w-full text-left"
           :aria-expanded="open === p.date"
           @click="toggle(p.date)"
         >

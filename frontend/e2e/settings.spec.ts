@@ -177,4 +177,11 @@ test('a held button shrinks and darkens', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await expect(button).toHaveCSS('scale', '0.96')
   await page.mouse.up()
+  // A press at the very edge, which the shrunk button no longer covers, still clicks.
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button.hover()
+  const box = (await button.boundingBox())!
+  await page.mouse.click(box.x + 1, box.y + box.height / 2, { delay: 300 })
+  await expect(page.getByRole('dialog')).toBeVisible()
 })
