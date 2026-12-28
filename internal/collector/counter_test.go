@@ -77,8 +77,22 @@ func TestLifetime(t *testing.T) {
 		},
 		"replaced": {
 			{1000, 0, false, Delta{}},
-			{10, 5, false, Delta{Event: EventReplaced}},
-			{15, 10, false, Delta{Wh: 5}},
+			{10, 5, false, Delta{Held: true}},
+			{12, 600, false, Delta{Held: true}},
+			{14, 905, false, Delta{Wh: 4, Event: EventReplaced, From: sec(5)}},
+			{19, 910, false, Delta{Wh: 5}},
+		},
+		"low then impossible climb": {
+			{10_000, 0, false, Delta{}},
+			{0, 5, false, Delta{Held: true}},
+			{5000, 10, false, Delta{Held: true}},
+			{5001, 910, false, Delta{Wh: 1, Event: EventReplaced, From: sec(10)}},
+		},
+		"bad low readings": {
+			{1000, 0, false, Delta{}},
+			{0, 5, false, Delta{Held: true}},
+			{0, 10, false, Delta{Held: true}},
+			{1012, 15, false, Delta{Wh: 12}},
 		},
 		"glitch": {
 			{1000, 0, false, Delta{}},

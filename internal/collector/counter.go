@@ -16,7 +16,7 @@ type Delta struct {
 
 // Counter events.
 const (
-	EventReplaced = "replaced" // clear decrease: meter replaced, new base
+	EventReplaced = "replaced" // persisted decrease: meter replaced, new base
 	EventJump     = "jump"     // implausible jump confirmed by the next reading: new base
 	EventOverflow = "overflow" // u32 wrap-around
 )
@@ -66,6 +66,7 @@ type Lifetime struct {
 	cfg  CounterConfig
 	base *reading
 	held *reading
+	drop *reading  // first low reading, until it has persisted for ResetConfirm
 	seen time.Time // last reading that was not held: the glitch guard counts from there
 }
 
@@ -112,6 +113,7 @@ func (l *Lifetime) update(v float64, at time.Time, gap bool) Delta {
 	if d <= 0 {
 		return l.decrease(v, at, d)
 	}
+	l.drop = nil
 	if !l.cfg.plausible(d, elapsed, v) {
 		return l.hold(v, at)
 	}
@@ -121,15 +123,26 @@ func (l *Lifetime) update(v float64, at time.Time, gap bool) Delta {
 
 // decrease handles an unchanged or lower reading. Jitter within the resolution keeps the
 // base, so the next step is spread from the last change, as for daily counters (spec 5.3),
-// and drops a held glitch. A clear decrease means the meter was replaced (new base, no
-// energy).
+// and drops a held glitch. A clear decrease means the meter was replaced only when it
+// persisted for ResetConfirm: a single bad low reading must not move the base.
 func (l *Lifetime) decrease(v float64, at time.Time, d float64) Delta {
 	if -d <= l.cfg.EffectiveResolution(l.base.v) {
-		l.held = nil
+		l.held, l.drop = nil, nil
 		return Delta{}
 	}
-	l.base, l.held = &reading{v, at}, nil
-	return Delta{Event: EventReplaced}
+	// A further fall, or a climb that no meter can make, starts the wait again.
+	first := l.drop
+	if first == nil || first.v-v > l.cfg.EffectiveResolution(first.v) ||
+		!l.cfg.plausible(v-first.v, at.Sub(first.at), v) {
+		l.drop = &reading{v, at}
+		return Delta{Held: true}
+	}
+	if at.Sub(first.at) < ResetConfirm {
+		return Delta{Held: true}
+	}
+	// The new meter's energy since its first reading is real and is booked.
+	l.base, l.held, l.drop = &reading{v, at}, nil, nil
+	return Delta{Wh: max(0, v-first.v), Event: EventReplaced, From: first.at}
 }
 
 // hold keeps an implausible jump out of the books. When the next reading is consistent

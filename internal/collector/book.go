@@ -39,8 +39,17 @@ func (r *deviceRun) bookCounters(b *booking) {
 			r.bookDelta(b, cp, d, base, to)
 		}
 		r.settle(cp.ref, d, baseAt, b.at)
-		b.acc.SetCounter(r.counterState(cp, base, baseAt, b.at))
+		b.acc.SetCounter(r.counterState(cp, base, baseAt, r.seenAt(cp.ref, b.at)))
 	}
+}
+
+// seenAt is the last reading of a counter to persist. A lifetime tracker does not count a
+// held reading: after a restart the glitch guard must count from the same point.
+func (r *deviceRun) seenAt(x ref, at time.Time) time.Time {
+	if l, ok := r.life[x]; ok {
+		return l.seen
+	}
+	return at
 }
 
 // target is one series that a counter delta is booked into.

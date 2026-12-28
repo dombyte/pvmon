@@ -356,7 +356,7 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 
 | Kind | Raw value | Δ per poll | Protection rules |
 | --- | --- | --- | --- |
-| `lifetime` | monotonic counter | current − previous | Pvmon detects a `u32` overflow. Pvmon holds a Δ that is larger than `max_power` × the time since the last reading that was not held + one counter step. A counter step is the resolution or one raw count of an integer register, whichever is larger. The held Δ is a glitch (for example swapped words). Pvmon checks it again on the next poll. Energy below one step at the previous reading is counted later. A clear decrease without a reset means that the meter was replaced. Pvmon then sets a new base and Δ = 0, logs it once, and the devices view asks the admin to confirm |
+| `lifetime` | monotonic counter | current − previous | Pvmon detects a `u32` overflow. Pvmon holds a Δ that is larger than `max_power` × the time since the last reading that was not held + one counter step. A counter step is the resolution or one raw count of an integer register, whichever is larger. The held Δ is a glitch (for example swapped words). Pvmon checks it again on the next poll. Energy below one step at the previous reading is counted later. A clear decrease without a reset means that the meter was replaced, but only when it persisted for 15 min. A reading that returns to the old level before that was a glitch and nothing is lost. A further fall, or a climb that `max_power` cannot explain, starts the 15 min again. After 15 min pvmon sets a new base, books the energy since the first low reading, and logs it once. The devices view asks the admin to confirm |
 | `daily_reset` | daily counter that resets itself | current − previous; after a reset: current | See the rules below this table |
 | `none` | power only | power × time (trapezoid) | only between two consecutive successful polls; otherwise `gap` |
 
@@ -380,7 +380,7 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 - the remainder below 1 Wh (float64)
 - the effective resolution
 - the last confirmed reset of its group
-- the last poll that read the series (`seen`, the restart point of a pending reset and of the outage check after a restart)
+- the last poll that read the series (`seen`, the restart point of a pending reset and of the outage check after a restart). For a `lifetime` counter, a held reading does not count
 - the start of the first outage since the last raw value changed (`gap`, 0 = none), so a delta booked in a later run is still flagged
 
 Pvmon writes the state in the same transaction as the bucket upsert. The raw base and the booked energy therefore always match after a crash.

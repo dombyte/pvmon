@@ -1,6 +1,7 @@
 package collector_test
 
 import (
+	"errors"
 	"math"
 	"testing"
 	"time"
@@ -82,6 +83,30 @@ func TestNettingSwitchCountsOnce(t *testing.T) {
 	assert.InDelta(t, 4000, got.Wh, 5)
 }
 
+// TestBadZeroAfterStopKeepsTheOutage: a zero as the first reading of a run must not
+// become the base.
+func TestBadZeroAfterStopKeepsTheOutage(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	zero := false
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		if zero {
+			zero = false
+			return gridWords(0, 0, 1000), nil
+		}
+		return gridWords(uint32(2000*now.Sub(moreStart).Hours())+5_000_000, 100, 1000), nil
+	}}
+	s := oneDevice(t, nettingProfile(1), site.DeviceSpec{Unit: 1}, "grid")
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		moreStart.Add(time.Minute))
+	e.clock.Advance(24 * time.Hour)
+	zero = true
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		e.clock.Now().Add(time.Minute))
+	got := e.total(t, "grid", "energy_in", moreStart, moreStart.Add(48*time.Hour))
+	assert.InDelta(t, 48_000, got.Wh, 100)
+}
+
 // TestNettingInvalidCounterKeepsBoth: while one counter is unreadable the other one keeps
 // its base too, and books its energy later.
 func TestNettingInvalidCounterKeepsBoth(t *testing.T) {
@@ -110,6 +135,51 @@ func TestNettingInvalidCounterKeepsBoth(t *testing.T) {
 	assert.InDelta(t, 1000, got.Wh, 3)
 }
 
+// TestNettingGlitchThenFailedPoll: power books the time of a held low reading; the
+// counter delta that covers it again after a failed poll must not be booked twice.
+func TestNettingGlitchThenFailedPoll(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		m := now.Sub(moreStart)
+		imp := uint32(3000*m.Hours()) + 5000
+		switch {
+		case m >= 24*time.Minute && m < 24*time.Minute+5*time.Second:
+			return nil, errors.New("timeout")
+		case m >= 10*time.Minute && m < 24*time.Minute:
+			imp = 0
+		}
+		return gridWords(imp, 100, 3000), nil
+	}}
+	s := oneDevice(t, nettingProfile(100), site.DeviceSpec{Unit: 1, Netting: "app"}, "grid")
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		moreStart.Add(time.Hour))
+	got := e.total(t, "grid", "energy_in", moreStart, moreStart.Add(2*time.Hour))
+	assert.InDelta(t, 3000, got.Wh, 30)
+}
+
+// TestRestartDuringLowGlitch: the restored glitch guard counts from the last reading that
+// was not held, so the recovered counter is booked in full.
+func TestRestartDuringLowGlitch(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		m := now.Sub(moreStart)
+		imp := uint32(3000*m.Hours()) + 5000
+		if m >= 10*time.Minute && m < 24*time.Minute {
+			imp = 0
+		}
+		return gridWords(imp, 100, 3000), nil
+	}}
+	s := oneDevice(t, nettingProfile(1), site.DeviceSpec{Unit: 1}, "grid")
+	for _, end := range []time.Duration{23 * time.Minute, time.Hour} {
+		e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+			moreStart.Add(end))
+	}
+	got := e.total(t, "grid", "energy_in", moreStart, moreStart.Add(2*time.Hour))
+	assert.InDelta(t, 3000, got.Wh, 30)
+}
+
 const dailyBlocks = `  grid:
     role: grid
     channels:
@@ -117,6 +187,64 @@ const dailyBlocks = `  grid:
       energy_in: { addr: 100, type: u32, unit: Wh, counter: daily_reset, reset_group: d, resolution: 1 }
       energy_out: { addr: 102, type: u32, unit: Wh, counter: daily_reset, reset_group: d, resolution: 1 }
 `
+
+// glitchCase disturbs the import counter from minute 10 on.
+type glitchCase struct {
+	lowUntil, failFrom, failTo, restart time.Duration
+	replaced                            bool
+}
+
+// words is 4.2 kW in and 1.2 kW out at d, as the case disturbs it.
+func (tc glitchCase) words(d time.Duration) (map[int]uint16, error) {
+	if d >= tc.failFrom && d < tc.failTo {
+		return nil, errors.New("timeout")
+	}
+	imp := uint32(4200*d.Hours()) + 50_000
+	switch {
+	case tc.replaced && d >= 10*time.Minute:
+		imp -= 50_000
+	case d >= 10*time.Minute && d < tc.lowUntil:
+		imp = 0
+	}
+	return gridWords(imp, uint32(1200*d.Hours())+100, 3000), nil
+}
+
+// TestNettingGlitchCases: a held reading of one netted counter keeps the other one in
+// step, also over a failed poll, a restart or a replaced meter. The net is 3 kW import
+// for one hour.
+func TestNettingGlitchCases(t *testing.T) {
+	t.Parallel()
+	const m = time.Minute
+	cases := map[string]glitchCase{
+		"failed poll on recovery": {lowUntil: 24 * m, failFrom: 24 * m, failTo: 24*m + 5*time.Second},
+		"restart as it ends":      {lowUntil: 24 * m, restart: 24 * m},
+		"replaced with an outage": {replaced: true, failFrom: 12 * m, failTo: 22 * m},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			checkGlitchCase(t, tc)
+		})
+	}
+}
+
+func checkGlitchCase(t *testing.T, tc glitchCase) {
+	t.Helper()
+	e := newEnv(t, moreStart)
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		return tc.words(now.Sub(moreStart))
+	}}
+	s := oneDevice(t, nettingProfile(100), site.DeviceSpec{Unit: 1, Netting: "app"}, "grid")
+	for _, end := range []time.Duration{tc.restart, time.Hour} {
+		if end > 0 {
+			e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+				moreStart.Add(end))
+		}
+	}
+	end := moreStart.Add(2 * time.Hour)
+	assert.InDelta(t, 3000, e.total(t, "grid", "energy_in", moreStart, end).Wh, 60)
+	assert.InDelta(t, 0, e.total(t, "grid", "energy_out", moreStart, end).Wh, 60)
+}
 
 // TestNettingDailyRestartKeepsTime: netted daily counters that stood still for hours and
 // step right after a restart book that step in its slot, not as unknown time.
