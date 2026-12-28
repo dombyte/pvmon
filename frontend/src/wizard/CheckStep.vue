@@ -4,7 +4,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatPower } from '@/format'
 import { usePreferencesStore } from '@/stores/preferences'
-import { balance, meterPower, nettingHint, type DraftObject } from './draft'
+import { balance, meterName, meterPower, nettingHint, type DraftObject } from './draft'
 import { useRoleLabel } from './roles'
 import { probeOf, useWizard } from './state'
 
@@ -55,6 +55,18 @@ const nettingText = (hint: 'app' | 'meter') =>
 const result = computed(() => balance(w.draft.value, power, w.roleOf))
 const ok = computed(() => result.value.problems.length === 0 && result.value.missing.length === 0)
 const fmt = (v: number | null) => formatPower(v, prefs.language)
+
+/** Grid and battery name their direction instead of a sign, as on the overview. */
+function reading(m: DraftObject): string {
+  const v = power(m)
+  const role = w.roleOf(m)
+  if (v === null || v === 0 || (role !== 'grid' && role !== 'battery')) return fmt(v)
+  const way =
+    role === 'grid'
+      ? v > 0 ? t('flow.import') : t('flow.export')
+      : v > 0 ? t('flow.discharging') : t('flow.charging')
+  return `${fmt(Math.abs(v))} · ${way}`
+}
 
 /** Why a device gave no values: its own error or the failed request. */
 function failure(id: string): string | null {
@@ -114,9 +126,9 @@ function failure(id: string): string | null {
       </thead>
       <tbody>
         <tr v-for="m in meters" :key="m.id" class="border-t border-line">
-          <td class="py-1.5">{{ m.id }}</td>
+          <td class="py-1.5">{{ meterName(m) }}</td>
           <td class="py-1.5 text-ink-2">{{ role(w.roleOf(m)) }}</td>
-          <td class="py-1.5 text-right tabular-nums">{{ fmt(power(m)) }}</td>
+          <td class="py-1.5 text-right tabular-nums">{{ reading(m) }}</td>
         </tr>
       </tbody>
     </table>

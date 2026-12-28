@@ -9,7 +9,7 @@ import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { useLayout } from '@/layout/mode'
 import type { StatusLevel } from '@/api/types'
 import { formatDuration, formatLocalDate, type Lang } from '@/format'
-import { levelColor, type DaySpan } from './status'
+import { levelColor, levelFill, type DaySpan } from './status'
 
 const props = defineProps<{
   levels: (StatusLevel | null)[]
@@ -110,7 +110,7 @@ const first = computed(() =>
         :key="b.day"
         class="my-2 flex-1 rounded-[2px]"
         :class="selected === b.day ? 'my-0' : ''"
-        :style="{ background: levelColor(b.level) }"
+        :style="{ background: levelFill(b.level) }"
       />
     </component>
     <div v-else class="relative" @pointerleave="hover = null">
@@ -143,7 +143,7 @@ const first = computed(() =>
             v-if="link"
             :to="link(b.day)"
             class="flex-1 rounded-[2px] hover:opacity-75 focus-visible:outline-2 focus-visible:outline-accent"
-            :style="{ background: levelColor(b.level) }"
+            :style="{ background: levelFill(b.level) }"
             :title="spans ? undefined : b.title"
             :aria-label="b.spoken"
           />
@@ -152,7 +152,7 @@ const first = computed(() =>
             type="button"
             class="flex-1 rounded-[2px] hover:opacity-75"
             :class="selected === b.day ? 'ring-2 ring-accent ring-offset-1 ring-offset-tile' : ''"
-            :style="{ background: levelColor(b.level) }"
+            :style="{ background: levelFill(b.level) }"
             :title="spans ? undefined : b.title"
             :aria-label="b.spoken"
             :aria-pressed="selected === b.day"

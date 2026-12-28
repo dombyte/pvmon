@@ -88,3 +88,19 @@ test('a comparison without a common day is one note, not empty tiles', async ({ 
   await expect(page.getByText(/^Keine Daten für den Vergleichszeitraum/)).toBeVisible()
   await expect(page.getByText(/^vorher /)).toHaveCount(0)
 })
+
+test('an empty report says from when there is data', async ({ page }) => {
+  await mockServer(page, site)
+  await page.route('**/api/v1/report?**', (r) => {
+    const report = reportOf(new URL(r.request().url()))
+    const total = { ...report.summary.total, pv_kwh: null, consumption_kwh: null }
+    return r.fulfill({ json: { ...report, summary: { ...report.summary, total } } })
+  })
+  const note = page.getByText('Keine Daten in diesem Zeitraum. Daten gibt es ab 01.03.2025.')
+  await page.goto('/reports?from=2025-01-01&to=2025-01-31')
+  await expect(note).toBeVisible()
+  // A period that reaches into the data gets no note.
+  await page.goto('/reports?from=2025-02-01&to=2025-03-31')
+  await expect(page.getByRole('button', { name: /^Tabelle/ })).toBeVisible()
+  await expect(note).toHaveCount(0)
+})

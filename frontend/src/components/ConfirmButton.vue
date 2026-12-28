@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useI18n } from 'vue-i18n'
 
 // A destructive action in two steps instead of a browser dialog: the first click asks,
-// the second one acts; leaving the button cancels.
-defineProps<{ label: string; disabled?: boolean }>()
+// the second one acts; leaving the button cancels. `question` names what is lost.
+defineProps<{ label: string; question: string; disabled?: boolean }>()
 const emit = defineEmits<{ confirm: [] }>()
-const { t } = useI18n()
 const asking = ref(false)
 
-function click(): void {
+/** A double-click or double tap is one decision, not two. */
+const settleMs = 500
+let askedAt = 0
+
+function click(event: MouseEvent): void {
   if (!asking.value) {
+    askedAt = event.timeStamp
     asking.value = true
     return
   }
+  if (event.timeStamp - askedAt < settleMs) return
   asking.value = false
   emit('confirm')
 }
@@ -26,8 +30,9 @@ function click(): void {
     :class="asking ? 'bg-fault font-semibold text-on-accent' : 'text-ink-2 hover:bg-well'"
     :disabled="disabled"
     @click="click"
+    @keydown.enter="(e: KeyboardEvent) => e.repeat && e.preventDefault()"
     @blur="asking = false"
   >
-    {{ asking ? t('common.confirm', { action: label }) : label }}
+    {{ asking ? question : label }}
   </button>
 </template>

@@ -84,3 +84,35 @@ test('an empty site leads to adding the first device', async ({ page }) => {
   await page.getByRole('link', { name: 'Einrichtungsassistent starten' }).click()
   await expect(page).toHaveURL(/section=devices&add=1/)
 })
+
+test('leaving asks before typed or unsaved device entries are lost', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  await page.goto('/settings?section=devices')
+  const shelly = page.getByRole('region', { name: 'shelly' })
+  const row = shelly.getByRole('button', { name: /shelly/ }).first()
+  const asked: string[] = []
+  page.on('dialog', (d) => {
+    asked.push(d.message())
+    void d.dismiss()
+  })
+  // An untouched editor closes without a question.
+  await row.click()
+  await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'false')
+  expect(asked).toEqual([])
+  await row.click()
+  await shelly.getByLabel('Adresse', { exact: true }).fill('http://10.0.0.99')
+  await row.click()
+  await expect(row).toHaveAttribute('aria-expanded', 'true')
+  await page.locator('a[href="/status"], a[href="/day"]').first().click()
+  await expect(page).toHaveURL(/section=devices/)
+  expect(asked).toEqual(Array(2).fill('Ungespeicherte Änderungen verwerfen?'))
+})
+
+test('a pasted address becomes host and port', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  await page.goto('/wizard')
+  await addInverter(page, 'http://10.0.0.20:1502/')
+  await expect(page.getByLabel('Host oder IP-Adresse')).toHaveValue('10.0.0.20')
+  await expect(page.getByLabel('Port', { exact: true })).toHaveValue('1502')
+})

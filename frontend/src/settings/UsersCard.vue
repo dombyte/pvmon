@@ -112,7 +112,11 @@ function edit(id: number): void {
             >
               {{ t('settings.users.password') }}
             </button>
-            <ConfirmButton :label="t('settings.delete')" @confirm="remove(u.id)" />
+            <ConfirmButton
+              :label="t('settings.delete')"
+              :question="t('settings.users.confirmDelete', { name: u.name })"
+              @confirm="remove(u.id)"
+            />
           </div>
           <form
             v-if="editing === u.id"

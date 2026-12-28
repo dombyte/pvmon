@@ -182,12 +182,32 @@ export function formOf(dev: DraftObject, draft: DraftObject[]): DeviceForm {
 
 /** The address a form describes. */
 function formAddress(f: DeviceForm): string {
-  if (f.transport === 'tcp') return `tcp://${f.host.trim()}:${f.port.trim() || defaultTCPPort}`
+  if (f.transport === 'tcp') {
+    const { host, port } = hostPort(f.host, f.port.trim())
+    return `tcp://${host}:${port || defaultTCPPort}`
+  }
   if (f.transport === 'rtu') return `rtu://${f.serial.trim()}`
   return f.url.trim()
 }
 
 const num = (s: string) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : s)
+
+/** How a meter reads in the wizard: its label, or its ID without one. */
+export const meterName = (m: DraftObject) =>
+  typeof m.body.label === 'string' && m.body.label ? m.body.label : m.id
+
+/** Host and port of a pasted address: "http://10.0.0.5:502/x" is a host and a port. */
+export function hostPort(host: string, port: string): { host: string; port: string } {
+  const bare = host
+    .trim()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, '')
+    .replace(/[/?#].*$/, '')
+    .replace(/^.*@/, '')
+    .replace(/(?<!:):$/, '')
+  // A bare IPv6 address has colons of its own; only "[…]:n" carries a port there.
+  const m = /^([^:]*|\[.*\]):(\d+)$/.exec(bare)
+  return m ? { host: m[1]!, port: m[2]! } : { host: bare, port }
+}
 
 /**
  * The objects a form writes: the device, plus a connection for a serial port nobody uses
@@ -525,7 +545,7 @@ export function balance(
     if (!counted) continue
     const p = power(m)
     if (p === null) {
-      out.missing.push(m.id)
+      out.missing.push(meterName(m))
       continue
     }
     if (role === 'pv') out.pv += p

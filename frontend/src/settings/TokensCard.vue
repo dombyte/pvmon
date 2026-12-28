@@ -94,7 +94,9 @@ async function copy(): Promise<void> {
           </span>
           <ConfirmButton
             class="ml-auto"
-            :label="t('settings.tokens.revoke')" @confirm="revoke(k.id)"
+            :label="t('settings.tokens.revoke')"
+            :question="t('settings.tokens.confirmRevoke', { name: k.name })"
+            @confirm="revoke(k.id)"
           />
         </li>
       </ul>

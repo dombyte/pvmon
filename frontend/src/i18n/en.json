@@ -72,7 +72,6 @@
   "common": {
     "done": "Done",
     "close": "Close",
-    "confirm": "{action} – sure?",
     "loading": "Loading"
   },
   "overview": {
@@ -258,7 +257,8 @@
     },
     "channels": "Readings",
     "meter": "Meter",
-    "emptyChannels": "Without a value"
+    "emptyChannels": "Without a value",
+    "pollDuration": "Poll duration"
   },
   "status": {
     "subtitle": "Worst state per device and day, last {n} days. A day opens the messages of the device.",
@@ -359,7 +359,9 @@
     "export": "Export",
     "comparedTo": "compared with",
     "before": "before {value}",
-    "noCompareData": "No data for the compared period {range}."
+    "noCompareData": "No data for the compared period {range}.",
+    "beforeData": "No data in this period. Data starts {date}.",
+    "noData": "No data yet. A report covers finished days only."
   },
   "date": {
     "prevMonth": "Previous month",
@@ -417,7 +419,9 @@
       "retention": "Keep data for",
       "backupInterval": "Backup interval",
       "maxBackups": "Backups to keep",
-      "intervalHint": "Applies to every device without its own value."
+      "intervalHint": "Applies to every device without its own value.",
+      "retentionHint": "Older data is deleted permanently. Only lifetime totals remain.",
+      "retentionConfirm": "Delete data before {date}"
     },
     "objects": {
       "file": "config.yaml",
@@ -434,7 +438,8 @@
       "last": "The last user cannot be deleted.",
       "add": "Add user",
       "addSubmit": "Add",
-      "taken": "The name is already taken."
+      "taken": "The name is already taken.",
+      "confirmDelete": "Delete user “{name}”?"
     },
     "tokens": {
       "title": "API tokens",
@@ -451,7 +456,8 @@
       "add": "New token",
       "name": "Name",
       "expiry": "Expires after",
-      "create": "Create"
+      "create": "Create",
+      "confirmRevoke": "Revoke token “{name}”?"
     },
     "audit": {
       "title": "Audit log (30 days)",
@@ -485,7 +491,8 @@
     },
     "devices": {
       "count": "{n} device | {n} devices",
-      "remove": "Remove device"
+      "remove": "Remove device",
+      "confirmRemove": "Remove device “{name}”?"
     },
     "app": {
       "notifications": "Fault notifications",
@@ -535,7 +542,7 @@
       "id": "Device ID",
       "idHint": "Stable name in the configuration",
       "interval": "Poll interval",
-      "update": "Apply",
+      "update": "Add to changes",
       "tcpHelp": "Device on the network",
       "rtuHelp": "Cable on RS485 or USB",
       "httpHelp": "Web interface on the network",
@@ -566,7 +573,8 @@
       "category": "Category",
       "parent": "Inside",
       "kwp": "Peak power (kWp)",
-      "capacity": "Capacity (kWh)"
+      "capacity": "Capacity (kWh)",
+      "title": "Assignment and sizes"
     },
     "check": {
       "intro": "Every device is read once more. Do the values match what you see on the devices?",
@@ -595,7 +603,10 @@
       "submit": "Save configuration",
       "done": "Saved and applied.",
       "pending": "Unsaved changes",
-      "discard": "Discard changes"
+      "discard": "Discard changes",
+      "leave": "Discard the unsaved changes?",
+      "review": "Review and save",
+      "typed": "The open device has entries that are not added to the changes. Saving leaves them out."
     },
     "add": {
       "profile": "Device",

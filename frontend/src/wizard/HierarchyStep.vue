@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import FieldSelect from './FieldSelect.vue'
 import TextField from '@/components/TextField.vue'
-import type { DraftObject } from './draft'
+import { meterName, type DraftObject } from './draft'
 import { categories, useRoleLabel } from './roles'
 import { useWizard } from './state'
 
@@ -36,13 +36,13 @@ function parents(m: DraftObject) {
     )
     return [
       { value: '', label: t('wizard.hierarchy.topLevel') },
-      ...totals.map((o) => ({ value: o.id, label: o.id })),
+      ...totals.map((o) => ({ value: o.id, label: meterName(o) })),
     ]
   }
   const others = meters.value.filter((o) => w.roleOf(o) === 'consumer' && o.id !== m.id)
   return [
     { value: 'site', label: t('wizard.hierarchy.site') },
-    ...others.map((o) => ({ value: o.id, label: o.id })),
+    ...others.map((o) => ({ value: o.id, label: meterName(o) })),
   ]
 }
 
@@ -69,6 +69,7 @@ function kWh(v: unknown): string {
 
 <template>
   <div class="flex flex-col gap-4">
+    <h3 class="text-sm font-semibold">{{ t('wizard.hierarchy.title') }}</h3>
     <p class="text-sm text-ink-2">{{ t('wizard.hierarchy.intro') }}</p>
     <p v-if="shown.length === 0" class="text-sm">
       {{ t('wizard.hierarchy.none') }}
@@ -81,7 +82,7 @@ function kWh(v: unknown): string {
       >
         <span class="flex min-h-11 flex-col justify-center">
           <span class="flex items-center gap-1 font-medium">
-            <Lock v-if="m.locked" :size="12" aria-hidden="true" />{{ m.id }}
+            <Lock v-if="m.locked" :size="12" aria-hidden="true" />{{ meterName(m) }}
           </span>
           <span class="text-xs text-ink-2">{{ role(w.roleOf(m)) }} · {{ m.body.device }}</span>
         </span>

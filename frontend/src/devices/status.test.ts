@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StatusEvent, StatusLevel } from '@/api/types'
-import { dayLevels, daySpans, levelColor, newest, registerDays, statusDays, worst } from './status'
+import { dayLevels, daySpans, levelColor, levelFill, newest, registerDays, statusDays, worst } from './status'
 
 const h = 3_600_000
 
@@ -91,5 +91,13 @@ describe('the repeated hour of the autumn change', () => {
     const later = { at: '2026-10-25T02:10:00+01:00', level: 'ok' as const }
     const earlier = { at: '2026-10-25T02:50:00+02:00', level: 'fault' as const }
     expect(newest([later, earlier])).toBe(later)
+  })
+})
+
+describe('levelFill', () => {
+  it('tells warning and fault from each other and from OK without colour', () => {
+    expect(levelFill('ok')).toBe(levelColor('ok'))
+    expect(levelFill('notice')).toMatch(/^repeating-linear-gradient\(45deg/)
+    expect(levelFill('fault')).toMatch(/^repeating-linear-gradient\(0deg/)
   })
 })

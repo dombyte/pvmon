@@ -72,7 +72,6 @@
   "common": {
     "done": "Fertig",
     "close": "Schließen",
-    "confirm": "{action} – sicher?",
     "loading": "Wird geladen"
   },
   "overview": {
@@ -258,7 +257,8 @@
     },
     "channels": "Messwerte",
     "meter": "Zähler",
-    "emptyChannels": "Ohne Wert"
+    "emptyChannels": "Ohne Wert",
+    "pollDuration": "Abfragedauer"
   },
   "status": {
     "subtitle": "Schlechtester Zustand je Gerät und Tag, letzte {n} Tage. Ein Tag öffnet die Meldungen des Geräts.",
@@ -359,7 +359,9 @@
     "export": "Exportieren",
     "comparedTo": "verglichen mit",
     "before": "vorher {value}",
-    "noCompareData": "Keine Daten für den Vergleichszeitraum {range}."
+    "noCompareData": "Keine Daten für den Vergleichszeitraum {range}.",
+    "beforeData": "Keine Daten in diesem Zeitraum. Daten gibt es ab {date}.",
+    "noData": "Noch keine Daten. Ein Bericht umfasst nur abgeschlossene Tage."
   },
   "date": {
     "prevMonth": "Vorheriger Monat",
@@ -417,7 +419,9 @@
       "retention": "Daten aufbewahren",
       "backupInterval": "Backup-Intervall",
       "maxBackups": "Aufbewahrte Backups",
-      "intervalHint": "Gilt für jedes Gerät ohne eigenen Wert."
+      "intervalHint": "Gilt für jedes Gerät ohne eigenen Wert.",
+      "retentionHint": "Ältere Daten werden endgültig gelöscht. Nur die Gesamtsummen bleiben.",
+      "retentionConfirm": "Daten vor dem {date} löschen"
     },
     "objects": {
       "file": "config.yaml",
@@ -434,7 +438,8 @@
       "last": "Der letzte Benutzer kann nicht gelöscht werden.",
       "add": "Benutzer hinzufügen",
       "addSubmit": "Hinzufügen",
-      "taken": "Der Name ist schon vergeben."
+      "taken": "Der Name ist schon vergeben.",
+      "confirmDelete": "Benutzer „{name}“ löschen?"
     },
     "tokens": {
       "title": "API-Tokens",
@@ -451,7 +456,8 @@
       "add": "Neuer Token",
       "name": "Name",
       "expiry": "Läuft ab nach",
-      "create": "Erstellen"
+      "create": "Erstellen",
+      "confirmRevoke": "Token „{name}“ widerrufen?"
     },
     "audit": {
       "title": "Audit-Log (30 Tage)",
@@ -485,7 +491,8 @@
     },
     "devices": {
       "count": "{n} Gerät | {n} Geräte",
-      "remove": "Gerät entfernen"
+      "remove": "Gerät entfernen",
+      "confirmRemove": "Gerät „{name}“ entfernen?"
     },
     "app": {
       "notifications": "Benachrichtigung bei Störungen",
@@ -535,7 +542,7 @@
       "id": "Geräte-ID",
       "idHint": "Fester Name in der Konfiguration",
       "interval": "Abfrageintervall",
-      "update": "Übernehmen",
+      "update": "Vormerken",
       "tcpHelp": "Gerät hängt im Netzwerk",
       "rtuHelp": "Kabel an RS485 oder USB",
       "httpHelp": "Web-Schnittstelle im Netzwerk",
@@ -566,7 +573,8 @@
       "category": "Kategorie",
       "parent": "Enthalten in",
       "kwp": "Spitzenleistung (kWp)",
-      "capacity": "Kapazität (kWh)"
+      "capacity": "Kapazität (kWh)",
+      "title": "Zuordnung und Größen"
     },
     "check": {
       "intro": "Jedes Gerät wird noch einmal gelesen. Passen die Werte zu dem, was die Geräte selbst anzeigen?",
@@ -595,7 +603,10 @@
       "submit": "Konfiguration speichern",
       "done": "Gespeichert und übernommen.",
       "pending": "Ungespeicherte Änderungen",
-      "discard": "Änderungen verwerfen"
+      "discard": "Änderungen verwerfen",
+      "leave": "Ungespeicherte Änderungen verwerfen?",
+      "review": "Prüfen und speichern",
+      "typed": "Im geöffneten Gerät sind Eingaben noch nicht vorgemerkt und werden nicht gespeichert."
     },
     "add": {
       "profile": "Gerät",
