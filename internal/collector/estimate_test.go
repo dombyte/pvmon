@@ -51,7 +51,8 @@ func (l *load) words(now time.Time) map[int]uint16 {
 		l.wh += p * now.Sub(l.last).Hours()
 	}
 	l.last = now
-	return map[int]uint16{100: uint16(l.power(now)), 101: uint16(math.Floor(l.wh / 100))}
+	// 104/105: the grid power, idle.
+	return map[int]uint16{100: uint16(l.power(now)), 101: uint16(math.Floor(l.wh / 100)), 104: 0, 105: 0}
 }
 
 // coarseRun polls the load and fails in (failFrom, failTo]; the device runs on meanwhile.
@@ -123,6 +124,10 @@ func TestClockCorrectedForward(t *testing.T) {
 	require.NoError(t, c.Stop())
 	tot := r.e.total(t, "backup", "energy_in", boot, minutes(90))
 	assert.InDelta(t, 8200, tot.Wh, 500, "20 + 40 + 10 + 2 + 10 min at 6 kW")
+	// The correction is no time of the history recorded before the clock went wrong.
+	assert.Zero(t, r.slot(t, 0).Flags, "counter")
+	grid := r.e.total(t, "grid", "energy_in", moreStart, minutes(15))
+	assert.Zero(t, grid.Flags&(storage.FlagGap|storage.FlagUnplaced), "power only")
 }
 
 // TestBookingWaitsForTheClock: the board boots shortly after the last reading and gets the
