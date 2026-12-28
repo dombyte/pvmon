@@ -413,7 +413,7 @@ func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
 // jump holds an implausible value; a confirmed one starts over without a peak.
 func (d *Daily) jump(v float64, at time.Time) Delta {
 	out := d.hold(v, at)
-	if out.Event == EventJump {
+	if !out.Held {
 		d.peak = 0
 	}
 	return out
@@ -427,7 +427,7 @@ func (d *Daily) afterReset(v float64, at time.Time, gap bool) Delta {
 		// The reset is confirmed: this member books it at a later poll (due), or not at
 		// all when the value persists and becomes the base.
 		out := d.jump(v, at)
-		d.due = out.Event != EventJump
+		d.due = out.Held
 		d.fell = d.fell && d.due
 		return out
 	}

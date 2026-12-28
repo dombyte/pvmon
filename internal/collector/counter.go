@@ -72,12 +72,14 @@ type guard struct {
 	base *reading
 	held *reading  // implausible jump waiting for confirmation
 	seen time.Time // last reading that was not held: the glitch guard counts from there
+	// restored: base is from before a restart and no reading was accepted since.
+	restored bool
 }
 
 func newGuard(cfg CounterConfig, base *float64, at time.Time) guard {
 	g := guard{cfg: cfg, seen: at}
 	if base != nil {
-		g.base = &reading{v: *base, at: at}
+		g.base, g.restored = &reading{v: *base, at: at}, true
 	}
 	return g
 }
@@ -94,18 +96,23 @@ func (g *guard) Base() (*float64, time.Time) {
 // seeing remembers when the counter was last read without holding the value.
 func (g *guard) seeing(d Delta, at time.Time) Delta {
 	if !d.Held {
-		g.seen = at
+		g.seen, g.restored = at, false
 	}
 	return d
 }
 
 // hold keeps an implausible jump out of the books. When the next reading is consistent
 // with the held one, the jump is real: it becomes the new base without energy (e.g. after
-// a transient all-zero read).
+// a transient all-zero read). After a restart the server clock can be wrong (no battery
+// clock), so the time since the base is unknown: what a day can produce is booked.
 func (g *guard) hold(v float64, at time.Time) Delta {
 	if h := g.held; h != nil && v >= h.v && g.cfg.plausible(v-h.v, at.Sub(h.at), v) {
+		out := Delta{Event: EventJump}
+		if wh := v - g.base.v; g.restored && g.cfg.plausible(wh, ResetOverdue, v) {
+			out = Delta{Wh: wh}
+		}
 		g.base, g.held = &reading{v, at}, nil
-		return Delta{Event: EventJump}
+		return out
 	}
 	g.held = &reading{v, at}
 	return Delta{Held: true}
