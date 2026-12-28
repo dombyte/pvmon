@@ -68,7 +68,8 @@ export function useChart(
   type Pointer = { offsetX: number; offsetY: number }
   function indexAt(c: EChartsType, e: Pointer): number | null {
     const pt = [e.offsetX, e.offsetY]
-    if (!c.containPixel('grid', pt)) return null
+    // A chart without data yet has no grid to ask.
+    if (!drawn || !c.containPixel('grid', pt)) return null
     const [index] = c.convertFromPixel({ seriesIndex: 0 }, pt) as number[]
     return index !== undefined && index >= 0 ? Math.round(index) : null
   }
@@ -86,7 +87,7 @@ export function useChart(
   }
   /** Crosshair and tooltip at a category, by position: it works without a value there. */
   function showAt(index: number | null): void {
-    if (!chart) return
+    if (!chart || !drawn) return
     if (index === null) return chart.dispatchAction({ type: 'hideTip' })
     const x = chart.convertToPixel({ xAxisIndex: 0 }, index)
     chart.dispatchAction({ type: 'showTip', x, y: chart.getHeight() / 2 })
