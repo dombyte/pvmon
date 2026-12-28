@@ -179,8 +179,16 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 		}
 		name := collectorPrefix + strings.Join(conn.Devices, "+")
 		r.sup.Set(name, collectorFactory(o, conn, r.collectorDeps(), &r.buses),
-			graceIntervals*longestInterval(s, conn))
+			collectorGrace(s, conn))
 	}
+}
+
+// minCollectorGrace covers the loop blocked on the database: a flush and a status write,
+// 5 s each, on a slow disk. A restart there drops the buckets in memory.
+const minCollectorGrace = 30 * time.Second
+
+func collectorGrace(s *site.Site, c *site.Connection) time.Duration {
+	return max(graceIntervals*longestInterval(s, c), minCollectorGrace)
 }
 
 // dropCollectors removes every collector.

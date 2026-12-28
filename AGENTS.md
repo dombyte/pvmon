@@ -224,7 +224,7 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
 - There is no `Restart()` method. No component restarts another component. A restart is Stop, then factory, then Start.
 - A config change (`config_rev`) rebuilds the affected collectors in the same way.
 - A component beats from its **loop**, not only after work. The reconnect loop beats on every attempt and while in backoff.
-- The healthy grace is 5 × the longest device interval of that component.
+- The healthy grace is 5 × the longest device interval of that component. A collector gets at least 30 s.
 - The collector handles ordinary failures internally as `Recovering`. Examples are a device timeout, a read error and a lost connection. It uses the transport recovery of SPEC.md section 4 (immediate reconnect, backoff 1 s → 30 s). Such failures never count as restarts.
 - A failed bucket write is not fatal, because a restart loses the data in memory. The collector keeps the data, writes it again and is `recovering` until then.
 - The restart budget is 3 per component. Restarts are at least one sweep apart. The counter resets only after a restarted instance kept beating for the healthy grace.

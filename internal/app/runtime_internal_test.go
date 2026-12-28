@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 
@@ -22,4 +23,16 @@ func TestSiteChangedByAnEditedProfile(t *testing.T) {
 	}
 	assert.False(t, siteChanged(loaded("x"), loaded("x")))
 	assert.True(t, siteChanged(loaded("x"), loaded("y")))
+}
+
+// A fast poller must not be restarted for one slow database write: a flush and a status
+// write may each take 5 s.
+func TestCollectorGraceHasAFloor(t *testing.T) {
+	t.Parallel()
+	s := &site.Site{Devices: map[string]*site.Device{
+		"fast": {Interval: time.Second}, "slow": {Interval: time.Minute},
+	}}
+	assert.Equal(t, 30*time.Second, collectorGrace(s, &site.Connection{Devices: []string{"fast"}}))
+	assert.Equal(t, 5*time.Minute,
+		collectorGrace(s, &site.Connection{Devices: []string{"fast", "slow"}}))
 }
