@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { X } from "@lucide/vue";
 import { formatPower, type Lang } from "@/format";
 import type { SiteModel } from "@/api/types";
-import SheetDone from "@/components/SheetDone.vue";
-import SheetHandle from "@/components/SheetHandle.vue";
+import Sheet from "@/components/Sheet.vue";
 import { useLayout } from "@/layout/mode";
 import { directed, meterLabel, type Lookup, type RolePower } from "./power";
 
@@ -18,13 +16,13 @@ const props = defineProps<{
 const emit = defineEmits<{ close: [] }>();
 const { t, locale } = useI18n();
 const { phone } = useLayout();
-const dialog = ref<HTMLDialogElement | null>(null);
+const dialog = ref<InstanceType<typeof Sheet> | null>(null);
 
 watch(
   () => props.node,
   (n) => {
-    if (n && !dialog.value?.open) dialog.value?.showModal();
-    if (!n && dialog.value?.open) dialog.value.close();
+    if (n) dialog.value?.show();
+    else dialog.value?.close();
   },
 );
 
@@ -54,30 +52,14 @@ const dirText = computed(() => ({
 </script>
 
 <template>
-  <!-- autofocus: opening by tap must not put a focus ring on the close button. -->
-  <dialog
+  <Sheet
     ref="dialog"
-    autofocus
-    tabindex="-1"
-    class="sheet glass p-0 text-ink"
-    :class="phone ? 'bottom-sheet' : 'm-auto w-[min(26rem,calc(100%-2rem))] rounded-card'"
+    :label="label"
+    :bottom="phone"
+    :class="phone ? '' : 'm-auto w-[min(26rem,calc(100%-2rem))]'"
     @close="emit('close')"
-    @click.self="dialog?.close()"
   >
-    <SheetHandle v-if="phone" />
-    <div v-if="node" class="flex flex-col gap-3 p-5">
-      <div class="flex items-center justify-between gap-3">
-        <h2 class="text-base font-semibold">{{ label }}</h2>
-        <button
-          v-if="!phone"
-          type="button"
-          class="grid size-11 place-items-center rounded-control hover:bg-well"
-          :aria-label="t('common.close')"
-          @click="dialog?.close()"
-        >
-          <X :size="18" aria-hidden="true" />
-        </button>
-      </div>
+    <div v-if="node">
       <dl class="flex flex-col">
         <div
           class="flex justify-between border-b border-line py-2 font-semibold"
@@ -96,13 +78,6 @@ const dirText = computed(() => ({
           </dd>
         </div>
       </dl>
-      <SheetDone v-if="phone" @click="dialog?.close()" />
     </div>
-  </dialog>
+  </Sheet>
 </template>
-
-<style scoped>
-.sheet::backdrop {
-  background: rgb(0 0 0 / 0.3);
-}
-</style>

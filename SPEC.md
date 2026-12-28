@@ -1104,7 +1104,7 @@ defineWidget({
 - A tap on a bar segment opens the breakdown of that item, like its list entry.
 - The height is fixed. Each list keeps room for every item that it can ever show (battery and grid in both rows, widest value). The card therefore never changes height with the live values, and nothing below it moves.
 - The title is a toggle (`aria-expanded`, chevron) that folds the card to the bars. The lists slide away. The total, the row titles "From" and "To" and the SoC stay. A second tap unfolds the card. Nothing else folds the card. The browser remembers the choice.
-- A breakdown dialog takes the focus itself. When the user opens it by tap, it shows no focus ring.
+- A dialog takes the focus itself. When the user opens it by tap, no button in it shows a focus ring.
 
 ### 11.7 Charts (ECharts)
 

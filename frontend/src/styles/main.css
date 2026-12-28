@@ -180,7 +180,7 @@ dialog.bottom-sheet.bottom-sheet {
   border-radius: 28px 28px 0 0;
   padding-bottom: var(--safe-bottom);
 }
-dialog.bottom-sheet::backdrop {
+dialog::backdrop {
   background: rgb(0 0 0 / 0.3);
 }
 

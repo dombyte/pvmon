@@ -283,3 +283,18 @@ for (const path of ['/', '/day?date=2026-11-18', 'more', 'banner']) {
     await expect(page).toHaveScreenshot(`notch-${path === '/' ? 'overview' : path.replace(/^\//, '').replace(/[?=&]+/g, '-')}.png`)
   })
 }
+
+// Some phone browsers ring the button a dialog focuses by itself: the dialog takes the focus.
+test('an opened dialog takes the focus itself', async ({ page }) => {
+  await mockServer(page, setups.r4!)
+  await page.goto('/reports?from=2026-10-01&to=2026-10-31')
+  const phone = test.info().project.name === 'phone'
+  await page.getByRole('button', { name: /Datenqualität/ }).click()
+  const quality = page.getByRole('dialog', { name: 'Datenqualität' })
+  await expect(quality).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(quality).toHaveCount(0)
+  if (phone) await page.getByRole('button', { name: /Letzter Monat/ }).click()
+  await page.getByRole('button', { name: /^Zeitraum:/ }).click()
+  await expect(page.getByRole('dialog', { name: 'Zeitraum' }).last()).toBeFocused()
+})
