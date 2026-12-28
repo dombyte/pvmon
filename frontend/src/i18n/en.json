@@ -505,7 +505,9 @@
       "notificationsBlocked": "The browser blocks notifications for this site.",
       "language": "Language",
       "theme": "Theme",
-      "account": "Account"
+      "account": "Account",
+      "appearance": "Appearance and language",
+      "about": "Version and login"
     },
     "syslog": {
       "title": "System log",

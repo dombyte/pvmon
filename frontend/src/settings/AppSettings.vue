@@ -40,7 +40,7 @@ const resultText = (r: Exclude<CheckResult, 'available'>) =>
 </script>
 
 <template>
-  <Card :title="t('settings.areas.app')">
+  <Card :title="t('settings.app.appearance')">
     <div class="flex min-h-13 items-center justify-between gap-3">
       <span>{{ t('settings.app.language') }}</span>
       <LanguageSelect />
@@ -64,7 +64,9 @@ const resultText = (r: Exclude<CheckResult, 'available'>) =>
     <p v-if="permission === 'denied'" class="pb-2 text-sm text-ink-2" role="status">
       {{ t('settings.app.notificationsBlocked') }}
     </p>
-    <div class="flex min-h-13 items-center justify-between gap-3 border-t border-line">
+  </Card>
+  <Card :title="t('settings.app.about')">
+    <div class="flex min-h-13 items-center justify-between gap-3">
       <span>{{ t('sidebar.version', { version: builtVersion }) }}</span>
       <button
         type="button"

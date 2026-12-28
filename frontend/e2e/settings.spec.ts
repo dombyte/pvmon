@@ -103,7 +103,7 @@ test('admin pages need a login', async ({ page }) => {
   await mockServer(page, site)
   // The settings themselves only offer what belongs to this browser.
   await page.goto('/settings?section=app')
-  await expect(page.getByRole('heading', { name: 'App', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Darstellung und Sprache' })).toBeVisible()
   await expect(page.getByRole('link', { name: /^Anlage/ })).toHaveCount(0)
   await page.goto('/settings?section=plant')
   await expect(page).toHaveURL(/\/login\?next=\/settings(\?|%3F)section(=|%3D)plant$/)

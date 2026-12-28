@@ -140,8 +140,9 @@ async function save(): Promise<void> {
 <template>
   <Card :title="title">
     <!-- A held Enter repeats: it must not answer the second click. -->
+    <!-- Fields stand beside each other when the card is wide enough. -->
     <form
-      class="flex flex-col gap-5"
+      class="grid grid-cols-[repeat(auto-fit,minmax(min(18rem,100%),1fr))] items-start gap-5"
       @submit.prevent="save"
       @keydown.enter="(e: KeyboardEvent) => e.repeat && e.preventDefault()"
     >
@@ -182,7 +183,7 @@ async function save(): Promise<void> {
           @update:model-value="text(f.key).set"
         />
       </template>
-      <div class="flex flex-wrap items-center gap-3 border-t border-line pt-3">
+      <div class="col-span-full flex flex-wrap items-center gap-3 border-t border-line pt-3">
         <button
           type="submit"
           class="min-h-11 rounded-full px-4 font-semibold text-on-accent disabled:opacity-60"

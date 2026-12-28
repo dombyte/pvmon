@@ -168,6 +168,10 @@ body {
 .seg > button {
   border-radius: 999px;
 }
+/* A track that may take two lines keeps round corners, not a pill. */
+.seg.wraps {
+  border-radius: 22px;
+}
 .seg > .toggle-on {
   background: var(--card-solid);
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);

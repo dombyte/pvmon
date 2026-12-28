@@ -505,7 +505,9 @@
       "notificationsBlocked": "Der Browser blockiert Benachrichtigungen für diese Seite.",
       "language": "Sprache",
       "theme": "Darstellung",
-      "account": "Konto"
+      "account": "Konto",
+      "appearance": "Darstellung und Sprache",
+      "about": "Version und Anmeldung"
     },
     "syslog": {
       "title": "Systemlog",
