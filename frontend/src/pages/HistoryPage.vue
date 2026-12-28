@@ -205,7 +205,7 @@ const tiles = computed(() => {
     />
     <div
       v-if="range && site.model"
-      class="grid grid-cols-1 gap-4 min-[1280px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+      class="grid grid-cols-1 gap-4 min-[1280px]:grid-cols-[minmax(0,1fr)_clamp(18rem,32%,23rem)]"
     >
       <Card class="flex min-w-0 flex-col">
         <SeriesChips

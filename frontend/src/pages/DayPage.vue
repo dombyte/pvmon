@@ -34,7 +34,7 @@ const site = useSiteStore()
 const route = useRoute()
 const router = useRouter()
 
-const { mode, phone } = useLayout()
+const { mode } = useLayout()
 const today = useToday(() => site.model?.tz)
 /** The date from ?date=, never after today; today without a valid one. */
 const date = computed(() => {
@@ -296,39 +296,37 @@ const summary = computed(() =>
       :soc="soc"
       :summary="summary"
     />
-    <!-- Above the grid, so both columns start level. -->
-    <SeriesChips
-      v-if="site.model && date && view === 'power' && !phone"
-      :chips="chipViews"
-      @toggle="toggle($event as Chip)"
-      @split="toggleSplit"
-    />
     <!-- Kept mounted: its charts share one crosshair group. -->
     <div
       v-show="view === 'power'"
       v-if="site.model && date"
-      class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+      class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1fr)_clamp(18rem,32%,23rem)]"
     >
-      <div class="flex min-w-0 flex-col gap-4">
-        <Card class="flex min-h-80 flex-1 flex-col">
-          <p v-if="p.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
-          <div class="flex items-baseline justify-between">
-            <h2 class="font-semibold">{{ t('day.powerTitle') }}</h2>
-            <span class="text-xs text-ink-2">{{ t('day.powerUnit') }}</span>
-          </div>
-          <!-- The power chart takes the height the summary card leaves. -->
-          <div class="relative mt-2 min-h-64 flex-1">
-            <div ref="powerEl" class="absolute inset-0" role="img" :aria-label="summary" />
-          </div>
-        </Card>
-        <Card v-if="hasGrid" v-show="vis.grid">
+      <!-- One card for the three charts, the toggles on top as in the history. -->
+      <Card class="flex min-w-0 flex-col">
+        <SeriesChips
+          class="mb-4"
+          :chips="chipViews"
+          @toggle="toggle($event as Chip)"
+          @split="toggleSplit"
+        />
+        <p v-if="p.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
+        <div class="flex items-baseline justify-between gap-2">
+          <h2 class="font-semibold">{{ t('day.powerTitle') }}</h2>
+          <span class="text-xs text-ink-2">{{ t('day.powerUnit') }}</span>
+        </div>
+        <!-- The power chart takes the height the summary card leaves. -->
+        <div class="relative mt-2 min-h-64 flex-1">
+          <div ref="powerEl" class="absolute inset-0" role="img" :aria-label="summary" />
+        </div>
+        <div v-if="hasGrid" v-show="vis.grid" class="mt-4 border-t border-line pt-4">
           <div class="flex items-baseline justify-between gap-2">
             <h2 class="font-semibold">{{ t('day.gridTitle') }}</h2>
             <span class="text-xs text-ink-2">{{ t('day.gridUnit') }}</span>
           </div>
           <div ref="gridEl" class="mt-2 h-40 w-full" role="img" :aria-label="t('day.gridTitle')" />
-        </Card>
-        <Card v-if="hasBattery" v-show="vis.battery">
+        </div>
+        <div v-if="hasBattery" v-show="vis.battery" class="mt-4 border-t border-line pt-4">
           <div class="flex items-baseline justify-between gap-2">
             <h2 class="font-semibold">{{ t('day.batteryTitle') }}</h2>
             <span class="text-xs text-ink-2">
@@ -341,17 +339,11 @@ const summary = computed(() =>
             role="img"
             :aria-label="t('day.batteryTitle')"
           />
-        </Card>
-        <SeriesChips
-          v-if="phone"
-          :chips="chipViews"
-          @toggle="toggle($event as Chip)"
-          @split="toggleSplit"
-        />
-        <p class="text-xs text-ink-2">
+        </div>
+        <p class="mt-2 text-xs text-ink-2">
           {{ mode === 'desktop' ? t('day.hint') : t('day.hintTouch') }}
         </p>
-      </div>
+      </Card>
       <Card :title="t('day.sum', { date: short })">
         <dl class="flex flex-col">
           <div

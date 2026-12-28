@@ -148,9 +148,9 @@ const facts = computed(() => {
     <div class="grid grid-cols-2 gap-3 min-[1024px]:grid-cols-4">
       <StatTile v-for="tile in tiles" :key="tile.label" v-bind="tile" />
     </div>
-    <!-- Two rows with the same columns: the curve beside its split, hours beside facts. -->
-    <div class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <Card class="min-w-0" :class="totals && from ? '' : 'col-span-full'">
+    <!-- One card for the charts and one beside it, as in the power view. -->
+    <div class="grid grid-cols-1 gap-4 min-[1024px]:grid-cols-[minmax(0,1fr)_clamp(18rem,32%,23rem)]">
+      <Card class="min-w-0">
         <p v-if="curve.failed.value" class="text-sm text-ink-2">{{ t('errors.unknown') }}</p>
         <div class="flex items-baseline justify-between gap-2">
           <h2 class="font-semibold">{{ t('day.cumulativeTitle') }}</h2>
@@ -164,27 +164,26 @@ const facts = computed(() => {
         </ul>
         <div ref="curveEl" class="mt-2 h-64 w-full" role="img" :aria-label="summary" />
         <p v-if="gap" class="mt-2 text-xs text-ink-2">{{ t('day.cumulativeGap', { time: gap }) }}</p>
-      </Card>
-      <Card v-if="totals && from" class="min-w-0">
-        <div class="flex flex-col gap-5">
-          <DaySplit :title="t('day.from')" :total="totals.consumption" :parts="from" :lang="lang" />
-          <DaySplit v-if="to" :title="t('day.to')" :total="totals.pv" :parts="to" :lang="lang" />
+        <div class="mt-4 border-t border-line pt-4">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="font-semibold">{{ t('day.hourlyTitle') }}</h2>
+            <ul class="flex gap-x-4 text-xs text-ink-2">
+              <li v-for="p in from ?? []" :key="p.name" class="flex items-center gap-1.5">
+                <span class="size-2 rounded-full" :style="{ background: `var(--${p.token})` }" />
+                {{ p.name }}
+              </li>
+              <li>kWh</li>
+            </ul>
+          </div>
+          <div ref="hourEl" class="mt-2 h-44 w-full" role="img" :aria-label="t('day.hourlyTitle')" />
         </div>
       </Card>
       <Card class="min-w-0">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 class="font-semibold">{{ t('day.hourlyTitle') }}</h2>
-          <ul class="flex gap-x-4 text-xs text-ink-2">
-            <li v-for="p in from ?? []" :key="p.name" class="flex items-center gap-1.5">
-              <span class="size-2 rounded-full" :style="{ background: `var(--${p.token})` }" />
-              {{ p.name }}
-            </li>
-            <li>kWh</li>
-          </ul>
+        <div v-if="totals && from" class="mb-4 flex flex-col gap-5 border-b border-line pb-4">
+          <DaySplit :title="t('day.from')" :total="totals.consumption" :parts="from" :lang="lang" />
+          <DaySplit v-if="to" :title="t('day.to')" :total="totals.pv" :parts="to" :lang="lang" />
         </div>
-        <div ref="hourEl" class="mt-2 h-44 w-full" role="img" :aria-label="t('day.hourlyTitle')" />
-      </Card>
-      <Card :title="t('day.facts')">
+        <h2 class="mb-3 text-lg font-semibold">{{ t('day.facts') }}</h2>
         <dl class="flex flex-col text-sm">
           <div
             v-for="f in facts"

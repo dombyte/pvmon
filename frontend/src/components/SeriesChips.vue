@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The series toggles of a chart: above it on desktop, below it on phones (spec 11.7).
+// The series toggles of a chart: above it (spec 11.7).
 import { Group, Ungroup } from '@lucide/vue'
 
 export interface SeriesChip {
