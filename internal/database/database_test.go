@@ -240,7 +240,7 @@ func TestVerify(t *testing.T) {
 	require.ErrorIs(t, Verify(context.Background(), filepath.Join(t.TempDir(), "x", "y.db")),
 		ErrBackupInvalid)
 	require.NoError(t, removeBackup(filepath.Join(t.TempDir(), "gone")))
-	require.Error(t, Prune("[", 1, ""))
+	require.Error(t, Prune(bad, 1, ""), "not a directory")
 }
 
 func TestParseMigrations(t *testing.T) {
@@ -300,4 +300,18 @@ func TestBackupAfterClockWasAhead(t *testing.T) {
 	path, err := Backup(ctx, db, s, now)
 	require.NoError(t, err)
 	assert.FileExists(t, path)
+}
+
+func TestListTakesADirectoryNameLiterally(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "pv[1]")
+	list, err := List(dir)
+	require.NoError(t, err)
+	assert.Empty(t, list)
+	require.NoError(t, os.MkdirAll(dir, 0o750))
+	path := filepath.Join(dir, "pvmon-20261119-120000.000.db")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	list, err = List(dir)
+	require.NoError(t, err)
+	assert.Equal(t, []string{path}, list)
 }
