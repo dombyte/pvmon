@@ -3,6 +3,7 @@ package collector_test
 import (
 	"context"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -132,19 +133,23 @@ func TestNettingPowerKeepsEnergyAcrossInterruptions(t *testing.T) {
 // looks like a clock that was corrected forward. The counters keep the energy either way.
 func TestSuspendLosesNoEnergy(t *testing.T) {
 	t.Parallel()
+	// Without max_power no step is held, which would hide what the netting itself does.
+	unguarded := strings.Replace(profHead, "max_power: 20000\n", "", 1) +
+		strings.ReplaceAll(dailyBlocks, "resolution: 1 ", "resolution: 100 ")
 	for name, c := range map[string]struct {
+		profile    string
 		netting    string
 		resolution int
 	}{
-		"counter":        {netting: "device", resolution: 10},
-		"netting fine":   {netting: "app", resolution: 1},
-		"netting coarse": {netting: "app", resolution: 100},
+		"counter":        {profile: nettingProfile(10), netting: "device", resolution: 10},
+		"netting fine":   {profile: nettingProfile(1), netting: "app", resolution: 1},
+		"netting coarse": {profile: nettingProfile(100), netting: "app", resolution: 100},
+		"no max power":   {profile: unguarded, netting: "app", resolution: 100},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t, moreStart)
-			s := oneDevice(t, nettingProfile(c.resolution),
-				site.DeviceSpec{Unit: 1, Netting: c.netting}, "grid")
+			s := oneDevice(t, c.profile, site.DeviceSpec{Unit: 1, Netting: c.netting}, "grid")
 			src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
 				wh := now.Sub(moreStart).Hours() * 3000
 				res := float64(c.resolution)
