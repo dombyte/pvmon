@@ -457,7 +457,7 @@
       "confirmRevoke": "Revoke token “{name}”?"
     },
     "audit": {
-      "title": "Audit log (30 days)",
+      "title": "Change log (30 days)",
       "detail": "Details",
       "more": "Show more"
     },
@@ -471,10 +471,12 @@
       "accessHelp": "Users and API tokens",
       "data": "Data and backup",
       "dataHelp": "Retention and backups",
-      "log": "Log",
+      "log": "Change log",
       "logHelp": "Changes of the last 30 days",
       "app": "App",
-      "appHelp": "Language, theme, version and login"
+      "appHelp": "Language, theme, version and login",
+      "syslog": "System log",
+      "syslogHelp": "Messages of pvmon"
     },
     "custom": "Custom",
     "customValue": "{name}: custom value",
@@ -497,6 +499,23 @@
       "language": "Language",
       "theme": "Theme",
       "account": "Account"
+    },
+    "syslog": {
+      "title": "System log",
+      "hint": "The newest lines since pvmon started (at most 5000). The list is empty after a restart.",
+      "level": "Level",
+      "all": "All",
+      "warn": "Warnings and errors",
+      "error": "Errors",
+      "component": "Component",
+      "device": "Device",
+      "any": "all",
+      "search": "Search",
+      "refresh": "Refresh",
+      "download": "Download shown lines as JSON ({n})",
+      "none": "No messages for this filter.",
+      "more": "Show more",
+      "fields": "Fields"
     }
   },
   "wizard": {

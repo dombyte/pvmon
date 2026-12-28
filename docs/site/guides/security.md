@@ -24,7 +24,8 @@ pvmon compares the `Host` header with the origin of each request that changes da
 - All accounts have the role `admin`.
 - You cannot delete the last account.
 - After 5 incorrect logins, pvmon delays the subsequent attempts.
-- The audit log records logins and changes.
+- The audit log records logins and changes. The UI shows it under **Settings** → **Change log**.
+- Only an admin can read the system log. Its lines can name device addresses.
 
 ## API tokens
 

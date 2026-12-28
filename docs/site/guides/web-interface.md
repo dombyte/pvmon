@@ -10,7 +10,7 @@ and German, with a light theme and a dark theme.
 | History | Bars for days, months or years in a range that you select, with self-sufficiency and self-consumption |
 | Reports | Preview of a period, comparison, download as PDF or CSV |
 | Devices | State, live power and status history of all devices; one page per device with all values and messages |
-| Settings | App: language, theme, version and login, open without a login. Admin areas: plant, devices and meters, access, data and backup, log |
+| Settings | App: language, theme, version and login, open without a login. Admin areas: plant, devices and meters, access, data and backup, system log, change log |
 
 ## Reports
 

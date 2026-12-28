@@ -39,10 +39,11 @@ func TestRoutes(t *testing.T) {
 			DeleteObject: ok("delobj"), Profiles: ok("profiles"),
 			PutObjects: ok("putobjs"), Probe: ok("probe"),
 		},
-		Docs: ok("docs"), UI: ok("ui"),
+		Docs: ok("docs"), UI: ok("ui"), Logs: ok("logs"),
 	}, Guards{Read: guard("R:"), Admin: guard("A:")})
 	cases := []struct{ method, path, want string }{
 		{"GET", "/health", "health"},
+		{"GET", "/api/v1/logs", "A:logs"},
 		{"GET", "/api/v1/version", "version"},
 		{"GET", "/api/v1/site", "R:site"},
 		{"GET", "/api/v1/energy", "R:energy"},

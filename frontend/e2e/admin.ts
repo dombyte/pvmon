@@ -196,6 +196,25 @@ function setup(r: Route) {
   return r.fulfill(json({ user: users[0] }, 201))
 }
 
+const logs = [
+  { level: 'info', component: 'http', message: 'listening', time: '2026-11-19T08:00:00+01:00' },
+  {
+    level: 'warn',
+    component: 'collector',
+    device: 'wr1',
+    error: 'i/o timeout',
+    message: 'poll failed',
+    time: '2026-11-19T12:00:00+01:00',
+  },
+  {
+    level: 'error',
+    component: 'collector',
+    device: 'warp',
+    message: 'device offline',
+    time: '2026-11-19T13:40:11+01:00',
+  },
+]
+
 export async function mockAdmin(target: Page | BrowserContext): Promise<void> {
   await target.route('**/api/v1/auth/login', login)
   await target.route('**/api/v1/setup', setup)
@@ -207,6 +226,7 @@ export async function mockAdmin(target: Page | BrowserContext): Promise<void> {
       : r.fulfill(json({ tokens })),
   )
   await target.route('**/api/v1/audit', (r) => r.fulfill(json({ entries: audit })))
+  await target.route('**/api/v1/logs', (r) => r.fulfill(json({ entries: logs })))
   await target.route('**/api/v1/config', (r) =>
     r.request().method() === 'PUT' ? putObjects(r) : r.fulfill(json(config)),
   )

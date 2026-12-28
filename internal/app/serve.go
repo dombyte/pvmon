@@ -60,6 +60,8 @@ type ServeOptions struct {
 	Location *time.Location
 	// BookAfter delays booking counters after the start (collector.Settings).
 	BookAfter time.Duration
+	// logs are the lines Serve's own logger keeps for the UI.
+	logs *logging.Ring
 }
 
 // Serve runs the server until ctx ends (exit 0) or a fatal health error (ErrHealthFatal).
@@ -71,6 +73,7 @@ func Serve(ctx context.Context, o ServeOptions) error {
 		return err
 	}
 	defer closeLog(log)
+	o.logs = log.Ring
 	log.Info().Str("version", o.Build.Version).Str("commit", o.Build.Commit).Msg("starting")
 	for _, w := range o.Loaded.Result.Warnings {
 		log.Warn().Msg(w)
@@ -300,6 +303,7 @@ func handlers(o ServeOptions, sup *health.Supervisor, d liveDeps, ah router.Auth
 	//nolint:errcheck // deps set
 	eh, _ := handler.NewEnergy(es, o.Clock, o.Location, log)
 	return router.Handlers{
+		Logs:   handler.NewLogs(o.logs, log),
 		Energy: eh, Gauge: gaugeHandler(dv, o.Location, log),
 		Report:  reportHandler(o, dv, log),
 		Quality: qualityHandler(o, dv, log),

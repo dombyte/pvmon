@@ -12,10 +12,11 @@ import AppSettings from '@/settings/AppSettings.vue'
 import AuditCard from '@/settings/AuditCard.vue'
 import DevicesSection from '@/settings/DevicesSection.vue'
 import GeneralSettings from '@/settings/GeneralSettings.vue'
+import LogCard from '@/settings/LogCard.vue'
 import TokensCard from '@/settings/TokensCard.vue'
 import UsersCard from '@/settings/UsersCard.vue'
 
-// Settings (spec 11.3): the open area "App" and five admin areas, beside each other on
+// Settings (spec 11.3): the open area "App" and six admin areas, beside each other on
 // desktop, a list that opens one of them in the compact layout. The area is in the address.
 const { t } = useI18n()
 const route = useRoute()
@@ -31,7 +32,7 @@ function saved(): void {
   void reload()
 }
 
-type Section = 'app' | 'plant' | 'devices' | 'access' | 'data' | 'log'
+type Section = 'app' | 'plant' | 'devices' | 'access' | 'data' | 'syslog' | 'log'
 // Keys spelled out for the i18n key check.
 const all = computed<{ id: Section; title: string; help: string }[]>(() => [
   { id: 'app', title: t('settings.areas.app'), help: t('settings.areas.appHelp') },
@@ -39,6 +40,7 @@ const all = computed<{ id: Section; title: string; help: string }[]>(() => [
   { id: 'devices', title: t('settings.areas.devices'), help: t('settings.areas.devicesHelp') },
   { id: 'access', title: t('settings.areas.access'), help: t('settings.areas.accessHelp') },
   { id: 'data', title: t('settings.areas.data'), help: t('settings.areas.dataHelp') },
+  { id: 'syslog', title: t('settings.areas.syslog'), help: t('settings.areas.syslogHelp') },
   { id: 'log', title: t('settings.areas.log'), help: t('settings.areas.logHelp') },
 ])
 const sections = computed(() => all.value.filter((s) => admin.value || s.id === 'app'))
@@ -115,6 +117,7 @@ const section = computed<Section | null>(() => {
             @saved="saved"
           />
         </template>
+        <LogCard v-else-if="section === 'syslog'" />
         <AuditCard v-else :version="changes" />
       </div>
     </div>

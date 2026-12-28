@@ -15,6 +15,7 @@ type Handlers struct {
 	Gauge   http.Handler
 	Report  http.Handler
 	Quality http.Handler
+	Logs    http.Handler
 	Devices DeviceHandlers
 	Auth    AuthHandlers
 	Config  ConfigHandlers
@@ -90,7 +91,8 @@ type route struct {
 }
 
 func routes(h Handlers) []route {
-	return slices.Concat(public(h), read(h), open(h.Auth), admin(h.Auth), config(h.Config))
+	return slices.Concat(public(h), read(h), open(h.Auth), admin(h.Auth), system(h),
+		config(h.Config))
 }
 
 func public(h Handlers) []route {
@@ -115,6 +117,11 @@ func read(h Handlers) []route {
 		{"GET /api/v1/status", accessRead, h.Devices.Overview},
 		{"GET /ws", accessRead, h.WS},
 	}
+}
+
+// system routes serve the instance itself: admin only, lines can name device addresses.
+func system(h Handlers) []route {
+	return []route{{"GET /api/v1/logs", accessAdmin, h.Logs}}
 }
 
 // open routes need no login; logout checks its session itself.

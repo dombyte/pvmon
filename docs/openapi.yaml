@@ -516,6 +516,38 @@ paths:
                   entries: { type: array, items: { $ref: "#/components/schemas/AuditEntry" } }
         default: { $ref: "#/components/responses/Error" }
 
+  /api/v1/logs:
+    get:
+      tags: [Administration]
+      operationId: getLogs
+      summary: System log (admin)
+      description: >-
+        The newest 5000 log lines since the start, the oldest first, at the level of
+        app.log_level. pvmon keeps them in memory only.
+      security: [{ session: [] }, { token: [] }]
+      responses:
+        "200":
+          description: The lines.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      required: [time, level]
+                      properties:
+                        time: { type: string, format: date-time }
+                        level: { type: string }
+                        message: { type: string }
+                        component: { type: string }
+                        device: { type: string }
+                      additionalProperties: true
+        default: { $ref: "#/components/responses/Error" }
+
   /api/v1/config:
     get:
       tags: [Configuration]

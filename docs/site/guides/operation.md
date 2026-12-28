@@ -70,3 +70,6 @@ open a newer database.
 - pvmon writes logs in JSON format to stdout. To also write a log file, set `log.file`.
 - pvmon can use 30 seconds to stop. Set the stop timeout of your supervisor to a larger
   value.
+
+**Settings** → **System log** shows the newest 5000 lines since the start. It uses the level
+of `app.log_level`. You can filter the lines and download them as JSON.

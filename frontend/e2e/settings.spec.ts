@@ -122,3 +122,18 @@ test('an unknown address says so', async ({ page }) => {
   await page.goto('/nope')
   await expect(page.getByText('Diese Seite gibt es nicht.')).toBeVisible()
 })
+
+test('the system log filters and downloads what it shows', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  await page.goto('/settings?section=syslog')
+  await expect(page.getByText('device offline')).toBeVisible()
+  await page.getByRole('button', { name: 'Fehler', exact: true }).click()
+  await expect(page.getByText('poll failed')).toHaveCount(0)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Angezeigte Zeilen als JSON laden (1)' }).click()
+  const file = await (await download).createReadStream()
+  const text = (await file.toArray()).join('')
+  expect(JSON.parse(text)).toHaveLength(1)
+  await page.getByRole('button', { name: 'Alle', exact: true }).click()
+  await shoot(page, 'system-log.png')
+})

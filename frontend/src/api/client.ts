@@ -1,5 +1,6 @@
 import type {
   AuditEntry,
+  LogEntry,
   ConfigChange,
   ConfigOverview,
   EnergyLevel,
@@ -262,6 +263,9 @@ export const revokeToken = (id: string) =>
 /** The last 30 days (the server's default range). */
 export const fetchAudit = (_q: unknown, signal?: AbortSignal) =>
   getJSON<{ entries: AuditEntry[] }>('/api/v1/audit', signal)
+
+/** What this instance logged since its start, oldest first. */
+export const fetchLogs = () => getJSON<{ entries: LogEntry[] }>('/api/v1/logs')
 
 export const fetchConfig = (_q: true, signal?: AbortSignal) =>
   getJSON<ConfigOverview>('/api/v1/config', signal)
