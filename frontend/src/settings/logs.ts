@@ -31,9 +31,15 @@ export function filterLogs<T extends LogEntry>(entries: T[], f: LogFilter): T[] 
   )
 }
 
-/** The values a field takes, sorted, for its select. */
-export function valuesOf(entries: LogEntry[], field: 'component' | 'device'): string[] {
-  return [...new Set(entries.flatMap((e) => e[field] ?? []))].sort()
+/** The values a field takes, sorted, for its select. The chosen one stays when no line has
+ * it any more: the select would else show "all" while the filter still holds it. */
+export function valuesOf(
+  entries: LogEntry[],
+  field: 'component' | 'device',
+  chosen = '',
+): string[] {
+  const all = entries.flatMap((e) => e[field] ?? [])
+  return [...new Set(chosen ? [...all, chosen] : all)].sort()
 }
 
 /** The fields a row does not show already. */

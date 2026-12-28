@@ -95,7 +95,7 @@ const levelLabel = computed<Record<LevelFilter, string>>(() => ({
 }))
 const options = (field: 'component' | 'device') => [
   { value: '', label: t('settings.syslog.any') },
-  ...valuesOf(lines.value, field).map((v) => ({ value: v, label: v })),
+  ...valuesOf(lines.value, field, filter.value[field]).map((v) => ({ value: v, label: v })),
 ]
 const tz = computed(() => site.model?.tz ?? Intl.DateTimeFormat().resolvedOptions().timeZone)
 const when = (at: string, style: Intl.DateTimeFormatOptions) =>

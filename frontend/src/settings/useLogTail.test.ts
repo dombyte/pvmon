@@ -15,7 +15,6 @@ it('keeps the lines of a paused view over a reset and marks the hole', async () 
   vi.mocked(fetchLogs)
     .mockResolvedValueOnce(answer('one', true))
     .mockResolvedValueOnce(answer('two', true))
-    .mockResolvedValueOnce(answer('three', true))
   const scope = effectScope()
   const tail = scope.run(useLogTail)!
   const messages = () => tail.lines.value.map((e) => e.message)
@@ -26,7 +25,15 @@ it('keeps the lines of a paused view over a reset and marks the hole', async () 
   expect(tail.gaps.has(tail.lines.value[1]!)).toBe(true)
   // A field of the line with any name stays as it is.
   expect(tail.lines.value[0]!.id).toBe('own field')
+  // A view that stands still for long keeps every line and asks for no more.
+  const many = { ...answer('x', false), entries: Array.from({ length: 10_000 }, () => ({ time: 't', level: 'info' })) }
+  vi.mocked(fetchLogs).mockResolvedValueOnce(many)
+  await tail.load()
+  await tail.load()
+  expect(tail.lines.value[0]!.message).toBe('one')
+  expect(fetchLogs).toHaveBeenCalledTimes(3)
   tail.follow()
+  vi.mocked(fetchLogs).mockResolvedValueOnce(answer('three', true))
   await tail.load()
   expect(messages()).toEqual(['three'])
   scope.stop()

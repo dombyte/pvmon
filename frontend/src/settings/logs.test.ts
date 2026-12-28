@@ -20,6 +20,7 @@ describe('system log filter', () => {
 
   it('lists the values of a field and the fields a row does not show', () => {
     expect(valuesOf(lines, 'device')).toEqual(['warp', 'wr1'])
+    expect(valuesOf(lines, 'device', 'goe')).toEqual(['goe', 'warp', 'wr1'])
     expect(otherFields(lines[1]!)).toEqual({ error: 'i/o Timeout' })
   })
 })
