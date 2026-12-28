@@ -29,6 +29,7 @@
 
   --better: #047857;
   --shadow: 0 1px 2px rgb(20 24 40 / 0.06);
+  --press: brightness(0.88);
 }
 
 :root[data-theme='dark'] {
@@ -59,6 +60,7 @@
 
   --better: #34d399;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --press: brightness(1.3);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -90,6 +92,7 @@
 
     --better: #34d399;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    --press: brightness(1.3);
   }
 }
 
@@ -343,7 +346,27 @@ a,
     box-shadow 0.15s ease,
     color 0.15s ease,
     opacity 0.15s ease,
-    scale 0.15s ease;
+    filter 0.08s ease,
+    scale 0.08s ease;
+}
+
+/* Press feedback (spec 11.7): what can be pressed darkens (dark scheme: lightens) and shrinks
+   while it is held. SVG shapes are left out: they would shrink towards the corner. */
+:is(button:enabled, a[href], summary):not(svg *):active {
+  filter: var(--press);
+  scale: 0.96;
+}
+[role='option']:active {
+  filter: var(--press);
+}
+/* A full-width row only changes its tone: shrinking would move its text. */
+.press-flat.press-flat:active {
+  scale: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(button, a, summary):active {
+    scale: none !important;
+  }
 }
 
 .pop-enter-active,

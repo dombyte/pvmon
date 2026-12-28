@@ -164,3 +164,17 @@ test('the update notice covers nothing on the login page', async ({ page }) => {
   await page.getByRole('link').last().click({ trial: true, timeout: 2000 })
   await page.getByRole('button', { name: 'Anmelden' }).click({ trial: true, timeout: 2000 })
 })
+
+test('a held button shrinks and darkens', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  await page.goto('/settings?section=data')
+  const button = page.getByRole('button', { name: 'Datenbank herunterladen…' })
+  await button.hover()
+  await page.mouse.down()
+  await expect(button).toHaveCSS('filter', 'brightness(0.88)')
+  // The tests ask for reduced motion: only the tone changes until motion is allowed.
+  await expect(button).toHaveCSS('scale', 'none')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(button).toHaveCSS('scale', '0.96')
+  await page.mouse.up()
+})

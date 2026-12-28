@@ -94,5 +94,7 @@ useVersionStore().start()
 
 registerWorker()
 
+// iOS Safari shows :active only on a page that listens to touches.
+document.addEventListener('touchstart', () => undefined, { passive: true })
 preventZoom(document)
 lockPageBehindDialog(document)

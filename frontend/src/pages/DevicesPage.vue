@@ -124,7 +124,7 @@ const dayLink = (id: string) => (day: string) => ({
       <Card v-for="r in rows" :key="r.d.id">
         <RouterLink
           :to="{ name: 'device', params: { id: r.d.id } }"
-          class="-m-2 mb-1 flex flex-col gap-2 rounded-control p-2 hover:bg-well"
+          class="press-flat -m-2 mb-1 flex flex-col gap-2 rounded-control p-2 hover:bg-well"
         >
           <span class="flex items-center justify-between gap-3">
             <span class="min-w-0">

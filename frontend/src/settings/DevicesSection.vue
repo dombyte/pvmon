@@ -159,7 +159,7 @@ async function exportConfig(): Promise<void> {
           <h2>
             <button
               type="button"
-              class="flex min-h-16 w-full items-center gap-3 py-2 text-left"
+              class="press-flat flex min-h-16 w-full items-center gap-3 py-2 text-left"
               :aria-expanded="open === d.id"
               @click="toggle(d.id)"
             >
