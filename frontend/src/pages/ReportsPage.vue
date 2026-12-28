@@ -78,7 +78,7 @@ const compareRange = computed(() => {
 })
 const compareOptions = computed(() => compares.map((c) => ({ value: c, label: compareLabel(c) })))
 const compare = computed<Compare>({
-  get: () => query.value?.compare ?? 'last_year',
+  get: () => query.value?.compare ?? 'none',
   set: (c) => update({ compare: c }),
 })
 /** Why the whole report is empty: nothing stored yet, or all of it is later. */
@@ -155,12 +155,15 @@ const note = computed<QualityNote | undefined>(() => {
           :today="today"
           @pick="pick"
         />
-        <div
-          class="flex flex-wrap items-center gap-2 rounded-full border border-dashed border-ink-2/50 py-0.5 pr-1 pl-3 text-sm text-ink-2"
-        >
-          <span aria-hidden="true">{{ t('reports.comparedTo') }}</span>
-          <SelectField v-model="compare" :options="compareOptions" :label="t('reports.compareLabel')" />
-          <span v-if="compareRange" class="pr-2 tabular-nums">{{ compareRange }}</span>
+        <div class="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+          <SelectField
+            v-model="compare"
+            class="text-ink"
+            :options="compareOptions"
+            :label="t('reports.compareLabel')"
+            :prefix="`${t('reports.compareLabel')}:`"
+          />
+          <span v-if="compareRange" class="tabular-nums">{{ compareRange }}</span>
         </div>
         <p v-if="presets.some(unavailable)" class="text-sm text-ink-2">
           {{ t('reports.noFinishedDay') }}

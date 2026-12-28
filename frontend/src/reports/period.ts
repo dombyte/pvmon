@@ -48,8 +48,18 @@ export function presetOf(from: string, to: string, today: LocalDate): Preset | n
   )
 }
 
-/** The query from route parameters; invalid or missing values fall back to last month. */
-export function reportQuery(q: Record<string, unknown>, today: LocalDate): ReportQuery {
+export const isCompare = (s: unknown): s is Compare =>
+  (compares as readonly unknown[]).includes(s)
+
+/**
+ * The query from route parameters; invalid or missing values fall back to last month and to
+ * `preferred`, the comparison last picked in this browser.
+ */
+export function reportQuery(
+  q: Record<string, unknown>,
+  today: LocalDate,
+  preferred: Compare = 'none',
+): ReportQuery {
   const str = (v: unknown) => (typeof v === 'string' ? v : '')
   const fallback = presetRange('last_month', today)
   let from = str(q.from)
@@ -57,7 +67,6 @@ export function reportQuery(q: Record<string, unknown>, today: LocalDate): Repor
   if (!parseLocalDate(from) || !parseLocalDate(to) || from > to || to > today || !hasFinishedDay(from, today)) {
     ;({ from, to } = fallback)
   }
-  const c = str(q.compare)
-  const compare = (compares as readonly string[]).includes(c) ? (c as Compare) : 'last_year'
+  const compare = isCompare(q.compare) ? q.compare : preferred
   return { from, to, compare }
 }

@@ -5,7 +5,12 @@ import { Check, ChevronDown } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { moveIndex, opensUp, typeAhead } from './listbox'
 
-const props = defineProps<{ options: { value: T; label: string }[]; label: string }>()
+/** `prefix` names the field on the button where the value alone does not say what it is. */
+const props = defineProps<{
+  options: { value: T; label: string }[]
+  label: string
+  prefix?: string
+}>()
 const model = defineModel<T>({ required: true })
 
 const id = useId()
@@ -134,7 +139,9 @@ function onListKey(e: KeyboardEvent): void {
       @click="open ? close() : show()"
       @keydown="onButtonKey"
     >
-      <span class="truncate">{{ current }}</span>
+      <span class="truncate">
+        <span v-if="prefix" class="mr-1 text-ink-2">{{ prefix }}</span>{{ current }}
+      </span>
       <ChevronDown
         :size="16"
         class="shrink-0 text-ink-2 transition-transform duration-200"

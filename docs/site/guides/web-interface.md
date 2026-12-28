@@ -17,7 +17,7 @@ and German, with a light theme and a dark theme.
 
 - A report uses local days. The maximum range is 3660 days.
 - If the range ends today, the report ends yesterday.
-- You can compare with the previous period or with the same period of the last year.
+- You can compare with the previous period or with the same period of the last year. A report starts without a comparison. The browser remembers your choice.
 - The comparison uses only the days that have data in the two periods.
 - The mark ≈ shows an estimate.
 
