@@ -25,7 +25,7 @@ const dark = (color: string) => `color-mix(in srgb, ${color} 40%, black)`
       v-for="s in segments"
       :key="s.key"
       :type="s.label ? 'button' : undefined"
-      class="segment grid min-w-5 place-items-center"
+      class="press-flat segment grid min-w-5 place-items-center"
       :style="{ flexGrow: s.share, flexBasis: 0, background: s.color }"
       :aria-label="s.label"
       @click="s.label && $emit('select', s.key)"

@@ -1132,7 +1132,7 @@ defineWidget({
 - All controls look the same. The user chooses every date in the themed calendar dialog (Monday first, keyboard navigation, bottom sheet in the compact layout). A date range uses one dialog: the range shows as a continuous band, with a preview up to the hovered or focused cell after the first pick. Every select uses the themed select field (button + listbox popup in the theme, keyboard and type-ahead, fixed-positioned so that cards never cover it). A segmented control is a filled track with the chosen segment raised. Other selected items are tinted with the accent. Buttons are filled pills.
 - Motion is short and subtle. It is off with `prefers-reduced-motion`. These motions exist:
   - pages fade in
-  - buttons, links and options darken (dark scheme: lighten) while they are held, and buttons and links shrink a little; full-width rows only change their tone
+  - buttons, links and options darken (dark scheme: lighten) while they are held, and compact buttons and links shrink a little; wide controls, tiles and list rows only change their tone
   - popups and dialogs rise in
   - a swiped sheet follows the finger, then slides out or back
   - changed live values slide in (compact layout only)

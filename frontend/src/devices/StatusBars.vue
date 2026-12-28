@@ -100,7 +100,7 @@ const first = computed(() =>
       v-if="compact"
       :type="link ? undefined : 'button'"
       :href="link ? router.resolve(link(days[days.length - 1] ?? '')).href : undefined"
-      class="flex h-11 w-full cursor-pointer gap-px rounded-[3px]"
+      class="press-flat flex h-11 w-full cursor-pointer gap-px rounded-[3px]"
       :aria-label="spoken"
       @click.prevent="tap"
       @keydown="key"

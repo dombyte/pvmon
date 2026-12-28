@@ -371,7 +371,7 @@ a,
     inset: -3%;
   }
 }
-/* A full-width row only changes its tone: shrinking would move its text. */
+/* Wide controls, tiles and list rows only change their tone: 4 % of a wide box is a jump. */
 .press-flat.press-flat:active {
   scale: none;
 }

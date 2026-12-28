@@ -138,7 +138,7 @@ const ofConsumption = computed(() => {
         <li v-for="r in rows" :key="r.id" class="border-t border-line">
           <RouterLink
             :to="{ name: 'device', params: { id: r.device } }"
-            class="flex min-h-11 items-center justify-between gap-2 rounded-control text-sm
+            class="press-flat flex min-h-11 items-center justify-between gap-2 rounded-control text-sm
               hover:bg-well"
           >
             <span class="truncate text-ink-2">{{ r.label }}</span>
@@ -164,7 +164,7 @@ const ofConsumption = computed(() => {
       </div>
       <RouterLink
         to="/day"
-        class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm
+        class="press-flat flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm
           font-semibold hover:bg-well"
       >
         <CalendarDays :size="16" aria-hidden="true" />{{ t('flow.openDay') }}

@@ -32,7 +32,7 @@ function pick(id: string): void {
   <div class="flex flex-col gap-3">
     <button
       type="button"
-      class="flex min-h-14 items-center justify-between gap-2 rounded-full bg-fill px-4 text-left"
+      class="press-flat flex min-h-14 items-center justify-between gap-2 rounded-full bg-fill px-4 text-left"
       :aria-expanded="open"
       :aria-label="`${t('wizard.device.profile')}: ${chosen}`"
       @click="open = !open"

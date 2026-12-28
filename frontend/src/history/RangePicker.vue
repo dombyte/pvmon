@@ -111,7 +111,7 @@ function pickCustom(from: string, to: string): void {
           v-for="n in presets[range.gran]"
           :key="n"
           type="button"
-          class="flex min-h-11 items-center justify-between rounded-control px-3 text-left hover:bg-well"
+          class="press-flat flex min-h-11 items-center justify-between rounded-control px-3 text-left hover:bg-well"
           :class="!custom && range.n === n ? 'toggle-on' : ''"
           :aria-pressed="!custom && range.n === n"
           @click="pick(n)"

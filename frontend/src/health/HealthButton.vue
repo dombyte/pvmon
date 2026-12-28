@@ -256,7 +256,7 @@ const sections = computed(() =>
       <p v-if="q?.estimated" class="text-xs text-ink-2">{{ t('health.estimatedHelp') }}</p>
       <button
         type="button"
-        class="flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm hover:bg-well"
+        class="press-flat flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm hover:bg-well"
         @click="refresh"
       >
         <RefreshCw :size="16" aria-hidden="true" />{{ t('health.refresh') }}

@@ -183,7 +183,7 @@ function apply(): void {
         v-for="c in cards"
         :key="c.value"
         type="button"
-        class="flex items-center gap-3 rounded-card p-3 text-left min-[640px]:flex-col min-[640px]:items-start"
+        class="press-flat flex items-center gap-3 rounded-card p-3 text-left min-[640px]:flex-col min-[640px]:items-start"
         :class="form.transport === c.value ? 'toggle-on' : 'bg-well'"
         :aria-pressed="form.transport === c.value"
         @click="form.transport = c.value"

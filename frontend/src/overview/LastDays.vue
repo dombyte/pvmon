@@ -76,7 +76,7 @@ const day = (p: DayPoint) =>
           <RouterLink
             v-if="!p.running"
             :to="{ name: 'reports', query: { from: p.date, to: p.date } }"
-            class="mt-3 flex min-h-11 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
+            class="press-flat mt-3 flex min-h-11 items-center justify-center rounded-full bg-accent font-semibold text-on-accent"
           >
             {{ t('trend.openReport') }}
           </RouterLink>
