@@ -594,7 +594,7 @@ CREATE TABLE carry (
 
 CREATE TABLE derived_cache (
   key TEXT PRIMARY KEY,                  -- 'Europe/Berlin|pv/energy_out|month|2026-10'
-  config_rev INTEGER NOT NULL,          -- 0: a configuration change keeps the rows valid
+  config_rev INTEGER NOT NULL,          -- always 0: a configuration change keeps the rows valid
   value TEXT NOT NULL                    -- JSON: value, complete, estimated, missing_days
 ) WITHOUT ROWID;
 

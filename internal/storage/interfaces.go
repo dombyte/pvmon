@@ -199,13 +199,13 @@ type SlotCount struct {
 
 // DeriveStore is the write interface of derive: the derived cache only (spec 7.3).
 type DeriveStore interface {
-	// CacheGet returns the cached values of keys stored under configRev.
-	CacheGet(ctx context.Context, keys []string, configRev int64) (map[string]string, error)
+	// CacheGet returns the cached values of keys.
+	CacheGet(ctx context.Context, keys []string) (map[string]string, error)
 	// CacheGen returns the cache generation, taken before the buckets are read.
 	CacheGen() int64
-	// CachePut stores values (JSON) under configRev, replacing older entries, unless a past
+	// CachePut stores values (JSON), replacing older entries, unless a past
 	// slot was written since gen (the values may be stale then).
-	CachePut(ctx context.Context, configRev, gen int64, entries map[string]string) error
+	CachePut(ctx context.Context, gen int64, entries map[string]string) error
 }
 
 // RetentionStore is the write interface of the retention job (spec 7.4).

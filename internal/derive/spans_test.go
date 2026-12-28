@@ -23,9 +23,9 @@ func TestEnergyWithSpan(t *testing.T) {
 	night := time.Date(2026, 11, 11, 0, 0, 0, 0, loc)
 	span := storage.Span{SeriesID: 1, First: Slot(night) - 4, Last: Slot(night) + 3, Wh: 500}
 	rd, c := mocks.NewMockReader(t), mocks.NewMockCache(t)
-	c.EXPECT().CacheGet(mock.Anything, mock.Anything, int64(0)).Return(nil, nil)
+	c.EXPECT().CacheGet(mock.Anything, mock.Anything).Return(nil, nil)
 	c.EXPECT().CacheGen().Return(0)
-	c.EXPECT().CachePut(mock.Anything, int64(0), mock.Anything, mock.Anything).Return(nil)
+	c.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	rd.EXPECT().SeriesID(mock.Anything, mock.Anything).Return(1, nil)
 	rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
 	rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
