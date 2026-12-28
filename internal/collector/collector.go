@@ -27,6 +27,13 @@ const FlushInterval = time.Minute
 // must not use up.
 const flushTimeout = 5 * time.Second
 
+// A batch of more than largeBatch buckets (after a long outage) gets longer in the loop:
+// on a slow board it would fail every retry. It reports progress, so it stays alive.
+const (
+	largeBatch        = 10_000
+	largeFlushTimeout = 2 * time.Minute
+)
+
 // LiveCache receives live values.
 type LiveCache interface {
 	Set(key string, v livecache.Value, interval time.Duration)
@@ -214,7 +221,7 @@ func (c *Collector) Stop() error {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.startCtx), flushTimeout)
 		defer cancel()
 		now := c.d.Clock.Now()
-		err = c.flush(ctx, now)
+		err = c.flush(ctx, now, flushTimeout)
 		c.storeStopped(ctx, now)
 		c.d.Transport.Stop()
 	})
@@ -274,10 +281,10 @@ func (c *Collector) step(ctx context.Context, r *deviceRun) {
 		r.next = maxTime(start.Add(r.dev.Interval), c.d.Clock.Now())
 	}
 	if now = c.d.Clock.Now(); !now.Before(c.nextFlush) {
-		fctx, cancel := context.WithTimeout(ctx, flushTimeout)
-		if err := c.flush(fctx, now); err != nil {
+		if err := c.flush(ctx, now, largeFlushTimeout); err != nil {
 			c.d.Log.Warn().Err(err).Msg("flush failed, retrying")
 		}
+		fctx, cancel := context.WithTimeout(ctx, flushTimeout)
 		c.saveStatus(fctx, nil)
 		cancel()
 		c.nextFlush = flushTime(now)
@@ -391,11 +398,18 @@ func (c *Collector) updateState() {
 }
 
 // flush writes everything pending; a failed batch is restored for the next attempt.
-func (c *Collector) flush(ctx context.Context, now time.Time) error {
+func (c *Collector) flush(ctx context.Context, now time.Time, large time.Duration) error {
 	if c.acc.Empty() {
 		return nil
 	}
 	b := c.acc.Batch(Slot(util.Midnight(now, c.s.Location)))
+	limit := flushTimeout
+	if len(b.Energy)+len(b.Gauges) > largeBatch {
+		limit = large
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	b.Progress = func() { c.beat.Set(c.d.Clock.Now()) }
 	if err := c.d.Store.Flush(ctx, b); err != nil {
 		c.acc.Restore(b)
 		return fmt.Errorf("collector: flush: %w", err)

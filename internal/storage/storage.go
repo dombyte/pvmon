@@ -8,6 +8,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -113,11 +115,30 @@ func (s *Storage) invalidate(ctx context.Context, tx *sql.Tx, slots []int64, tod
 	}
 	// A value computed before this write must not be stored after it (see CachePut).
 	s.gen.Add(1)
-	for day := range days {
-		_, err := tx.ExecContext(ctx, `DELETE FROM derived_cache WHERE key LIKE ? OR key LIKE ?
-			OR key LIKE ?`, "%|day|"+day, "%|month|"+day[:7], "%|year|"+day[:4])
-		if err != nil {
-			return fmt.Errorf("storage: invalidate %s: %w", day, err)
+	return dropPeriods(ctx, tx, days)
+}
+
+// dropPeriods deletes the cached days, months and years of days with one scan per level: a
+// write after a long outage touches many days.
+func dropPeriods(ctx context.Context, tx *sql.Tx, days map[string]bool) error {
+	for level, size := range map[string]int{
+		"day": len("2006-01-02"), "month": len("2006-01"), "year": len("2006"),
+	} {
+		periods := map[string]bool{}
+		for day := range days {
+			periods[day[:size]] = true
+		}
+		for _, part := range chunks(slices.Sorted(maps.Keys(periods))) {
+			args := []any{"%|" + level + "|%", -size}
+			for _, p := range part {
+				args = append(args, p)
+			}
+			//nolint:gosec // only "?" placeholders are concatenated; all values are bound
+			_, err := tx.ExecContext(ctx, `DELETE FROM derived_cache WHERE key LIKE ?
+				AND substr(key, ?) IN (`+placeholders(len(part))+`)`, args...)
+			if err != nil {
+				return fmt.Errorf("storage: invalidate %s: %w", level, err)
+			}
 		}
 	}
 	return nil

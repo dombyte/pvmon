@@ -522,7 +522,7 @@ Reference: German utility meters net the phases continuously and count into 1.8.
 
 ## 7. Storage
 
-SQLite (WAL, one connection) stores only raw data in 15-minute buckets, plus master data. Pvmon computes every derived value on demand. It caches the value in a table that you can drop at any time. One retention applies to everything that depends on time.
+SQLite (WAL, `synchronous=FULL`, one connection) stores only raw data in 15-minute buckets, plus master data. Pvmon computes every derived value on demand. It caches the value in a table that you can drop at any time. One retention applies to everything that depends on time.
 
 | Class | Tables | Lost if deleted? |
 | --- | --- | --- |

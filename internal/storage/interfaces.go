@@ -106,6 +106,7 @@ type Span struct {
 
 // Batch is everything one collector writes in one transaction.
 type Batch struct {
+	Progress func() // optional: called while a large batch is written
 	Gauges   []GaugeBucket
 	Energy   []EnergyBucket
 	Counters []CounterState

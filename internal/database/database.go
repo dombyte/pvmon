@@ -28,7 +28,7 @@ var ErrTooNew = errors.New("database: schema is newer than this binary")
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	q := url.Values{}
 	for _, p := range []string{
-		"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(NORMAL)",
+		"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(FULL)",
 	} {
 		q.Add("_pragma", p)
 	}
