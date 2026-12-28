@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -49,7 +50,7 @@ func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (s
 	if s.MaxBackups == 0 {
 		return path, nil // a CLI job or migration: it does not know the UI's limit
 	}
-	return path, Prune(s.Dir, s.MaxBackups)
+	return path, Prune(s.Dir, s.MaxBackups, path)
 }
 
 // vacuumInto writes and verifies path under a temporary name, so that an interrupted or
@@ -110,13 +111,24 @@ func List(dir string) ([]string, error) {
 	return matches, nil
 }
 
-// Newest returns the time of the newest backup, zero without backups.
-func Newest(dir string) (time.Time, error) {
+// Newest returns the time of the newest backup up to now, zero without one. A backup
+// written while the clock was ahead does not count: it would stop all further backups.
+func Newest(dir string, now time.Time) (time.Time, error) {
 	list, err := List(dir)
-	if err != nil || len(list) == 0 {
+	if err != nil {
 		return time.Time{}, err
 	}
-	stamp := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(list[0]), backupPrefix),
+	for _, path := range list {
+		t, err := backupTime(path)
+		if err != nil || !t.After(now) {
+			return t, err
+		}
+	}
+	return time.Time{}, nil
+}
+
+func backupTime(path string) (time.Time, error) {
+	stamp := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(path), backupPrefix),
 		backupExt)
 	t, err := time.Parse(stampLayout, stamp)
 	if err != nil {
@@ -125,11 +137,15 @@ func Newest(dir string) (time.Time, error) {
 	return t, wrap("parse backup time", err)
 }
 
-// Prune deletes all but the newest keep backups and their old key copies.
-func Prune(dir string, keep int) error {
+// Prune deletes all but the newest keep backups and their old key copies. A name newer
+// than the backup just written is future-dated (the clock was ahead): those go first.
+func Prune(dir string, keep int, written string) error {
 	list, err := List(dir)
 	if err != nil {
 		return err
+	}
+	if i := slices.Index(list, written); i > 0 {
+		list = slices.Concat(list[i:], list[:i])
 	}
 	var errs []error
 	for i := max(keep, 1); i < len(list); i++ {

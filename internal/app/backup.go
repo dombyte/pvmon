@@ -87,7 +87,7 @@ func (b *backupJob) Start(ctx context.Context) error {
 
 func (b *backupJob) maybeBackup(ctx context.Context) {
 	now := b.clock.Now()
-	newest, err := database.Newest(b.s.Dir)
+	newest, err := database.Newest(b.s.Dir, now)
 	if err == nil && now.Sub(newest) < b.interval {
 		return
 	}

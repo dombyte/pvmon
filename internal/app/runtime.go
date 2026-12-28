@@ -243,7 +243,7 @@ func (r *runtime) backupNow(ctx context.Context) error {
 	l := r.current()
 	s := jobBackupSettings(l)
 	now := r.o.Clock.Now()
-	if newest, err := database.Newest(s.Dir); err == nil && now.Sub(newest) < recentBackup {
+	if newest, err := database.Newest(s.Dir, now); err == nil && now.Sub(newest) < recentBackup {
 		return nil
 	}
 	b := &backupJob{dbPath: l.Result.Config.Storage.Path, s: s}
