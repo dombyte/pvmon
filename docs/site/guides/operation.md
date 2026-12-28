@@ -63,6 +63,7 @@ open a newer database.
 ## Health and logs
 
 - `GET /health` gives the status 200 (`ok` or `degraded`) or 503.
+  `degraded` means that a device is offline, or that pvmon cannot write to the database.
 - pvmon writes logs in JSON format to stdout. To also write a log file, set `log.file`.
 - pvmon can use 30 seconds to stop. Set the stop timeout of your supervisor to a larger
   value.

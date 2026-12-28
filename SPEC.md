@@ -783,11 +783,12 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
 - A component beats from its **loop**, not only after work. The reconnect loop beats on every attempt and while in backoff.
 - The healthy grace is 5 × the longest device interval of that component.
 - The collector handles ordinary failures internally as `Recovering`. Examples are a device timeout, a read error and a lost connection. It uses the transport recovery of section 4 (immediate reconnect, backoff 1 s → 30 s). Such failures never count as restarts.
+- A failed bucket write is not fatal, because a restart loses the data in memory. The collector keeps the data, writes it again and is `recovering` until then.
 - The restart budget is 3 per component. Restarts are at least one sweep apart. The counter resets only after a restarted instance kept beating for the healthy grace.
 - A fatal condition raises `ErrHealthFatal`. It cancels the root context through `context.WithCancelCause`. These conditions are fatal:
   - the budget is exhausted
   - a `Stop()` exceeded its timeout
-  - a non-restartable part (storage, HTTP server, event bus) failed
+  - a non-restartable part (HTTP server, event bus) failed
 - Health per device is one of these values:
   - `online`
   - `offline` (no successful poll for 3 intervals)

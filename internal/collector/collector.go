@@ -86,6 +86,7 @@ type Collector struct {
 	beat      health.Beat
 	state     atomic.Int32
 	nextFlush time.Time
+	unwritten bool // the last flush failed; loop-owned
 }
 
 // New builds a collector; nothing is read or written before Start.
@@ -387,8 +388,13 @@ func (c *Collector) logState(r *deviceRun, err error) {
 	e.Msg("device offline")
 }
 
+// updateState is Recovering while a device does not answer or the database refuses the
+// buckets: they are only in memory then, so /health must not report ok.
 func (c *Collector) updateState() {
 	state := health.Healthy
+	if c.unwritten {
+		state = health.Recovering
+	}
 	for _, r := range c.devs {
 		if r.state != health.DeviceOnline && r.state != health.DeviceStale {
 			state = health.Recovering
@@ -410,7 +416,9 @@ func (c *Collector) flush(ctx context.Context, now time.Time, large time.Duratio
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	b.Progress = func() { c.beat.Set(c.d.Clock.Now()) }
-	if err := c.d.Store.Flush(ctx, b); err != nil {
+	err := c.d.Store.Flush(ctx, b)
+	c.unwritten = err != nil
+	if err != nil {
 		c.acc.Restore(b)
 		return fmt.Errorf("collector: flush: %w", err)
 	}
