@@ -60,3 +60,19 @@ func TestDatabaseDownload(t *testing.T) {
 	require.Error(t, err)
 	assert.True(t, d.busy.TryLock(), "a failed copy frees the lock")
 }
+
+func TestDatabaseDownloadEndsWithTheServer(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "pvmon.db")
+	db, err := database.Open(context.Background(), path)
+	require.NoError(t, err)
+	_, err = db.Exec(`CREATE TABLE t AS WITH RECURSIVE c(x) AS
+		(SELECT 1 UNION ALL SELECT x + 1 FROM c LIMIT 2000000) SELECT x FROM c`)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	stopping := make(chan struct{})
+	close(stopping)
+	d := &dbDownload{dbPath: path, clock: clocktest.New(time.Now()), stopping: stopping}
+	_, err = d.Copy(context.Background())
+	require.Error(t, err)
+}

@@ -33,9 +33,15 @@ func (d *dbDownload) dir() string { return filepath.Join(filepath.Dir(d.dbPath),
 // clean removes what a crash left behind; call it before the first Copy. It deletes only
 // files with the name of a copy.
 func (d *dbDownload) clean(log zerolog.Logger) {
-	left, err := filepath.Glob(filepath.Join(d.dir(), "pvmon-*.db*"))
-	for _, path := range left {
-		err = errors.Join(err, os.Remove(path))
+	// No glob: the data directory may have a name like "pv[1]".
+	entries, err := os.ReadDir(d.dir())
+	if errors.Is(err, os.ErrNotExist) {
+		return
+	}
+	for _, e := range entries {
+		if ok, _ := filepath.Match("pvmon-*.db*", e.Name()); ok { //nolint:errcheck // fixed pattern
+			err = errors.Join(err, os.Remove(filepath.Join(d.dir(), e.Name())))
+		}
 	}
 	if err != nil {
 		log.Warn().Err(err).Msg("remove an unfinished database download")
@@ -47,6 +53,16 @@ func (d *dbDownload) Copy(ctx context.Context) (handler.BackupFile, error) {
 	if !d.busy.TryLock() {
 		return handler.BackupFile{}, handler.ErrBackupBusy
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// A stop of pvmon also ends a copy that is still being made.
+	go func() {
+		select {
+		case <-d.stopping:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
 	f, size, err := d.open(ctx)
 	if err != nil {
 		d.busy.Unlock()
