@@ -66,40 +66,65 @@ type reading struct {
 	at time.Time
 }
 
-// Lifetime tracks a monotonic counter (spec 5.3).
-type Lifetime struct {
+// guard is what both counter trackers keep: the accepted value and the glitch guard.
+type guard struct {
 	cfg  CounterConfig
 	base *reading
-	held *reading
-	drop *reading  // first low reading, until it has persisted for ResetConfirm
+	held *reading  // implausible jump waiting for confirmation
 	seen time.Time // last reading that was not held: the glitch guard counts from there
+}
+
+func newGuard(cfg CounterConfig, base *float64, at time.Time) guard {
+	g := guard{cfg: cfg, seen: at}
+	if base != nil {
+		g.base = &reading{v: *base, at: at}
+	}
+	return g
+}
+
+// Base returns the current base value and its time (nil before the first reading).
+func (g *guard) Base() (*float64, time.Time) {
+	if g.base == nil {
+		return nil, time.Time{}
+	}
+	v := g.base.v
+	return &v, g.base.at
+}
+
+// seeing remembers when the counter was last read without holding the value.
+func (g *guard) seeing(d Delta, at time.Time) Delta {
+	if !d.Held {
+		g.seen = at
+	}
+	return d
+}
+
+// hold keeps an implausible jump out of the books. When the next reading is consistent
+// with the held one, the jump is real: it becomes the new base without energy (e.g. after
+// a transient all-zero read).
+func (g *guard) hold(v float64, at time.Time) Delta {
+	if h := g.held; h != nil && v >= h.v && g.cfg.plausible(v-h.v, at.Sub(h.at), v) {
+		g.base, g.held = &reading{v, at}, nil
+		return Delta{Event: EventJump}
+	}
+	g.held = &reading{v, at}
+	return Delta{Held: true}
+}
+
+// Lifetime tracks a monotonic counter (spec 5.3).
+type Lifetime struct {
+	guard
+	drop *reading // first low reading, until it has persisted for ResetConfirm
 }
 
 // NewLifetime returns a tracker; base restores the persisted raw value (nil = none).
 func NewLifetime(cfg CounterConfig, base *float64, at time.Time) *Lifetime {
-	l := &Lifetime{cfg: cfg, seen: at}
-	if base != nil {
-		l.base = &reading{v: *base, at: at}
-	}
-	return l
-}
-
-// Base returns the current base value and its time (nil before the first reading).
-func (l *Lifetime) Base() (*float64, time.Time) {
-	if l.base == nil {
-		return nil, time.Time{}
-	}
-	v := l.base.v
-	return &v, l.base.at
+	return &Lifetime{guard: newGuard(cfg, base, at)}
 }
 
 // Update books the reading v at at.
 func (l *Lifetime) Update(v float64, at time.Time, gap bool) Delta {
-	d := l.update(v, at, gap)
-	if !d.Held {
-		l.seen = at
-	}
-	return d
+	return l.seeing(l.update(v, at, gap), at)
 }
 
 func (l *Lifetime) update(v float64, at time.Time, gap bool) Delta {
@@ -148,17 +173,6 @@ func (l *Lifetime) decrease(v float64, at time.Time, d float64) Delta {
 	// The new meter's energy since its first reading is real and is booked.
 	l.base, l.held, l.drop = &reading{v, at}, nil, nil
 	return Delta{Wh: max(0, v-first.v), Event: EventReplaced, From: first.at}
-}
-
-// hold keeps an implausible jump out of the books. When the next reading is consistent
-// with the held one, the jump is real: it becomes the new base without energy.
-func (l *Lifetime) hold(v float64, at time.Time) Delta {
-	if h := l.held; h != nil && v >= h.v && l.cfg.plausible(v-h.v, at.Sub(h.at), v) {
-		l.base, l.held = &reading{v, at}, nil
-		return Delta{Event: EventJump}
-	}
-	l.held = &reading{v, at}
-	return Delta{Held: true}
 }
 
 // Integrator integrates power between two consecutive successful polls (trapezoid).

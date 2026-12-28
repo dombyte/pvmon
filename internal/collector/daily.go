@@ -23,12 +23,9 @@ const (
 
 // Daily is one daily_reset counter of a reset group.
 type Daily struct {
-	cfg  CounterConfig
-	base *reading
-	peak float64   // highest value held while waiting for the group
-	held *reading  // implausible jump waiting for confirmation
-	seen time.Time // last reading that was not held: the glitch guard counts from there
-	fell bool      // dropped, and the drop has not turned out to be a glitch
+	guard
+	peak float64 // highest value held while waiting for the group
+	fell bool    // dropped, and the drop has not turned out to be a glitch
 	// stale: not read for ResetOverdue, so the register has reset since, also when it now
 	// shows more than before. Cleared once that is booked or ruled out.
 	stale bool
@@ -40,20 +37,7 @@ type Daily struct {
 
 // NewDaily returns a member; base restores the persisted raw value (nil = none).
 func NewDaily(cfg CounterConfig, base *float64, at time.Time) *Daily {
-	d := &Daily{cfg: cfg, seen: at}
-	if base != nil {
-		d.base = &reading{v: *base, at: at}
-	}
-	return d
-}
-
-// Base returns the current base value and its time (nil before the first reading).
-func (d *Daily) Base() (*float64, time.Time) {
-	if d.base == nil {
-		return nil, time.Time{}
-	}
-	v := d.base.v
-	return &v, d.base.at
+	return &Daily{guard: newGuard(cfg, base, at)}
 }
 
 // Group is a reset group: all its counters reset together once per device day.
@@ -399,11 +383,7 @@ func (d *Daily) watch(v float64, at time.Time) {
 }
 
 func (d *Daily) update(v float64, at time.Time, gap, reset, awaiting bool) Delta {
-	out := d.step(v, at, gap, reset, awaiting)
-	if !out.Held {
-		d.seen = at
-	}
-	return out
+	return d.seeing(d.step(v, at, gap, reset, awaiting), at)
 }
 
 func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
@@ -421,7 +401,7 @@ func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
 	case diff <= 0:
 		return Delta{} // jitter; keep the base
 	case !d.cfg.plausible(diff, at.Sub(d.seen), v): // since the last read, not the last step
-		return d.hold(v, at)
+		return d.jump(v, at)
 	case awaiting:
 		d.peak = max(d.peak, v)
 		return Delta{Held: true}
@@ -430,15 +410,13 @@ func (d *Daily) step(v float64, at time.Time, gap, reset, awaiting bool) Delta {
 	return Delta{Wh: diff}
 }
 
-// hold keeps an implausible jump out of the books; a next reading consistent with it
-// makes it the new base without energy (e.g. after a transient all-zero read).
-func (d *Daily) hold(v float64, at time.Time) Delta {
-	if h := d.held; h != nil && v >= h.v && d.cfg.plausible(v-h.v, at.Sub(h.at), v) {
-		d.base, d.peak, d.held = &reading{v, at}, 0, nil
-		return Delta{Event: EventJump}
+// jump holds an implausible value; a confirmed one starts over without a peak.
+func (d *Daily) jump(v float64, at time.Time) Delta {
+	out := d.hold(v, at)
+	if out.Event == EventJump {
+		d.peak = 0
 	}
-	d.held = &reading{v, at}
-	return Delta{Held: true}
+	return out
 }
 
 // afterReset books a confirmed group reset: a member that dropped books its held
@@ -446,7 +424,7 @@ func (d *Daily) hold(v float64, at time.Time) Delta {
 // its new value, so nothing is counted twice. More than a day can produce is a glitch.
 func (d *Daily) afterReset(v float64, at time.Time, gap bool) Delta {
 	if !d.cfg.plausible(v, ResetOverdue, v) {
-		return d.hold(v, at)
+		return d.jump(v, at)
 	}
 	wh := v
 	if d.fell && d.peak > d.base.v {
