@@ -150,6 +150,22 @@ func TestOpenReadOnly(t *testing.T) {
 	require.Error(t, err, "a missing file is not created")
 }
 
+// "#" and "?" end the path of an SQLite URI: unescaped, another file was opened.
+func TestOpenPathWithURICharacters(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "a#b?c%20")
+	require.NoError(t, os.Mkdir(dir, 0o700))
+	path := filepath.Join(dir, "pvmon.db")
+	db, err := Open(ctx, path)
+	require.NoError(t, err)
+	require.NoError(t, db.Close())
+	assert.FileExists(t, path)
+	ro, err := OpenReadOnly(ctx, path)
+	require.NoError(t, err)
+	require.NoError(t, ro.Close())
+}
+
 func TestBackup(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
