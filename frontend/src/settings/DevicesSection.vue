@@ -225,7 +225,7 @@ async function exportConfig(): Promise<void> {
         <!-- The list to save is below a long editor: this stays in sight. -->
         <div
           v-if="dirty && !pendingSeen"
-          class="glass sticky bottom-2 z-10 flex flex-wrap items-center gap-3 rounded-card p-3"
+          class="save-bar glass sticky bottom-2 z-10 flex flex-wrap items-center gap-3 rounded-card p-3"
         >
           <p class="mr-auto text-sm font-semibold">{{ t('wizard.save.pending') }}</p>
           <button

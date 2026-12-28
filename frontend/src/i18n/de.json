@@ -40,9 +40,11 @@
     "en": "English"
   },
   "update": {
-    "banner": "Neue Version {version} verfügbar.",
+    "title": "Neue Version verfügbar",
+    "hint": "Neu laden, um die neue Oberfläche zu verwenden.",
+    "version": "Version {version}",
+    "later": "Später",
     "reload": "Neu laden",
-    "dismiss": "Hinweis schließen",
     "check": "Nach Updates suchen",
     "current": "Die Oberfläche ist aktuell.",
     "available": "Neue Version {version} – neu laden",

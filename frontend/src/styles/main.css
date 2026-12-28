@@ -272,6 +272,15 @@ dialog {
   padding: 0 max(0.75rem, var(--safe-right))
     max(0.75rem, calc(var(--safe-bottom) * 0.5 + 0.25rem)) max(0.75rem, var(--safe-left));
 }
+/* The update notice sits above the bottom bar (its height as in .compact-nav), and above
+   the save bar of the settings, so that it never covers Save. */
+.update-notice-compact {
+  bottom: calc(69px + max(0.75rem, calc(var(--safe-bottom) * 0.5 + 0.25rem)));
+}
+body:has(.save-bar) .update-notice {
+  margin-bottom: 7.5rem;
+}
+
 /* A bar item; the active one carries a rounded accent bar on the top edge. */
 .tab {
   position: relative;

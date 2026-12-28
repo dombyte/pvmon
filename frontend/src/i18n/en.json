@@ -40,9 +40,11 @@
     "en": "English"
   },
   "update": {
-    "banner": "New version {version} available.",
+    "title": "New version available",
+    "hint": "Reload to use the new interface.",
+    "version": "Version {version}",
+    "later": "Later",
     "reload": "Reload",
-    "dismiss": "Dismiss",
     "check": "Check for updates",
     "current": "The interface is up to date.",
     "available": "New version {version} – reload",

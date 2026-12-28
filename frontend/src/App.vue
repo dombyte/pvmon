@@ -3,7 +3,7 @@ import CompactShell from '@/components/CompactShell.vue'
 import DesktopShell from '@/components/DesktopShell.vue'
 import LoadingRing from '@/components/LoadingRing.vue'
 import OfflineBanner from '@/components/OfflineBanner.vue'
-import UpdateBanner from '@/components/UpdateBanner.vue'
+import UpdateNotice from '@/components/UpdateNotice.vue'
 import { useLayout } from '@/layout/mode'
 import { useSiteStore } from '@/stores/site'
 import { useRoute } from 'vue-router'
@@ -14,11 +14,10 @@ const site = useSiteStore()
 </script>
 
 <template>
-  <!-- The notch inset sits above banner and pages alike (viewport-fit=cover). -->
+  <!-- The notch inset sits above the offline banner and the pages (viewport-fit=cover). -->
   <div class="flex h-full flex-col">
     <!-- A banner's colour reaches behind the notch; its text starts below it. -->
-    <div class="safe-top has-[>.bg-accent]:bg-accent has-[>.bg-well:first-child]:bg-well">
-      <UpdateBanner />
+    <div class="safe-top has-[>.bg-well]:bg-well">
       <OfflineBanner />
     </div>
     <div class="min-h-0 flex-1">
@@ -36,5 +35,6 @@ const site = useSiteStore()
         </RouterView>
       </component>
     </div>
+    <UpdateNotice />
   </div>
 </template>

@@ -154,3 +154,13 @@ test('the database download asks for the password', async ({ page }) => {
   expect((await download).suggestedFilename()).toBe('pvmon-20261119.db')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('the update notice covers nothing on the login page', async ({ page }) => {
+  if (test.info().project.name === 'phone') await page.setViewportSize({ width: 360, height: 640 })
+  await mockServer(page, site, { version: () => '1.1.0-e2e' })
+  await page.goto('/login')
+  await expect(page.getByRole('button', { name: 'Später' })).toBeVisible()
+  // A click fails when another element covers its target.
+  await page.getByRole('link').last().click({ trial: true, timeout: 2000 })
+  await page.getByRole('button', { name: 'Anmelden' }).click({ trial: true, timeout: 2000 })
+})

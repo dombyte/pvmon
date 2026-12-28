@@ -9,8 +9,9 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <main class="flex min-h-full items-center justify-center p-4">
-    <div class="flex w-full max-w-sm flex-col gap-4">
+  <main class="flex min-h-full p-4">
+    <!-- Auto margins, not items-center: a card taller than its room still scrolls to its top. -->
+    <div class="m-auto flex w-full max-w-sm flex-col gap-4">
       <p class="text-center text-lg font-semibold">{{ t('app.name') }}</p>
       <section class="glass flex flex-col gap-4 rounded-card p-5">
         <h1 class="text-xl font-semibold">{{ title }}</h1>

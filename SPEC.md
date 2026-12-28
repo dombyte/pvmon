@@ -1191,7 +1191,7 @@ defineWidget({
   - It needs HTTPS or `localhost`. On plain HTTP the browser runs no worker, and every start loads the UI of the server.
   - Each build precaches its files into its own cache.
   - A pointer names the **accepted** build. The worker always answers pages with the `index.html` of that build, so the UI never changes by itself.
-  - A new build installs next to it and waits, also across app restarts. It becomes the served UI only when the user accepts the update banner.
+  - A new build installs next to it and waits, also across app restarts. It becomes the served UI only when the user accepts the update notice.
   - First installs and `dev` builds take over at once.
 - Offline behaviour:
   - Built files come from the cache.
@@ -1201,9 +1201,9 @@ defineWidget({
   - The server sends `sw.js` and the manifest with `no-cache`.
 - Update check:
   - The client polls `/api/v1/version` every 5 minutes and on tab focus.
-  - If the server version differs from the own version of the UI, a banner shows "New version x – reload". The server was updated and the open page is old. The user can dismiss the banner for that version.
-  - The version is always the answer of the server and is never cached. A waiting or expired worker therefore never shows the banner.
-  - When the user accepts the banner, the client fetches the newest worker. It reloads only when that worker carries a UI other than the open one. Otherwise it shows "could not be loaded yet". This prevents a reload loop.
+  - If the server version differs from the own version of the UI, a notice with "Reload" and "Later" shows the new version. It floats at the bottom right, on phones above the navigation, and moves nothing. On login and setup it takes its own room below the page and covers nothing. The server was updated and the open page is old. "Later" hides the notice for that version.
+  - The version is always the answer of the server and is never cached. A waiting or expired worker therefore never shows the notice.
+  - When the user accepts the notice, the client fetches the newest worker. It reloads only when that worker carries a UI other than the open one. Otherwise it shows "could not be loaded yet". This prevents a reload loop.
   - "Check for updates" next to the version (Settings, App) asks at once and answers in place (up to date, new version, development build, server not reachable).
   - The UI has no internet access. It does not look up new releases (privacy, section 14).
   - Binary, UI and docs share one version `<tag>-<short commit>` (AGENTS.md section 8). A `dev` build never reports an update.

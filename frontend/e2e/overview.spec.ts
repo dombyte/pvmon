@@ -243,16 +243,16 @@ test('manual update check answers in place', async ({ page }, info) => {
   await check.click()
   await expect(page.getByRole('status').filter({ hasText: 'ist aktuell' })).toBeVisible()
   await expect(page.getByText(/^Neue Version/)).toHaveCount(0)
-  // The server was updated: the check says so and the banner appears, dismissible.
+  // The server was updated: the check says so and the notice appears, dismissible.
   server = '1.1.0-e2e'
   await check.click()
   await expect(page.getByRole('button', { name: 'Neue Version 1.1.0-e2e – neu laden' })).toBeVisible()
-  await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toBeVisible()
-  await page.getByRole('button', { name: 'Hinweis schließen' }).click()
-  await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toHaveCount(0)
+  await expect(page.getByText('Neue Version verfügbar')).toBeVisible()
+  await page.getByRole('button', { name: 'Später' }).click()
+  await expect(page.getByText('Neue Version verfügbar')).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Einstellungen', level: 1 })).toBeVisible()
-  await expect(page.getByText('Neue Version 1.1.0-e2e verfügbar.')).toHaveCount(0)
+  await expect(page.getByText('Neue Version verfügbar')).toHaveCount(0)
 })
 
 
