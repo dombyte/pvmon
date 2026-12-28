@@ -227,3 +227,19 @@ func TestDailyRestoreAndImplausible(t *testing.T) {
 	nilBase, _ := NewDaily(solisDaily, nil, time.Time{}).Base()
 	assert.Nil(t, nilBase)
 }
+
+// A member at 0 cannot show a drop. At the confirmation it books its value without one, so
+// a garbled reading there is held like any other jump.
+func TestDailyGarbledReadAtConfirmation(t *testing.T) {
+	t.Parallel()
+	g := newGroup(2, 0)
+	before := local(2026, 11, 18, 23, 59, 55)
+	runGroup(t, g, []poll{
+		{before, []float64{5000, 0}, false, []Delta{none, none}},
+		{local(2026, 11, 19, 0, 0, 5), []float64{0, 0}, false, []Delta{held, none}},
+		{local(2026, 11, 19, 0, 15, 5), []float64{200, 6553500}, false, []Delta{
+			reset(200, before), {Held: true, From: before},
+		}},
+		{local(2026, 11, 19, 0, 15, 10), []float64{200, 0}, false, []Delta{none, none}},
+	})
+}

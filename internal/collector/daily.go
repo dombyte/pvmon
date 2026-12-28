@@ -443,8 +443,11 @@ func (d *Daily) hold(v float64, at time.Time) Delta {
 
 // afterReset books a confirmed group reset: a member that dropped books its held
 // pre-reset rise plus its new value; a member that could not show the reset books only
-// its new value, so nothing is counted twice.
+// its new value, so nothing is counted twice. More than a day can produce is a glitch.
 func (d *Daily) afterReset(v float64, at time.Time, gap bool) Delta {
+	if !d.cfg.plausible(v, ResetOverdue, v) {
+		return d.hold(v, at)
+	}
 	wh := v
 	if d.fell && d.peak > d.base.v {
 		wh += d.peak - d.base.v
