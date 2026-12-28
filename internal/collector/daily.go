@@ -50,6 +50,9 @@ type Group struct {
 	start     time.Time // poll before that reset's drop, if this run saw it without a gap
 	pending   *pendingReset
 	warned    time.Time // lastReset for which a missing reset was reported
+	// silent is the uptime since the last poll of this run, so that a step of the wall
+	// clock is no silence. 0 before the first poll of a run: the wall clock tells then.
+	silent time.Duration
 }
 
 // pendingReset is a drop waiting for confirmation.
@@ -100,7 +103,11 @@ func (g *Group) Update(at time.Time, gap bool, readings []Reading) []Delta {
 
 // markStale flags the members of a group that was not read for ResetOverdue.
 func (g *Group) markStale(at time.Time) {
-	if g.last.IsZero() || at.Sub(g.last) <= ResetOverdue {
+	silent := g.silent
+	if silent == 0 && !g.last.IsZero() {
+		silent = at.Sub(g.last)
+	}
+	if silent <= ResetOverdue {
 		return
 	}
 	for _, m := range g.members {

@@ -196,3 +196,47 @@ func (_c *MockClock_Now_Call) RunAndReturn(run func() time.Time) *MockClock_Now_
 	_c.Call.Return(run)
 	return _c
 }
+
+// Uptime provides a mock function for the type MockClock
+func (_mock *MockClock) Uptime() time.Duration {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Uptime")
+	}
+
+	var r0 time.Duration
+	if returnFunc, ok := ret.Get(0).(func() time.Duration); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(time.Duration)
+	}
+	return r0
+}
+
+// MockClock_Uptime_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Uptime'
+type MockClock_Uptime_Call struct {
+	*mock.Call
+}
+
+// Uptime is a helper method to define mock.On call
+func (_e *MockClock_Expecter) Uptime() *MockClock_Uptime_Call {
+	return &MockClock_Uptime_Call{Call: _e.mock.On("Uptime")}
+}
+
+func (_c *MockClock_Uptime_Call) Run(run func()) *MockClock_Uptime_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockClock_Uptime_Call) Return(duration time.Duration) *MockClock_Uptime_Call {
+	_c.Call.Return(duration)
+	return _c
+}
+
+func (_c *MockClock_Uptime_Call) RunAndReturn(run func() time.Duration) *MockClock_Uptime_Call {
+	_c.Call.Return(run)
+	return _c
+}

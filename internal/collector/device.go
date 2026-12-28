@@ -46,6 +46,7 @@ type deviceRun struct {
 	status   map[string]int64 // last stored code per status register
 	conn     int64            // last stored connection code, -1 none
 	lastOK   time.Time
+	heard    time.Duration // uptime of the last successful poll of this run, 0 = none
 	failed   bool
 	next     time.Time
 	state    string
@@ -198,6 +199,16 @@ func (r *deviceRun) addTracker(c *counter, st counterRestore,
 	gr.counters = append(gr.counters, c)
 	gr.g.last = maxTime(gr.g.last, maxTime(st.at, st.seen))
 	gr.g.lastReset = maxTime(gr.g.lastReset, st.resetAt)
+}
+
+// hear tells the reset groups how long they were not read, up being the uptime now.
+func (r *deviceRun) hear(up time.Duration) {
+	for _, gr := range r.groups {
+		if r.heard > 0 {
+			gr.g.silent = up - r.heard
+		}
+	}
+	r.heard = up
 }
 
 // isGap reports whether a poll at at does not follow the previous poll directly: a poll

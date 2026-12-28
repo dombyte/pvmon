@@ -39,6 +39,7 @@ func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollRes
 	res := pollResult{}
 	vals := decodeAll(r.dev.Profile.Profile, r.plan.needs, raw)
 	gap := r.isGap(at)
+	r.hear(c.d.Clock.Uptime())
 	r.noteOutage(at)
 	// from and gapFrom are what each counter had before this poll moves any base.
 	from, gapFrom := map[ref]time.Time{}, map[ref]time.Time{}

@@ -103,6 +103,28 @@ func (r *coarseRun) slot(t *testing.T, m int) storage.EnergyTotal {
 	return r.e.total(t, "backup", "energy_in", from, from.Add(15*time.Minute))
 }
 
+// TestClockCorrectedForward: the board boots days behind and gets the true time later. The
+// correction is no silence of the device: a daily counter is not booked a second time.
+func TestClockCorrectedForward(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, constant(6000))
+	r.session(t, minutes(20))
+	r.idle(minutes(60))
+	boot := moreStart.AddDate(0, 0, -3)
+	r.e.clock.Set(boot)
+	r.l.last = boot
+	c := r.e.build(t, r.s, map[string]collector.Source{"d1": r.source()})
+	require.NoError(t, c.Start(context.Background()))
+	r.e.runUntil(boot.Add(10*time.Minute), pollInterval)
+	step := minutes(70).Sub(r.e.clock.Now())
+	r.e.clock.Step(step)
+	r.l.last = r.l.last.Add(step - 2*time.Minute) // the counter moved across the step
+	r.e.runUntil(minutes(80), pollInterval)
+	require.NoError(t, c.Stop())
+	tot := r.e.total(t, "backup", "energy_in", boot, minutes(90))
+	assert.InDelta(t, 8200, tot.Wh, 500, "20 + 40 + 10 + 2 + 10 min at 6 kW")
+}
+
 func minutes(m int) time.Time { return moreStart.Add(time.Duration(m) * time.Minute) }
 
 func constant(w float64) func(time.Time) float64 { return func(time.Time) float64 { return w } }
