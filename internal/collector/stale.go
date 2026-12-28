@@ -41,19 +41,14 @@ func (s *stillCounter) update(value, watts, step float64, at time.Time, outage b
 func (r *deviceRun) watchStale(vals decoded, at time.Time) {
 	r.stale = false
 	outage := r.isOutage(at)
-	for _, cp := range r.plan.counters {
-		v, ok := vals.get(cp.ref)
-		if !ok || cp.sign == 0 || r.dev.Profile.Blocks[cp.block].Role != profile.RolePV {
+	for _, c := range r.counters {
+		v, ok := vals.get(c.ref)
+		if !ok || c.sign == 0 || r.dev.Profile.Blocks[c.block].Role != profile.RolePV {
 			continue
 		}
-		s := r.still[cp.ref]
-		if s == nil {
-			s = &stillCounter{}
-			r.still[cp.ref] = s
-		}
-		p, _ := vals.get(cp.power) // without a power nothing says that it should move
-		step := math.Max(cp.cfg.EffectiveResolution(v.Num), smallStepWh)
-		r.stale = s.update(v.Num, cp.sign*p.Num, step, at, outage) || r.stale
+		p, _ := vals.get(c.power) // without a power nothing says that it should move
+		step := math.Max(c.cfg.EffectiveResolution(v.Num), smallStepWh)
+		r.stale = c.still.update(v.Num, c.sign*p.Num, step, at, outage) || r.stale
 	}
 }
 

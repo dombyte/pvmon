@@ -2,7 +2,6 @@ package collector
 
 import (
 	"context"
-	"maps"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/health"
@@ -40,23 +39,23 @@ func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollRes
 	res := pollResult{}
 	vals := decodeAll(r.dev.Profile.Profile, r.plan.needs, raw)
 	gap := r.isGap(at)
-	from := map[ref]time.Time{}
-	for _, cp := range r.plan.counters {
-		_, baseAt := r.counterBase(cp.ref)
-		// Without a base (first poll ever) nothing is known about the day so far.
-		gr, ok := r.groups[cp.group]
-		if ok && cp.kind == profile.CounterDailyReset && !baseAt.IsZero() {
-			baseAt = maxTime(baseAt, gr.g.PeriodStart(at))
-		}
-		from[cp.ref] = baseAt
-	}
 	r.noteOutage(at)
+	// from and gapFrom are what each counter had before this poll moves any base.
+	from, gapFrom := map[ref]time.Time{}, map[ref]time.Time{}
+	for _, cn := range r.counters {
+		_, baseAt := cn.base()
+		// Without a base (first poll ever) nothing is known about the day so far.
+		if cn.resets != nil && !baseAt.IsZero() {
+			baseAt = maxTime(baseAt, cn.resets.PeriodStart(at))
+		}
+		from[cn.ref], gapFrom[cn.ref] = baseAt, cn.gapFrom
+	}
 	r.watchStale(vals, at)
 	c.logDrift(r, at)
 	r.addPower(vals, at)
 	b := &booking{
 		acc: c.acc, at: at, gap: gap, vals: vals, from: from, res: &res,
-		gapFrom: maps.Clone(r.gapFrom),
+		gapFrom: gapFrom,
 	}
 	b.deltas = r.deltas(vals, at, gap)
 	r.pinResets(at)

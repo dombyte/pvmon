@@ -35,10 +35,9 @@ func TestWatchStale(t *testing.T) {
 	prof := &profile.Profile{Blocks: map[string]profile.Block{"pv": {Role: profile.RolePV}}}
 	r := &deviceRun{
 		dev: &site.Device{Interval: time.Minute, Profile: &profile.Loaded{Profile: prof}},
-		plan: &devicePlan{counters: []counterPlan{
-			{ref: x, power: power, sign: 1, cfg: CounterConfig{Resolution: 100}},
-		}},
-		still: map[ref]*stillCounter{},
+		counters: []*counter{{counterPlan: counterPlan{
+			ref: x, power: power, sign: 1, cfg: CounterConfig{Resolution: 100},
+		}}},
 	}
 	vals := decoded{"pv": {
 		"energy_out": {Num: 5, Valid: true}, "power": {Num: 1000, Valid: true},

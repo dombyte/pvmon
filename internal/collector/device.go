@@ -28,35 +28,81 @@ const gapIntervals = 2
 
 // deviceRun is the runtime state of one device, owned by the collector goroutine.
 type deviceRun struct {
-	dev     *site.Device
-	plan    *devicePlan
-	src     Source
-	ids     map[storage.SeriesKey]int64
-	life    map[ref]*Lifetime
-	groups  map[string]*groupRun
-	integ   map[ref]*Integrator
-	shapes  map[ref]*Shape    // power shape per counter with a power channel
-	gapFrom map[ref]time.Time // start of the first outage since the counter's base
-	booked  map[ref]time.Time // last poll that booked a delta of the counter
-	read    map[ref]time.Time // last poll of the run before that read the counter
-	netInt  Integrator
-	netHeld float64   // Wh of method 1 net below nettingDeadband, not booked yet
-	netAt   time.Time // last netted poll; restored from the last read of the import counter
-	netMode string
-	drift   drift
-	still   map[ref]*stillCounter
-	stale   bool             // a PV counter is frozen
-	status  map[string]int64 // last stored code per status register
-	conn    int64            // last stored connection code, -1 none
-	lastOK  time.Time
-	failed  bool
-	next    time.Time
-	state   string
+	dev  *site.Device
+	plan *devicePlan
+	src  Source
+	ids  map[storage.SeriesKey]int64
+	// counters are the counter inputs in plan order, byRef the same by channel.
+	counters []*counter
+	byRef    map[ref]*counter
+	groups   map[string]*groupRun // reset groups of the daily counters
+	integ    map[ref]*Integrator  // per integrated power channel
+	netInt   Integrator
+	netHeld  float64   // Wh of method 1 net below nettingDeadband, not booked yet
+	netAt    time.Time // last netted poll; restored from the last read of the import counter
+	netMode  string
+	drift    drift
+	stale    bool             // a PV counter is frozen
+	status   map[string]int64 // last stored code per status register
+	conn     int64            // last stored connection code, -1 none
+	lastOK   time.Time
+	failed   bool
+	next     time.Time
+	state    string
+}
+
+// counter is one counter input with everything that is kept for it.
+type counter struct {
+	counterPlan
+	life    *Lifetime // lifetime counters, else daily
+	daily   *Daily
+	resets  *Group    // reset group of a daily counter
+	shape   *Shape    // power shape, nil without a power channel
+	gapFrom time.Time // start of the first outage since the base
+	booked  time.Time // last poll that booked a delta
+	read    time.Time // last poll of the run before that read the counter
+	still   stillCounter
+}
+
+// base returns the base value and time before this poll (nil before the first reading).
+func (c *counter) base() (*float64, time.Time) {
+	if c.life != nil {
+		return c.life.Base()
+	}
+	return c.daily.Base()
+}
+
+// seenAt is the last reading to persist. A lifetime tracker does not count a held reading:
+// after a restart the glitch guard must count from the same point.
+func (c *counter) seenAt(at time.Time) time.Time {
+	if c.life != nil {
+		return c.life.seen
+	}
+	return at
+}
+
+// settle ends the spans that the booking of d at at closed.
+func (c *counter) settle(d Delta, baseAt, at time.Time) {
+	if d.ResetSeen {
+		// The booking covered any outage, also when the base stays before this poll.
+		c.gapFrom = time.Time{}
+	}
+	if baseAt.Equal(at) {
+		c.rebase(at)
+	}
+}
+
+// rebase starts a new span after the base moved at at.
+func (c *counter) rebase(at time.Time) {
+	c.gapFrom = time.Time{}
+	if c.shape != nil {
+		c.shape.Cut(at)
+	}
 }
 
 type groupRun struct {
-	g    *Group
-	refs []ref
+	g        *Group
+	counters []*counter
 }
 
 // pollResult is what a poll produced besides the accumulator.
@@ -81,11 +127,9 @@ func newDeviceRun(in runInput) *deviceRun {
 	d, pl, ids, states := in.dev, in.plan, in.ids, in.states
 	loc, rollover, src := in.loc, in.rollover, in.src
 	r := &deviceRun{
-		dev: d, plan: pl, src: src, ids: ids, life: map[ref]*Lifetime{},
+		dev: d, plan: pl, src: src, ids: ids, byRef: map[ref]*counter{},
 		groups: map[string]*groupRun{}, integ: map[ref]*Integrator{},
-		shapes: map[ref]*Shape{}, gapFrom: map[ref]time.Time{}, booked: map[ref]time.Time{},
 		status: map[string]int64{}, conn: -1,
-		read: map[ref]time.Time{}, still: map[ref]*stillCounter{},
 	}
 	for _, cp := range pl.counters {
 		r.restoreCounter(cp, states[ids[cp.input]], loc, rollover)
@@ -101,12 +145,13 @@ func newDeviceRun(in runInput) *deviceRun {
 func (r *deviceRun) restoreCounter(cp counterPlan, st storage.CounterState,
 	loc *time.Location, rollover time.Duration,
 ) {
+	c := &counter{counterPlan: cp}
 	rs := counterRestore{}
 	if st.Raw != nil {
 		rs.base, rs.at, rs.seen = st.Raw, time.UnixMilli(st.At), time.UnixMilli(st.Seen)
 		// The last read, not the last change: a coarse counter may not move for hours.
 		r.lastOK = maxTime(r.lastOK, maxTime(rs.at, rs.seen))
-		r.read[cp.ref] = rs.seen
+		c.read = rs.seen
 		if np := r.plan.netting; np != nil && np.imp == cp.ref {
 			r.netAt = rs.seen // a daily base is older: it dates from its last change
 		}
@@ -115,12 +160,14 @@ func (r *deviceRun) restoreCounter(cp counterPlan, st storage.CounterState,
 		rs.resetAt = time.UnixMilli(st.ResetAt)
 	}
 	if st.GapFrom > 0 {
-		r.gapFrom[cp.ref] = time.UnixMilli(st.GapFrom)
+		c.gapFrom = time.UnixMilli(st.GapFrom)
 	}
 	if cp.sign != 0 {
-		r.shapes[cp.ref] = NewShape(cp.sign)
+		c.shape = NewShape(cp.sign)
 	}
-	r.addCounter(cp, rs, loc, rollover)
+	r.addTracker(c, rs, loc, rollover)
+	r.counters = append(r.counters, c)
+	r.byRef[cp.ref] = c
 }
 
 // counterRestore is the persisted state of one counter input.
@@ -131,37 +178,26 @@ type counterRestore struct {
 	resetAt time.Time // last confirmed reset of its group (daily_reset only)
 }
 
-func (r *deviceRun) addCounter(cp counterPlan, st counterRestore,
+func (r *deviceRun) addTracker(c *counter, st counterRestore,
 	loc *time.Location, rollover time.Duration,
 ) {
-	if cp.kind == profile.CounterLifetime {
+	if c.kind == profile.CounterLifetime {
 		// From the last read: the power that would place a step since the last change is
 		// not restored, and up to the last read the counter stood still. A daily counter
 		// keeps its last change: it limits where a reset is placed (spec 5.3).
-		r.life[cp.ref] = NewLifetime(cp.cfg, st.base, maxTime(st.at, st.seen))
+		c.life = NewLifetime(c.cfg, st.base, maxTime(st.at, st.seen))
 		return
 	}
-	gr, ok := r.groups[cp.group]
+	gr, ok := r.groups[c.group]
 	if !ok {
 		gr = &groupRun{g: NewGroup(nil, rollover, loc, time.Time{}, time.Time{})}
-		r.groups[cp.group] = gr
+		r.groups[c.group] = gr
 	}
-	gr.g.members = append(gr.g.members, NewDaily(cp.cfg, st.base, st.at))
-	gr.refs = append(gr.refs, cp.ref)
+	c.daily, c.resets = NewDaily(c.cfg, st.base, st.at), gr.g
+	gr.g.members = append(gr.g.members, c.daily)
+	gr.counters = append(gr.counters, c)
 	gr.g.last = maxTime(gr.g.last, maxTime(st.at, st.seen))
 	gr.g.lastReset = maxTime(gr.g.lastReset, st.resetAt)
-}
-
-// groupOf returns the reset group of a daily_reset counter (nil otherwise).
-func (r *deviceRun) groupOf(x ref) *Group {
-	for _, gr := range r.groups {
-		for _, gx := range gr.refs {
-			if gx == x {
-				return gr.g
-			}
-		}
-	}
-	return nil
 }
 
 // isGap reports whether a poll at at does not follow the previous poll directly: a poll
@@ -187,9 +223,9 @@ func (r *deviceRun) noteOutage(at time.Time) {
 	if r.lastOK.IsZero() || !r.isOutage(at) {
 		return
 	}
-	for _, cp := range r.plan.counters {
-		if r.gapFrom[cp.ref].IsZero() {
-			r.gapFrom[cp.ref] = r.lastOK
+	for _, c := range r.counters {
+		if c.gapFrom.IsZero() {
+			c.gapFrom = r.lastOK
 		}
 	}
 }
@@ -197,49 +233,14 @@ func (r *deviceRun) noteOutage(at time.Time) {
 // addPower feeds the power of this poll into the shapes; a poll without a valid power is
 // bridged by the next one.
 func (r *deviceRun) addPower(vals decoded, at time.Time) {
-	for _, cp := range r.plan.counters {
-		s, ok := r.shapes[cp.ref]
-		if p, valid := vals.get(cp.power); ok && valid {
+	for _, c := range r.counters {
+		if p, valid := vals.get(c.power); c.shape != nil && valid {
 			if r.isOutage(at) {
-				s.Lose(at)
+				c.shape.Lose(at)
 			}
-			s.Add(p.Num, at)
+			c.shape.Add(p.Num, at)
 		}
 	}
-}
-
-// settle ends the spans that the booking of d at at closed for counter x.
-func (r *deviceRun) settle(x ref, d Delta, baseAt, at time.Time) {
-	if d.ResetSeen {
-		// The booking covered any outage, also when the base stays before this poll.
-		delete(r.gapFrom, x)
-	}
-	if baseAt.Equal(at) {
-		r.rebase(x, at)
-	}
-}
-
-// rebase starts a new span for counter x after its base moved at at.
-func (r *deviceRun) rebase(x ref, at time.Time) {
-	delete(r.gapFrom, x)
-	if s, ok := r.shapes[x]; ok {
-		s.Cut(at)
-	}
-}
-
-// counterBase returns the base value and time of a counter before this poll.
-func (r *deviceRun) counterBase(x ref) (*float64, time.Time) {
-	if l, ok := r.life[x]; ok {
-		return l.Base()
-	}
-	for _, gr := range r.groups {
-		for i, gx := range gr.refs {
-			if gx == x {
-				return gr.g.members[i].Base()
-			}
-		}
-	}
-	return nil, time.Time{}
 }
 
 // pinResets pins the shapes of every reset group that saw a drop at this poll first.
@@ -248,9 +249,9 @@ func (r *deviceRun) pinResets(at time.Time) {
 		if !gr.g.dropOpened(at) {
 			continue
 		}
-		for _, x := range gr.refs {
-			if s, ok := r.shapes[x]; ok {
-				s.Pin()
+		for _, c := range gr.counters {
+			if c.shape != nil {
+				c.shape.Pin()
 			}
 		}
 	}
@@ -260,19 +261,19 @@ func (r *deviceRun) pinResets(at time.Time) {
 func (r *deviceRun) deltas(vals decoded, at time.Time, gap bool) map[ref]Delta {
 	out := map[ref]Delta{}
 	vals = r.pairNetted(vals, at)
-	for x, l := range r.life {
-		if v, ok := vals.get(x); ok {
-			out[x] = l.Update(v.Num, at, gap)
+	for _, c := range r.counters {
+		if v, ok := vals.get(c.ref); ok && c.life != nil {
+			out[c.ref] = c.life.Update(v.Num, at, gap)
 		}
 	}
 	for _, gr := range r.groups {
-		readings := make([]Reading, len(gr.refs))
-		for i, x := range gr.refs {
-			v, ok := vals.get(x)
+		readings := make([]Reading, len(gr.counters))
+		for i, c := range gr.counters {
+			v, ok := vals.get(c.ref)
 			readings[i] = Reading{Value: v.Num, Valid: ok}
 		}
 		for i, d := range gr.g.Update(at, gap, readings) {
-			out[gr.refs[i]] = d
+			out[gr.counters[i].ref] = d
 		}
 	}
 	return out
@@ -314,11 +315,11 @@ func (r *deviceRun) unpaired(np *nettingPlan, vals decoded, at time.Time) []ref 
 // holds reports whether the lifetime tracker of x would hold the reading v: a dry run on
 // a copy, which the tracker allows as it replaces its readings and never changes one.
 func (r *deviceRun) holds(x ref, v float64, at time.Time) bool {
-	l, ok := r.life[x]
-	if !ok {
+	c := r.byRef[x]
+	if c == nil || c.life == nil {
 		return false
 	}
-	dry := *l
+	dry := *c.life
 	return dry.Update(v, at, false).Held
 }
 
