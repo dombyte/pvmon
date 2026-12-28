@@ -55,7 +55,7 @@ func TestSeriesAndFlush(t *testing.T) {
 	b := Batch{
 		Gauges:   []GaugeBucket{{SeriesID: pw, Slot: 100, Avg: 100, Min: 50, Max: 150, Cover: 60}},
 		Energy:   []EnergyBucket{{SeriesID: en, Slot: 100, Wh: 10, Counter: ptr(1000)}},
-		Counters: []CounterState{{SeriesID: en, Raw: ptr(1000), At: 5, Remainder: 0.25}},
+		Counters: []CounterState{{SeriesID: en, Raw: ptr(1000), At: 5}},
 	}
 	require.NoError(t, c.Flush(ctx, b))
 	b = Batch{
@@ -64,7 +64,7 @@ func TestSeriesAndFlush(t *testing.T) {
 			{SeriesID: en, Slot: 100, Wh: 5, Flags: FlagGap},
 			{SeriesID: en, Slot: 101, Wh: 1, Flags: FlagEstimated},
 		},
-		Counters: []CounterState{{SeriesID: en, Raw: ptr(1016), At: 6, Resolution: 0.1, ResetAt: 1, Seen: 7, GapFrom: 5}},
+		Counters: []CounterState{{SeriesID: en, Raw: ptr(1016), At: 6, ResetAt: 1, Seen: 7, GapFrom: 5}},
 	}
 	require.NoError(t, c.Flush(ctx, b))
 

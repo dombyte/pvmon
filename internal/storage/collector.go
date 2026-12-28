@@ -73,8 +73,7 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 	}
 	in := placeholders(len(ids))
 	//nolint:gosec // only "?" placeholders are concatenated; all values are bound
-	q := `SELECT series_id, raw, at, remainder, coalesce(resolution, 0), reset,
-		seen, gap FROM counter_state
+	q := `SELECT series_id, raw, at, reset, seen, gap FROM counter_state
 		WHERE series_id IN (` + in + `)`
 	rows, err := c.s.db.QueryContext(ctx, q, int64Args(ids)...)
 	if err != nil {
@@ -83,8 +82,8 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 	defer rows.Close()
 	for rows.Next() {
 		var st CounterState
-		if err := rows.Scan(&st.SeriesID, &st.Raw, &st.At, &st.Remainder, &st.Resolution,
-			&st.ResetAt, &st.Seen, &st.GapFrom); err != nil {
+		if err := rows.Scan(&st.SeriesID, &st.Raw, &st.At, &st.ResetAt, &st.Seen,
+			&st.GapFrom); err != nil {
 			return nil, fmt.Errorf("storage: scan counter state: %w", err)
 		}
 		out[st.SeriesID] = st
@@ -243,14 +242,11 @@ func addSpans(ctx context.Context, tx *sql.Tx, spans []Span) error {
 
 func saveCounters(ctx context.Context, tx *sql.Tx, states []CounterState) error {
 	for _, st := range states {
-		_, err := tx.ExecContext(ctx, `INSERT INTO counter_state(series_id, raw, at, remainder,
-			resolution, reset, seen, gap) VALUES(?,?,?,?,?,?,?,?)
+		_, err := tx.ExecContext(ctx, `INSERT INTO counter_state(series_id, raw, at, reset,
+			seen, gap) VALUES(?,?,?,?,?,?)
 			ON CONFLICT(series_id) DO UPDATE SET raw=excluded.raw, at=excluded.at,
-			remainder=excluded.remainder, resolution=excluded.resolution, reset=excluded.reset,
-			seen=excluded.seen,
-			gap=excluded.gap`,
-			st.SeriesID, st.Raw, st.At, st.Remainder, st.Resolution, st.ResetAt, st.Seen,
-			st.GapFrom)
+			reset=excluded.reset, seen=excluded.seen, gap=excluded.gap`,
+			st.SeriesID, st.Raw, st.At, st.ResetAt, st.Seen, st.GapFrom)
 		if err != nil {
 			return fmt.Errorf("storage: save counter %d: %w", st.SeriesID, err)
 		}

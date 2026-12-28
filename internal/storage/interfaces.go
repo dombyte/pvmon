@@ -67,14 +67,12 @@ type SeriesDef struct {
 
 // CounterState is the persisted state of one counter input (spec 5.3).
 type CounterState struct {
-	SeriesID   int64
-	Raw        *float64 // last raw value; nil before the first reading
-	At         int64    // unix ms of Raw
-	Seen       int64    // unix ms of the last poll that read the counter (restart point)
-	Remainder  float64  // energy below 1 Wh not yet booked
-	Resolution float64
-	ResetAt    int64 // unix ms of the last confirmed daily reset of its group; 0 = none
-	GapFrom    int64 // unix ms of the first outage since Raw changed; 0 = none
+	SeriesID int64
+	Raw      *float64 // last raw value; nil before the first reading
+	At       int64    // unix ms of Raw
+	Seen     int64    // unix ms of the last poll that read the counter (restart point)
+	ResetAt  int64    // unix ms of the last confirmed daily reset of its group; 0 = none
+	GapFrom  int64    // unix ms of the first outage since Raw changed; 0 = none
 }
 
 // GaugeBucket is a (partial) 15-minute gauge aggregate; partials of a slot are merged.

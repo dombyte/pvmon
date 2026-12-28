@@ -216,7 +216,6 @@ func (r *deviceRun) counterState(cp counterPlan, base *float64, at, seen time.Ti
 ) storage.CounterState {
 	st := storage.CounterState{
 		SeriesID: r.ids[cp.input], Raw: base, At: at.UnixMilli(), Seen: seen.UnixMilli(),
-		Resolution: cp.cfg.EffectiveResolution(*base),
 	}
 	if g := r.groupOf(cp.ref); g != nil && !g.LastReset().IsZero() {
 		st.ResetAt = g.LastReset().UnixMilli()

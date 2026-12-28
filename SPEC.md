@@ -378,8 +378,6 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 
 - the last raw value
 - the timestamp
-- the remainder below 1 Wh (float64)
-- the effective resolution
 - the last confirmed reset of its group
 - the last poll that read the series (`seen`, the restart point of a pending reset and of the outage check after a restart). For a `lifetime` counter, a held reading does not count
 - the start of the first outage since the last raw value changed (`gap`, 0 = none), so a delta booked in a later run is still flagged
@@ -575,8 +573,9 @@ CREATE TABLE unplaced_energy (          -- spans (5.3)
 CREATE TABLE counter_state (
   series_id INTEGER PRIMARY KEY,
   raw REAL, at INTEGER NOT NULL,         -- last raw value, unix ms
-  remainder REAL NOT NULL DEFAULT 0,     -- below 1 Wh
-  resolution REAL, reset INTEGER NOT NULL DEFAULT 0, -- unix ms of the last daily reset, 0 none
+  remainder REAL NOT NULL DEFAULT 0,     -- unused
+  resolution REAL,                       -- unused
+  reset INTEGER NOT NULL DEFAULT 0,      -- unix ms of the last daily reset, 0 none
   seen INTEGER NOT NULL DEFAULT 0,       -- unix ms of the last poll that read it
   gap INTEGER NOT NULL DEFAULT 0         -- unix ms of the first outage since raw changed, 0 none
 );
