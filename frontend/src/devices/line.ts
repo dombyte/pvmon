@@ -18,12 +18,15 @@ const stateRank: Record<DeviceState, number> = { online: 0, unconfigured: 1, sta
 export function deviceLine(state: DeviceState, last: LevelAt | null): DeviceLine {
   const warns = state === 'online' && (last?.level === 'notice' || last?.level === 'fault')
   const level = warns ? (last.level as 'notice' | 'fault') : null
-  // Changes load more slowly than states. An older "ok" or "pvmon stopped" says nothing about
-  // since when a device is away, an older "offline" nothing about since when it is back.
+  // Changes load more slowly than states. An older "offline" or "pvmon stopped" says nothing
+  // about since when a device is back, anything but "offline" nothing about since when it is
+  // away: while it is, the server reports no other level.
   const stale =
     state === 'online'
       ? last?.level === 'offline' || last?.level === 'none'
-      : last?.level === 'ok' || last?.level === 'none'
+      : state === 'offline'
+        ? last?.level !== 'offline'
+        : last?.level === 'ok' || last?.level === 'none'
   return {
     level,
     color: level ? levelColor(level) : stateColor[state],

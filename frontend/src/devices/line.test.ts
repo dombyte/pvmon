@@ -10,7 +10,8 @@ describe('deviceLine', () => {
       since: at,
     })
     expect(deviceLine('online', { at, level: 'ok' })).toMatchObject({ level: null, since: at })
-    expect(deviceLine('offline', { at, level: 'fault' })).toMatchObject({ level: null, since: at })
+    expect(deviceLine('offline', { at, level: 'offline' })).toMatchObject({ level: null, since: at })
+    expect(deviceLine('offline', { at, level: 'fault' }).since).toBeNull()
     expect(deviceLine('offline', { at, level: 'ok' }).since).toBeNull()
     expect(deviceLine('online', { at, level: 'offline' }).since).toBeNull()
     expect(deviceLine('online', null)).toMatchObject({ level: null, since: null })
