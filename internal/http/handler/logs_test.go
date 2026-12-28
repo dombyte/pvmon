@@ -15,11 +15,12 @@ import (
 func TestLogs(t *testing.T) {
 	t.Parallel()
 	src := mocks.NewMockLogSource(t)
-	src.EXPECT().Lines().Return([][]byte{[]byte(`{"level":"warn"}`), []byte("torn{")})
+	src.EXPECT().Since("a:1").
+		Return([][]byte{[]byte(`{"level":"warn"}`), []byte("torn{")}, "a:3", true)
 	w := httptest.NewRecorder()
 	handler.NewLogs(src, zerolog.Nop()).
-		ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/logs", nil))
+		ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/logs?after=a:1", nil))
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
-	assert.JSONEq(t, `{"entries":[{"level":"warn"}]}`, w.Body.String())
+	assert.JSONEq(t, `{"entries":[{"level":"warn"}],"cursor":"a:3","reset":false}`, w.Body.String())
 }

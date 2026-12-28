@@ -552,6 +552,11 @@ paths:
         The newest 5000 log lines since the start, the oldest first, at the level of
         app.log_level. pvmon keeps them in memory only.
       security: [{ session: [] }, { token: [] }]
+      parameters:
+        - name: after
+          in: query
+          description: The cursor of an earlier answer. The answer then has the later lines.
+          schema: { type: string }
       responses:
         "200":
           description: The lines.
@@ -559,8 +564,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [entries]
+                required: [entries, cursor, reset]
                 properties:
+                  cursor: { type: string }
+                  reset:
+                    type: boolean
+                    description: The entries are all that is kept, not a continuation.
                   entries:
                     type: array
                     items:

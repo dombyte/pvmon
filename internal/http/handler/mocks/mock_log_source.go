@@ -44,48 +44,70 @@ func (_m *MockLogSource) EXPECT() *MockLogSource_Expecter {
 	return &MockLogSource_Expecter{mock: &_m.Mock}
 }
 
-// Lines provides a mock function for the type MockLogSource
-func (_mock *MockLogSource) Lines() [][]byte {
-	ret := _mock.Called()
+// Since provides a mock function for the type MockLogSource
+func (_mock *MockLogSource) Since(cursor string) ([][]byte, string, bool) {
+	ret := _mock.Called(cursor)
 
 	if len(ret) == 0 {
-		panic("no return value specified for Lines")
+		panic("no return value specified for Since")
 	}
 
 	var r0 [][]byte
-	if returnFunc, ok := ret.Get(0).(func() [][]byte); ok {
-		r0 = returnFunc()
+	var r1 string
+	var r2 bool
+	if returnFunc, ok := ret.Get(0).(func(string) ([][]byte, string, bool)); ok {
+		return returnFunc(cursor)
+	}
+	if returnFunc, ok := ret.Get(0).(func(string) [][]byte); ok {
+		r0 = returnFunc(cursor)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([][]byte)
 		}
 	}
-	return r0
+	if returnFunc, ok := ret.Get(1).(func(string) string); ok {
+		r1 = returnFunc(cursor)
+	} else {
+		r1 = ret.Get(1).(string)
+	}
+	if returnFunc, ok := ret.Get(2).(func(string) bool); ok {
+		r2 = returnFunc(cursor)
+	} else {
+		r2 = ret.Get(2).(bool)
+	}
+	return r0, r1, r2
 }
 
-// MockLogSource_Lines_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Lines'
-type MockLogSource_Lines_Call struct {
+// MockLogSource_Since_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Since'
+type MockLogSource_Since_Call struct {
 	*mock.Call
 }
 
-// Lines is a helper method to define mock.On call
-func (_e *MockLogSource_Expecter) Lines() *MockLogSource_Lines_Call {
-	return &MockLogSource_Lines_Call{Call: _e.mock.On("Lines")}
+// Since is a helper method to define mock.On call
+//   - cursor string
+func (_e *MockLogSource_Expecter) Since(cursor any) *MockLogSource_Since_Call {
+	return &MockLogSource_Since_Call{Call: _e.mock.On("Since", cursor)}
 }
 
-func (_c *MockLogSource_Lines_Call) Run(run func()) *MockLogSource_Lines_Call {
+func (_c *MockLogSource_Since_Call) Run(run func(cursor string)) *MockLogSource_Since_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run()
+		var arg0 string
+		if args[0] != nil {
+			arg0 = args[0].(string)
+		}
+		run(
+			arg0,
+		)
 	})
 	return _c
 }
 
-func (_c *MockLogSource_Lines_Call) Return(bytess [][]byte) *MockLogSource_Lines_Call {
-	_c.Call.Return(bytess)
+func (_c *MockLogSource_Since_Call) Return(lines [][]byte, next string, follows bool) *MockLogSource_Since_Call {
+	_c.Call.Return(lines, next, follows)
 	return _c
 }
 
-func (_c *MockLogSource_Lines_Call) RunAndReturn(run func() [][]byte) *MockLogSource_Lines_Call {
+func (_c *MockLogSource_Since_Call) RunAndReturn(run func(cursor string) ([][]byte, string, bool)) *MockLogSource_Since_Call {
 	_c.Call.Return(run)
 	return _c
 }

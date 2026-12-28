@@ -280,8 +280,12 @@ export const revokeToken = (id: string) =>
 export const fetchAudit = (_q: unknown, signal?: AbortSignal) =>
   getJSON<{ entries: AuditEntry[] }>('/api/v1/audit', signal)
 
-/** What this instance logged since its start, oldest first. */
-export const fetchLogs = () => getJSON<{ entries: LogEntry[] }>('/api/v1/logs')
+/** What this instance logged since its start or since the cursor `after`, oldest first. */
+export const fetchLogs = (after: string, signal?: AbortSignal) =>
+  getJSON<{ entries: LogEntry[]; cursor: string; reset: boolean }>(
+    `/api/v1/logs?after=${encodeURIComponent(after)}`,
+    signal,
+  )
 
 export const fetchConfig = (_q: true, signal?: AbortSignal) =>
   getJSON<ConfigOverview>('/api/v1/config', signal)

@@ -19,18 +19,16 @@ const levels: Record<LevelFilter, (l: string) => boolean> = {
   error: (l) => errors.includes(l),
 }
 
-/** The lines the filter keeps, newest first. */
-export function filterLogs(entries: LogEntry[], f: LogFilter): LogEntry[] {
+/** The lines the filter keeps, in the order they came. */
+export function filterLogs<T extends LogEntry>(entries: T[], f: LogFilter): T[] {
   const text = f.text.trim().toLowerCase()
-  return entries
-    .filter(
-      (e) =>
-        levels[f.level](e.level) &&
-        (!f.component || e.component === f.component) &&
-        (!f.device || e.device === f.device) &&
-        (!text || JSON.stringify(e).toLowerCase().includes(text)),
-    )
-    .reverse()
+  return entries.filter(
+    (e) =>
+      levels[f.level](e.level) &&
+      (!f.component || e.component === f.component) &&
+      (!f.device || e.device === f.device) &&
+      (!text || JSON.stringify(e).toLowerCase().includes(text)),
+  )
 }
 
 /** The values a field takes, sorted, for its select. */

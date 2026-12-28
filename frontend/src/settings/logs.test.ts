@@ -10,13 +10,12 @@ const any = { level: 'all', component: '', device: '', text: '' } as const
 const times = (f: Parameters<typeof filterLogs>[1]) => filterLogs(lines, f).map((e) => e.time)
 
 describe('system log filter', () => {
-  it('keeps the newest first and filters by level, field and text', () => {
-    expect(times(any)).toEqual(['3', '2', '1'])
-    expect(times({ ...any, level: 'warn' })).toEqual(['3', '2'])
+  it('keeps the order and filters by level, field and text', () => {
+    expect(times(any)).toEqual(['1', '2', '3'])
+    expect(times({ ...any, level: 'warn' })).toEqual(['2', '3'])
     expect(times({ ...any, level: 'error' })).toEqual(['3'])
     expect(times({ ...any, component: 'collector', device: 'wr1' })).toEqual(['2'])
     expect(times({ ...any, text: ' timeout ' })).toEqual(['2'])
-    expect(lines[0]!.time).toBe('1')
   })
 
   it('lists the values of a field and the fields a row does not show', () => {

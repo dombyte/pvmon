@@ -6,6 +6,7 @@ package logging
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	"github.com/DeRuina/timberjack"
@@ -50,7 +51,7 @@ func New(stdout io.Writer, s Settings) (*Logger, error) {
 	if err != nil || s.Level == "" {
 		return nil, fmt.Errorf("logging: invalid level %q", s.Level)
 	}
-	ring := &Ring{}
+	ring := &Ring{run: strconv.FormatInt(time.Now().UnixNano(), 36)}
 	if s.File == "" {
 		w := zerolog.MultiLevelWriter(stdout, ring)
 		return &Logger{Logger: newLogger(w, level), Ring: ring}, nil

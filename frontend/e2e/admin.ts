@@ -235,7 +235,10 @@ export async function mockAdmin(target: Page | BrowserContext): Promise<void> {
         })
       : r.fulfill(json({ code: 'wrong_password', message: 'wrong password' }, 403)),
   )
-  await target.route('**/api/v1/logs', (r) => r.fulfill(json({ entries: logs })))
+  await target.route('**/api/v1/logs?*', (r) => {
+    const later = new URL(r.request().url()).searchParams.get('after') !== ''
+    return r.fulfill(json({ entries: later ? [] : logs, cursor: 'a:3', reset: !later }))
+  })
   await target.route('**/api/v1/config', (r) =>
     r.request().method() === 'PUT' ? putObjects(r) : r.fulfill(json(config)),
   )

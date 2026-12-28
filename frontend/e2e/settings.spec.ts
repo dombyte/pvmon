@@ -134,8 +134,39 @@ test('the system log filters and downloads what it shows', async ({ page }) => {
   const file = await (await download).createReadStream()
   const text = (await file.toArray()).join('')
   expect(JSON.parse(text)).toHaveLength(1)
-  await page.getByRole('button', { name: 'Alle', exact: true }).click()
+  // A fresh load: the clicks above scrolled the page.
+  await page.reload()
+  await expect(page.getByText('device offline')).toBeVisible()
   await shoot(page, 'system-log.png')
+})
+
+test('the system log follows until a line is opened', async ({ page }) => {
+  await mockServer(page, site, { me: admin })
+  // Every later answer brings one more line.
+  let n = 0
+  const line = (message: string) => ({ time: '2026-11-19T13:41:00+01:00', level: 'info', message })
+  await page.route('**/api/v1/logs?*', (r) => {
+    const later = new URL(r.request().url()).searchParams.get('after') !== ''
+    const entries = later
+      ? [line(`later ${++n}`)]
+      : Array.from({ length: 60 }, (_, i) => ({ ...line(`first ${i}`), took_ms: i }))
+    return r.fulfill({ json: { entries, cursor: `a:${n}`, reset: !later } })
+  })
+  await page.goto('/settings?section=syslog')
+  const log = page.getByRole('log')
+  const bottom = () => log.evaluate((v) => v.scrollHeight - v.scrollTop - v.clientHeight < 24)
+  // New lines arrive and the view stays at the end; the page does not grow.
+  await expect(log.getByText('later 1')).toBeInViewport({ timeout: 8000 })
+  expect(await bottom()).toBe(true)
+  await log.getByRole('button', { name: /first 59/ }).click()
+  await expect(log.getByText('"took_ms": 59')).toBeVisible()
+  // Scrolling to the fields of the last line does not resume.
+  await log.evaluate((v) => (v.scrollTop = v.scrollHeight))
+  await expect(page.getByRole('button', { name: /neue Zeile/ })).toBeVisible({ timeout: 8000 })
+  await expect(log.getByText('later 2')).toHaveCount(0)
+  await page.getByRole('button', { name: /neue Zeile/ }).click()
+  await expect(log.getByText('later 2')).toBeInViewport()
+  await expect(page.getByRole('button', { name: 'Live' })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('the database download asks for the password', async ({ page }) => {

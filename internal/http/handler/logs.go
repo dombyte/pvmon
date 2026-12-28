@@ -7,9 +7,10 @@ import (
 	"github.com/rs/zerolog"
 )
 
-// LogSource is what the log handler needs: the kept lines, one JSON object each.
+// LogSource is what the log handler needs: the kept lines after a cursor, one JSON object
+// each, the next cursor, and whether the lines continue at the given one.
 type LogSource interface {
-	Lines() [][]byte
+	Since(cursor string) (lines [][]byte, next string, follows bool)
 }
 
 // Logs serves GET /api/v1/logs.
@@ -23,15 +24,20 @@ func NewLogs(src LogSource, log zerolog.Logger) *Logs {
 	return &Logs{src: src, log: log}
 }
 
-// logsBody wraps the log lines, oldest first.
+// logsBody wraps the log lines, oldest first. Reset tells the reader to drop what it has.
 type logsBody struct {
 	Entries []json.RawMessage `json:"entries"`
+	Cursor  string            `json:"cursor"`
+	Reset   bool              `json:"reset"`
 }
 
-// ServeHTTP writes the lines this instance logged since its start, newest ones kept.
-func (h *Logs) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
-	lines := h.src.Lines()
-	body := logsBody{Entries: make([]json.RawMessage, 0, len(lines))}
+// ServeHTTP writes the lines this instance logged since its start, newest ones kept, or
+// with ?after=<cursor> those since an earlier answer.
+func (h *Logs) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	lines, next, follows := h.src.Since(r.URL.Query().Get("after"))
+	body := logsBody{
+		Entries: make([]json.RawMessage, 0, len(lines)), Cursor: next, Reset: !follows,
+	}
 	for _, l := range lines {
 		// One broken line must not spoil the answer.
 		if json.Valid(l) {

@@ -511,7 +511,6 @@
     },
     "syslog": {
       "title": "System log",
-      "hint": "The newest lines since pvmon started (at most 5000). The list is empty after a restart.",
       "level": "Level",
       "all": "All",
       "warn": "Warnings and errors",
@@ -520,12 +519,17 @@
       "device": "Device",
       "any": "all",
       "search": "Search",
-      "refresh": "Refresh",
       "download": "Download filtered lines ({n})",
       "none": "No messages for this filter.",
-      "more": "Show more",
-      "fields": "Fields",
-      "asOf": "As of {time}"
+      "live": "Live",
+      "paused": "Paused",
+      "lost": "Connection lost · as of {time}",
+      "wrap": "Wrap",
+      "resume": "Follow again",
+      "fresh": "{n} new line | {n} new lines",
+      "older": "Show older lines",
+      "count": "{shown} of {total} lines · since the start, at most 5000",
+      "gap": "Lines are missing here"
     },
     "backup": {
       "title": "Download the database",

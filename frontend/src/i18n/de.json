@@ -511,7 +511,6 @@
     },
     "syslog": {
       "title": "Systemlog",
-      "hint": "Die neuesten Zeilen seit dem Start von pvmon (höchstens 5000). Nach einem Neustart ist die Liste leer.",
       "level": "Stufe",
       "all": "Alle",
       "warn": "Warnungen und Fehler",
@@ -520,12 +519,17 @@
       "device": "Gerät",
       "any": "alle",
       "search": "Suchen",
-      "refresh": "Aktualisieren",
       "download": "Gefilterte Zeilen herunterladen ({n})",
       "none": "Keine Meldungen für diesen Filter.",
-      "more": "Mehr anzeigen",
-      "fields": "Felder",
-      "asOf": "Stand: {time}"
+      "live": "Live",
+      "paused": "Angehalten",
+      "lost": "Verbindung verloren · Stand {time}",
+      "wrap": "Umbruch",
+      "resume": "Weiter folgen",
+      "fresh": "{n} neue Zeile | {n} neue Zeilen",
+      "older": "Ältere Zeilen anzeigen",
+      "count": "{shown} von {total} Zeilen · seit dem Start, höchstens 5000",
+      "gap": "Hier fehlen Zeilen"
     },
     "backup": {
       "title": "Datenbank herunterladen",
