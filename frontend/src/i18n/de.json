@@ -103,7 +103,9 @@
     "total": "Gesamt",
     "ofWhich": "davon {name}",
     "charging": "lädt",
-    "discharging": "entlädt"
+    "discharging": "entlädt",
+    "ofConsumption": "Anteil am Verbrauch",
+    "openDay": "Tagesverlauf öffnen"
   },
   "power": {
     "title": "Leistung jetzt",

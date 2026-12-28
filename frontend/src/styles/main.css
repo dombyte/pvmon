@@ -184,6 +184,11 @@ dialog::backdrop {
   background: rgb(0 0 0 / 0.3);
 }
 
+/* A popover at its node leaves the page undimmed. */
+dialog.anchored::backdrop {
+  background: transparent;
+}
+
 /* Only the top dialog scrolls: the page and a dialog under it stay still (spec 11.3). */
 body:has(dialog[open]) main,
 dialog:has(dialog[open]),

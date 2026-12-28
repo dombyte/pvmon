@@ -1082,6 +1082,7 @@ defineWidget({
 
 ### 11.5 Desktop energy flow
 
+- The direction of battery and grid stands after the value, not in the node label.
 - The flow has at most one node per role (PV, Battery, Grid, House). It has **one node per loadpoint category** that exists ("Wallbox", "Heat pump"). A node never shows a count, however many loadpoints share the category.
 - Missing roles have neither node nor edge.
 - House is `site/house_rest`. `backup` meters have no node of their own. They show in the House breakdown, as part of it, wherever the loadpoints are wired.
@@ -1089,7 +1090,7 @@ defineWidget({
 - A pure function `layout(capabilities, width) → nodes, edges` computes the geometry. Consumers hang off a vertical bus right of the hub, so edges never cross. The SVG scales with the card (`viewBox`) and never scrolls.
 - A node is a rounded rectangle (radius 16). It has an icon in a tinted circle, a label, and a value with tabular numbers and fixed digits. Labels truncate with an ellipsis and show the full text in a tooltip. The battery node label includes the SoC and "charging" or "discharging". Grid and battery values show no sign, because their labels name the direction. Other nodes keep the sign.
 - Edges are 3 px wide with animated dashes (CSS keyframes) in flow direction. They are static at 0 W. There is no animation with `prefers-reduced-motion`. Missing data greys the node.
-- A click on a node opens a popover with the breakdown per meter (for example both wallboxes or both PV strings).
+- A click on a node opens a popover beside it (on phones a bottom sheet) with the breakdown per meter, for example both wallboxes or both PV strings: the value with its direction in words, a share bar when two or more meters carry power, each row linking to its device, today's energy of the node (consumers also their share of the consumption) and a link to the day view. The node with the open popover is filled and raised. A window resize closes the popover.
 
 ### 11.6 Phone "Power now"
 

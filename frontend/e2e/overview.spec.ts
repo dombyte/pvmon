@@ -298,3 +298,33 @@ test('an opened dialog takes the focus itself', async ({ page }) => {
   await page.getByRole('button', { name: /^Zeitraum:/ }).click()
   await expect(page.getByRole('dialog', { name: 'Zeitraum' }).last()).toBeFocused()
 })
+
+test('a flow node opens a popover beside it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the flow is not on phones')
+  // Tall enough for the whole page: the resize of `shoot` would close a popover.
+  await page.setViewportSize({ width: 1440, height: 1200 })
+  await mockServer(page, setups.r4!)
+  await page.goto('/')
+  const node = page.locator('button.node[title^="PV"]')
+  await node.click()
+  const popover = page.getByRole('dialog', { name: 'PV' })
+  await expect(popover.getByRole('link', { name: 'Tagesverlauf öffnen' })).toBeVisible()
+  await expect(popover.getByRole('heading', { name: 'Heute' })).toBeVisible()
+  await shoot(page, 'flow-popover.png')
+  await page.keyboard.press('Escape')
+  await expect(popover).toHaveCount(0)
+  await expect(node).toBeFocused()
+  // Every node opens inside the window and clear of itself, from the first frame on.
+  for (const name of ['PV', 'Netz', 'Batterie', 'Haus', 'Wärmepumpe']) {
+    const other = page.locator(`button.node[title^="${name}"]`)
+    await other.click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const [n, p] = [(await other.boundingBox())!, (await dialog.boundingBox())!]
+    expect(p.x >= n.x + n.width || p.x + p.width <= n.x || p.y >= n.y + n.height).toBe(true)
+    expect(p.y).toBeGreaterThanOrEqual(0)
+    expect(p.y + p.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+})

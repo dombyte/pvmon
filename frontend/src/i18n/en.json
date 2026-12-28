@@ -103,7 +103,9 @@
     "total": "Total",
     "ofWhich": "of which {name}",
     "charging": "charging",
-    "discharging": "discharging"
+    "discharging": "discharging",
+    "ofConsumption": "Share of consumption",
+    "openDay": "Open day view"
   },
   "power": {
     "title": "Power now",
