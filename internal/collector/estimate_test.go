@@ -125,6 +125,38 @@ func TestClockCorrectedForward(t *testing.T) {
 	assert.InDelta(t, 8200, tot.Wh, 500, "20 + 40 + 10 + 2 + 10 min at 6 kW")
 }
 
+// TestBookingWaitsForTheClock: the board boots shortly after the last reading and gets the
+// true time two minutes later. Nothing is booked before that, so the downtime energy does
+// not land on the wrong clock.
+func TestBookingWaitsForTheClock(t *testing.T) {
+	t.Parallel()
+	r := newCoarseRun(t, constant(6000))
+	// A power-only grid block would be integrated, so the device would not wait.
+	r.s = oneDevice(t, coarseProfile+`      energy_in: { addr: 101, type: u16, scale: 0.1,
+        unit: kWh, counter: daily_reset, reset_group: daily, resolution: 0.1 }
+`, site.DeviceSpec{Unit: 1}, "backup", "grid")
+	r.session(t, minutes(20))
+	r.idle(minutes(140))
+	r.e.clock.Set(minutes(21))
+	r.l.last = minutes(21)
+	c, err := collector.New(collector.Settings{
+		Site: r.s, Connection: onlyConnection(r.s), Location: berlin,
+		Sources:   map[string]collector.Source{"d1": r.source()},
+		BookAfter: r.e.clock.Uptime() + 5*time.Minute,
+	}, r.e.deps(t, r.e.store.Collector(), quietReporter(t)))
+	require.NoError(t, err)
+	require.NoError(t, c.Start(context.Background()))
+	r.e.runUntil(minutes(23), pollInterval)
+	step := minutes(142).Sub(r.e.clock.Now())
+	r.e.clock.Step(step)
+	r.l.last = r.l.last.Add(step)
+	r.e.runUntil(minutes(150), pollInterval)
+	require.NoError(t, c.Stop())
+	assert.Less(t, r.slot(t, 15).Wh, 2000.0, "not all in the slot of the boot")
+	tot := r.e.total(t, "backup", "energy_in", moreStart, minutes(165))
+	assert.InDelta(t, 15000, tot.Wh, 500, "150 min at 6 kW")
+}
+
 func minutes(m int) time.Time { return moreStart.Add(time.Duration(m) * time.Minute) }
 
 func constant(w float64) func(time.Time) float64 { return func(time.Time) float64 { return w } }
@@ -546,4 +578,11 @@ func TestRestartWithWrongClock(t *testing.T) {
 			assert.InDelta(t, 15500, tot.Wh, 500)
 		})
 	}
+}
+
+func onlyConnection(s *site.Site) string {
+	for name := range s.Connections {
+		return name
+	}
+	return ""
 }

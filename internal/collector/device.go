@@ -46,6 +46,7 @@ type deviceRun struct {
 	status   map[string]int64 // last stored code per status register
 	conn     int64            // last stored connection code, -1 none
 	lastOK   time.Time
+	answered time.Time     // last successful fetch of this run, booked or not (lastOK: booked)
 	heard    time.Duration // uptime of the last successful poll of this run, 0 = none
 	failed   bool
 	next     time.Time

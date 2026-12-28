@@ -52,10 +52,20 @@ func (r *deviceRun) watchStale(vals decoded, at time.Time) {
 	}
 }
 
+// silent reports whether the last success is too old, or none is known. A last success in
+// the future is too old as well: the server clock is behind.
+func (r *deviceRun) silent(now time.Time) bool {
+	last := r.answered
+	if last.IsZero() {
+		last = r.lastOK // nothing answered since the start
+	}
+	return last.IsZero() || now.Sub(last).Abs() > staleAfter(r.dev.Interval)
+}
+
 // health is the state of a device that answers or not, with its connection code.
 func (r *deviceRun) health(now time.Time) (string, int64) {
 	switch {
-	case r.failed && (r.lastOK.IsZero() || now.Sub(r.lastOK) > staleAfter(r.dev.Interval)):
+	case r.failed && r.silent(now):
 		return health.DeviceOffline, storage.ConnectionOffline
 	case r.stale:
 		return health.DeviceStale, storage.ConnectionStale

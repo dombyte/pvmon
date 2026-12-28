@@ -58,6 +58,8 @@ type ServeOptions struct {
 	Sources  SourceFactory
 	Probe    ProbeFactory
 	Location *time.Location
+	// BookAfter delays booking counters after the start (collector.Settings).
+	BookAfter time.Duration
 }
 
 // Serve runs the server until ctx ends (exit 0) or a fatal health error (ErrHealthFatal).
@@ -237,7 +239,7 @@ func collectorFactory(o ServeOptions, conn *site.Connection, deps collector.Deps
 		deps.Transport = tr
 		return collector.New(collector.Settings{
 			Site: o.Loaded.Site, Connection: conn.Address,
-			Sources: srcs, Location: o.Location,
+			Sources: srcs, Location: o.Location, BookAfter: o.BookAfter,
 		}, deps)
 	}
 }

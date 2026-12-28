@@ -31,7 +31,24 @@ func (c *Collector) poll(ctx context.Context, r *deviceRun) (pollResult, error) 
 		r.failed = true
 		return pollResult{}, err
 	}
+	r.answered = sample.At
+	if c.holding(r) {
+		c.publishLive(r, decodeAll(r.dev.Profile.Profile, r.plan.needs, raw), sample.At)
+		r.failed = false
+		return pollResult{statusEvents: r.statusChanges(raw, sample.At)}, nil
+	}
 	return c.process(r, raw, sample.At), nil
+}
+
+// holding reports whether the energy readings of r are only shown, not booked. Right after
+// a start the server clock can still be wrong (no battery clock, time not yet set). The
+// counters keep the energy: the first booking is as after a longer stop. A device with
+// energy from power (netting, integration, no counter) is booked at once, or that energy
+// would be lost.
+func (c *Collector) holding(r *deviceRun) bool {
+	p := r.plan
+	return len(p.counters) > 0 && len(p.integrates) == 0 && p.netting == nil &&
+		c.d.Clock.Uptime() < c.s.BookAfter
 }
 
 // process books one successful poll.

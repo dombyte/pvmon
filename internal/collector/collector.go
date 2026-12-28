@@ -57,6 +57,8 @@ type Settings struct {
 	Connection string            // connection address key
 	Sources    map[string]Source // per device ID
 	Location   *time.Location    // site time zone (TZ)
+	// BookAfter is the process uptime before which devices with counters are not booked.
+	BookAfter time.Duration
 }
 
 // Deps are the collector's dependencies.

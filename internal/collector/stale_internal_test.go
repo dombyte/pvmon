@@ -9,6 +9,7 @@ import (
 	"github.com/dombyte/pvmon/internal/health"
 	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
+	"github.com/dombyte/pvmon/internal/util/clocktest"
 )
 
 func TestStillCounter(t *testing.T) {
@@ -49,4 +50,53 @@ func TestWatchStale(t *testing.T) {
 	}
 	state, _ := r.health(now)
 	assert.Equal(t, health.DeviceStale, state)
+}
+
+func TestOfflineAfterFailedPoll(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 6, 1, 8, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		lastOK, answered time.Time
+		want             string
+	}{
+		"just read":  {lastOK: now.Add(-time.Minute), want: health.DeviceOnline},
+		"only shown": {answered: now.Add(-time.Minute), want: health.DeviceOnline},
+		"clock stepped back": {
+			lastOK: now.Add(-time.Minute), answered: now.Add(time.Hour), want: health.DeviceOffline,
+		},
+		"booked long ago": {
+			lastOK: now.Add(-time.Hour), answered: now.Add(-time.Minute), want: health.DeviceOnline,
+		},
+		"clock behind":     {lastOK: now.Add(2 * time.Hour), want: health.DeviceOffline},
+		"never read":       {want: health.DeviceOffline},
+		"read an hour ago": {lastOK: now.Add(-time.Hour), want: health.DeviceOffline},
+	} {
+		r := &deviceRun{
+			dev: &site.Device{Interval: time.Minute}, failed: true,
+			lastOK: tc.lastOK, answered: tc.answered,
+		}
+		state, _ := r.health(now)
+		assert.Equal(t, tc.want, state, name)
+	}
+}
+
+// A device with energy from power is booked at once: waiting would lose that energy.
+func TestHolding(t *testing.T) {
+	t.Parallel()
+	c := &Collector{
+		s: Settings{BookAfter: time.Minute},
+		d: Deps{Clock: clocktest.New(time.Time{})},
+	}
+	counters := []counterPlan{{}}
+	for name, tc := range map[string]struct {
+		plan devicePlan
+		want bool
+	}{
+		"counters":    {devicePlan{counters: counters}, true},
+		"no counter":  {devicePlan{}, false},
+		"netting":     {devicePlan{counters: counters, netting: &nettingPlan{}}, false},
+		"integration": {devicePlan{counters: counters, integrates: []integratePlan{{}}}, false},
+	} {
+		assert.Equal(t, tc.want, c.holding(&deviceRun{plan: &tc.plan}), name)
+	}
 }
