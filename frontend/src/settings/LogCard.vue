@@ -198,7 +198,12 @@ function download(): void {
         <p v-if="loaded && !found.length" class="p-3 font-sans text-sm text-ink-2" role="status">
           {{ t('settings.syslog.none') }}
         </p>
-        <template v-for="e in rows" :key="number(e)">
+        <!-- Each poll redraws the card: the rows only when they change. -->
+        <div
+          v-for="e in rows"
+          :key="number(e)"
+          v-memo="[open.has(number(e)), wrap, locale, tz, gaps.has(e)]"
+        >
           <p v-if="gaps.has(e)" class="border-y border-line py-1 text-center text-ink-2">
             {{ t('settings.syslog.gap') }}
           </p>
@@ -219,7 +224,7 @@ function download(): void {
             v-if="open.has(number(e)) && fields(e)"
             class="px-4 pb-2 break-words whitespace-pre-wrap text-ink-2 select-text"
           >{{ fields(e) }}</pre>
-        </template>
+        </div>
       </div>
       <button
         v-if="pausedAt !== null"

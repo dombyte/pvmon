@@ -6,7 +6,8 @@ import { useVisibility } from '@/composables/useVisibility'
 
 const everyMs = 3000
 const timeoutMs = 10_000
-/** As many as the server keeps; more only while the view stands still. */
+/** As many as the server keeps. A view that stands still keeps its lines; at this many it
+ * loads no more. */
 const kept = 5000
 const keptPaused = 10_000
 
@@ -27,7 +28,7 @@ export function useLogTail() {
   const gaps = new WeakSet<LogEntry>()
 
   async function load(): Promise<void> {
-    if (busy) return
+    if (busy || (pausedAt.value !== null && lines.value.length >= keptPaused)) return
     busy = true
     try {
       const res = await fetchLogs(cursor, AbortSignal.timeout(timeoutMs))
@@ -39,7 +40,7 @@ export function useLogTail() {
       const first = res.entries[0]
       if (res.reset && still && first) gaps.add(first)
       const all = append ? [...lines.value, ...res.entries] : res.entries
-      if (res.reset || first) lines.value = all.slice(still ? -keptPaused : -kept)
+      if (res.reset || first) lines.value = still ? all : all.slice(-kept)
       loaded.value = new Date()
       error.value = null
     } catch (err) {
