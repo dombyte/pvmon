@@ -49,9 +49,10 @@ function measure(): void {
       : { top: `${r.bottom + gap}px` }),
   }
 }
-// Scrolling or resizing would leave the list behind its button.
+// Scrolling or resizing would leave the list behind its button. A box that scrolls beside
+// the field (the live log) does not move it.
 const dismiss = (e: Event) => {
-  if (!list.value?.contains(e.target as Node)) close(false)
+  if (e.type !== 'scroll' || (e.target as Node).contains(root.value)) close(false)
 }
 async function show(): Promise<void> {
   if (open.value) return
