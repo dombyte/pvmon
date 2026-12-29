@@ -304,3 +304,12 @@ func TestDetailJSON(t *testing.T) {
 	assert.JSONEq(t, `{"a":1}`, string(detailJSON(`{"a":1}`)))
 	assert.JSONEq(t, `"plain text"`, string(detailJSON("plain text")))
 }
+
+func TestIPKey(t *testing.T) {
+	t.Parallel()
+	assert.Equal(t, ipKey("2001:db8:1:2::1"), ipKey("2001:db8:1:2:ffff::9"), "one /64")
+	assert.NotEqual(t, ipKey("2001:db8:1:2::1"), ipKey("2001:db8:1:3::1"))
+	assert.NotEqual(t, ipKey("192.0.2.1"), ipKey("192.0.2.2"))
+	assert.NotEqual(t, ipKey("::ffff:192.0.2.1"), ipKey("::ffff:192.0.2.2"), "mapped IPv4")
+	assert.Equal(t, "ip:unknown", ipKey("unknown"))
+}

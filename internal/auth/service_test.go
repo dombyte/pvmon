@@ -187,26 +187,23 @@ func TestLogin(t *testing.T) {
 	assert.Equal(t, 2, strings.Count(strings.Join(acts, ","), "login_failed"))
 }
 
-func TestLoginRateLimitPerAccount(t *testing.T) {
+// TestLoginRateLimitPerAddress: a stranger who guesses a name must not lock out its owner.
+func TestLoginRateLimitPerAddress(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	e := newEnv(t, defaults())
 	e.setup(t, "alice")
-	for i := range 5 {
-		_, err := e.svc.Login(ctx, "alice", "wrong password!", fmt.Sprintf("2.2.2.%d", i))
+	for range 5 {
+		_, err := e.svc.Login(ctx, "alice", "wrong password!", "2.2.2.2")
 		require.ErrorIs(t, err, auth.ErrBadCredential)
 	}
-	_, err := e.svc.Login(ctx, "alice", testPW, "3.3.3.3")
+	_, err := e.svc.Login(ctx, "alice", testPW, "2.2.2.2")
 	var rl *auth.RateLimitError
 	require.ErrorAs(t, err, &rl)
 	assert.False(t, isClientError(err))
 
-	e.clock.Advance(2 * time.Second)
 	_, err = e.svc.Login(ctx, "alice", testPW, "3.3.3.3")
 	require.NoError(t, err)
-	// success cleared the account's failures
-	_, err = e.svc.Login(ctx, "alice", "wrong password!", "3.3.3.3")
-	require.ErrorIs(t, err, auth.ErrBadCredential)
 }
 
 // TestLoginParallelBurst: a burst of parallel wrong logins from one IP gets exactly the free
@@ -532,8 +529,10 @@ func TestConfirmBackup(t *testing.T) {
 	}
 	var rl *auth.RateLimitError
 	require.ErrorAs(t, e.svc.ConfirmBackup(ctx, p, testPW, "ip"), &rl)
-	// The limit is the one of the login.
-	_, err = e.svc.Login(ctx, "ann", testPW, "other")
+	// The download is limited per account too, so another address does not help.
+	require.ErrorAs(t, e.svc.ConfirmBackup(ctx, p, testPW, "other"), &rl)
+	// The failures count for the login limit of the address.
+	_, err = e.svc.Login(ctx, "ann", testPW, "ip")
 	require.ErrorAs(t, err, &rl)
 	assert.Contains(t, e.actions(t), auth.ActionBackupDownload)
 	assert.Contains(t, e.actions(t), auth.ActionBackupRefused)

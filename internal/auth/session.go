@@ -63,12 +63,12 @@ func (s *Service) Setup(ctx context.Context, r SetupRequest) (Login, error) {
 	}
 	defer release()
 	now := s.d.Clock.Now()
-	ipKey := "ip:" + r.IP
-	if d := s.limit.wait(now, ipKey); d > 0 {
+	key := ipKey(r.IP)
+	if d := s.limit.wait(now, key); d > 0 {
 		return Login{}, &RateLimitError{RetryAfter: d}
 	}
 	if !equalCode(s.SetupCode(), r.Code) {
-		s.limit.fail(now, ipKey)
+		s.limit.fail(now, key)
 		s.d.Log.Warn().Str("ip", r.IP).Msg("invalid setup code")
 		return Login{}, ErrSetupCode
 	}
@@ -86,7 +86,7 @@ func (s *Service) Setup(ctx context.Context, r SetupRequest) (Login, error) {
 	s.mu.Lock()
 	s.code = ""
 	s.mu.Unlock()
-	s.limit.succeed(ipKey)
+	s.limit.succeed(key)
 	s.d.Log.Info().Str("user", u.Name).Msg("first admin created")
 	return s.startSession(ctx, u, "", r.IP)
 }
@@ -124,7 +124,8 @@ func (s *Service) Login(ctx context.Context, name, pw, ip string) (Login, error)
 	// No user has a longer name: cut what the limiter, the log and the audit keep.
 	name = strings.TrimSpace(name)
 	name = name[:min(len(name), maxNameLen+1)]
-	keys := []string{"ip:" + ip, "user:" + strings.ToLower(name)}
+	// Per address only: a limit per name would let a stranger lock out the admin.
+	keys := []string{ipKey(ip)}
 	if d := s.limit.wait(now, keys...); d > 0 {
 		return Login{}, &RateLimitError{RetryAfter: d}
 	}
@@ -168,7 +169,7 @@ func (s *Service) ConfirmBackup(ctx context.Context, p Principal, pw, ip string)
 		return err
 	}
 	defer release()
-	keys := []string{"ip:" + ip, "user:" + strings.ToLower(p.Name)}
+	keys := []string{ipKey(ip), "user:" + strings.ToLower(p.Name)}
 	if d := s.limit.wait(s.d.Clock.Now(), keys...); d > 0 {
 		return &RateLimitError{RetryAfter: d}
 	}
