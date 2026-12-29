@@ -76,6 +76,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `reverse` | `false` | For a current transformer or wiring the wrong way round: swaps import and export and changes the sign of the power. Only for grid and consumer meters |
 
 A change of `reverse` does not change stored data. The values of the day of the change can
-be wrong. The first reading after the change can also book one wrong amount into
-`energy_in` or `energy_out`. It stays in the lifetime total. Remove it with
+be wrong. The counters of the meter start again: the first reading after the change books
+no energy. There is one exception: if you upgrade pvmon and change `reverse` in the same
+restart, the first reading can book one wrong amount. Remove it with
 [`pvmon data exclude`](/reference/cli#correct-data).

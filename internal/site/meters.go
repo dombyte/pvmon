@@ -57,6 +57,7 @@ func (b *builder) reverse(path string, m *Meter) {
 	if !ok || !role || hasIn != hasOut {
 		return
 	}
+	m.Reversed = true
 	channels := maps.Clone(m.Block.Channels)
 	if hasIn {
 		channels["energy_in"], channels["energy_out"] = out, in

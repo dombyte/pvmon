@@ -45,10 +45,7 @@ func ensureOne(ctx context.Context, tx *sql.Tx, slot int64, d SeriesDef) (int64,
 	if err != nil {
 		return 0, fmt.Errorf("storage: create series %s/%s: %w", d.Meter, d.Channel, err)
 	}
-	id, err = res.LastInsertId()
-	if err != nil {
-		return 0, fmt.Errorf("storage: series id: %w", err)
-	}
+	id, _ = res.LastInsertId() //nolint:errcheck // never fails with SQLite
 	return id, nil
 }
 
@@ -73,7 +70,7 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 	}
 	in := placeholders(len(ids))
 	//nolint:gosec // only "?" placeholders are concatenated; all values are bound
-	q := `SELECT series_id, raw, at, reset, seen, gap FROM counter_state
+	q := `SELECT series_id, raw, at, reset, seen, gap, resolution FROM counter_state
 		WHERE series_id IN (` + in + `)`
 	rows, err := c.s.db.QueryContext(ctx, q, int64Args(ids)...)
 	if err != nil {
@@ -81,11 +78,15 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var st CounterState
+		var (
+			st  CounterState
+			dir *float64 // the column is named resolution (SPEC.md section 7.1)
+		)
 		if err := rows.Scan(&st.SeriesID, &st.Raw, &st.At, &st.ResetAt, &st.Seen,
-			&st.GapFrom); err != nil {
+			&st.GapFrom, &dir); err != nil {
 			return nil, fmt.Errorf("storage: scan counter state: %w", err)
 		}
+		st.Reversed = reversedOf(dir)
 		out[st.SeriesID] = st
 	}
 	return out, wrapRows(rows.Err())
@@ -240,13 +241,40 @@ func addSpans(ctx context.Context, tx *sql.Tx, spans []Span) error {
 	return nil
 }
 
+// The direction in counter_state.resolution. Up to v0.7.1 the column held the resolution
+// of the counter (never negative), so these values mark what a later release wrote.
+const (
+	dirAsCounted = -1
+	dirReversed  = -2
+)
+
+func reversedOf(v *float64) *bool {
+	if v == nil || (*v != dirAsCounted && *v != dirReversed) {
+		return nil
+	}
+	r := *v == dirReversed
+	return &r
+}
+
+func directionValue(reversed *bool) any {
+	switch {
+	case reversed == nil:
+		return nil
+	case *reversed:
+		return dirReversed
+	}
+	return dirAsCounted
+}
+
 func saveCounters(ctx context.Context, tx *sql.Tx, states []CounterState) error {
 	for _, st := range states {
 		_, err := tx.ExecContext(ctx, `INSERT INTO counter_state(series_id, raw, at, reset,
-			seen, gap) VALUES(?,?,?,?,?,?)
+			seen, gap, resolution) VALUES(?,?,?,?,?,?,?)
 			ON CONFLICT(series_id) DO UPDATE SET raw=excluded.raw, at=excluded.at,
-			reset=excluded.reset, seen=excluded.seen, gap=excluded.gap`,
-			st.SeriesID, st.Raw, st.At, st.ResetAt, st.Seen, st.GapFrom)
+			reset=excluded.reset, seen=excluded.seen, gap=excluded.gap,
+			resolution=excluded.resolution`,
+			st.SeriesID, st.Raw, st.At, st.ResetAt, st.Seen, st.GapFrom,
+			directionValue(st.Reversed))
 		if err != nil {
 			return fmt.Errorf("storage: save counter %d: %w", st.SeriesID, err)
 		}

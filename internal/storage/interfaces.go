@@ -73,6 +73,7 @@ type CounterState struct {
 	Seen     int64    // unix ms of the last poll that read the counter (restart point)
 	ResetAt  int64    // unix ms of the last confirmed daily reset of its group; 0 = none
 	GapFrom  int64    // unix ms of the first outage since Raw changed; 0 = none
+	Reversed *bool    // the meter was reversed when it was read; nil = not known
 }
 
 // GaugeBucket is a (partial) 15-minute gauge aggregate; partials of a slot are merged.

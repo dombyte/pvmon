@@ -116,5 +116,6 @@ type Meter struct {
 	KWp        float64
 	CapacityWh float64
 	Critical   bool
+	Reversed   bool // Block reads the registers of the other direction
 	Block      profile.Block
 }
