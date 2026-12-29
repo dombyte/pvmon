@@ -120,7 +120,7 @@ export function historyOption(
       axisPointer: { type: 'shadow', shadowStyle: { color: t.well } },
       formatter: (params: { dataIndex: number }[]) => {
         const p = points[params[0]?.dataIndex ?? -1]
-        return p ? tooltipHTML(p, keys, t, x) : ''
+        return p && keys.some((k) => p.values[k] !== null) ? tooltipHTML(p, keys, t, x) : ''
       },
     },
     series: keys.map((k) => ({
@@ -188,7 +188,7 @@ export function ratioOption(
       confine: true,
       formatter: (params: { dataIndex: number }[]) => {
         const p = points[params[0]?.dataIndex ?? -1]
-        if (!p) return ''
+        if (!p || ratios.every((r) => p[r] === null)) return ''
         return tooltipBody(x.title(p), ratios.map((r) => tooltipRow(names[r], value(p[r]), t['ink-2'])))
       },
     },

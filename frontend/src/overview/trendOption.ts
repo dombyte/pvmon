@@ -47,7 +47,7 @@ export function tooltipHTML(p: DayPoint, keys: TrendKey[], t: Tokens, x: TrendTe
 
 /**
  * Bars per visible key in kWh. A day without data has no bar (a gap, never a 0 bar,
- * spec 11.7); its tooltip says so.
+ * spec 11.7) and no tooltip.
  */
 export function trendOption(
   points: DayPoint[],
@@ -73,7 +73,8 @@ export function trendOption(
       axisPointer: { type: 'shadow', shadowStyle: { color: t.well } },
       formatter: (params: { dataIndex: number }[]) => {
         const p = points[params[0]?.dataIndex ?? -1]
-        return p ? tooltipHTML(p, keys, t, x) : ''
+        const known = p && (p.selfSufficiency !== null || keys.some((k) => p[k] !== null))
+        return known ? tooltipHTML(p, keys, t, x) : ''
       },
     },
     series: keys.map((k) => ({

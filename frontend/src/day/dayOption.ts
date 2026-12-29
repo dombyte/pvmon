@@ -67,6 +67,7 @@ export function slotRange(slots: DaySlot[], i: number): string {
 const kw = (w: number | null) => (w === null ? null : w / wPerKw)
 const power = (w: number | null, x: DayText) => (w === null ? x.noData : formatPower(w, x.lang))
 
+/** Rows of a slot; none when nothing has a value there, then no tooltip shows. */
 type Formatter = (s: DaySlot) => string[]
 
 function base(slots: DaySlot[], t: Tokens, x: DayText, animate: boolean, rows: Formatter) {
@@ -88,7 +89,8 @@ function base(slots: DaySlot[], t: Tokens, x: DayText, animate: boolean, rows: F
       formatter: (p: { dataIndex: number }[]) => {
         const i = p[0]?.dataIndex ?? -1
         const s = slots[i]
-        return s ? tooltipBody(slotRange(slots, i), rows(s)) : ''
+        const body = s ? rows(s) : []
+        return body.length ? tooltipBody(slotRange(slots, i), body) : ''
       },
     },
     yAxis: {
@@ -128,6 +130,9 @@ function band(slots: DaySlot[], t: Tokens): object[] {
 
 function powerRows(vis: DayVisible, t: Tokens, x: DayText): Formatter {
   return (s) => {
+    const shown = [vis.pv ? s.pv : null, s.consumption, vis.house ? s.house : null]
+    const loads = x.loadpoints.map((l) => s.loadpoints[l.key] ?? null)
+    if ([...shown, ...loads].every((v) => v === null)) return []
     const rows: string[] = []
     if (vis.pv) rows.push(tooltipRow(x.pv, power(s.pv, x), t.pv))
     if (vis.pv && vis.band && s.pvMin !== null && s.pvMax !== null) {
@@ -191,7 +196,8 @@ export function powerOption(
 export function gridOption(slots: DaySlot[], t: Tokens, x: DayText, animate: boolean): EChartsCoreOption {
   const b = base(slots, t, x, animate, (s) => {
     const g = s.grid
-    const [name, v] = g !== null && g < 0 ? [x.gridOut, -g] : [x.gridIn, g]
+    if (g === null) return []
+    const [name, v] = g < 0 ? [x.gridOut, -g] : [x.gridIn, g]
     return [tooltipRow(name, power(v, x), t.grid)]
   })
   return {
@@ -210,6 +216,7 @@ export function batteryOption(
 ): EChartsCoreOption {
   const b = base(slots, t, x, animate, (s) => {
     const v = s.battery
+    if (v === null && (!withSoc || s.soc === null)) return []
     const [name, w] = v !== null && v > 0 ? [x.batteryOut, v] : [x.batteryIn, v === null ? null : -v]
     const rows = [tooltipRow(name, power(w, x), t.battery)]
     if (withSoc) {

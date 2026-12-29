@@ -1116,7 +1116,7 @@ defineWidget({
 
 ### 11.7 Charts (ECharts)
 
-- Every chart is interactive. Hover (mouse) or tap (touch) shows a tooltip with all visible series of that point. A second tap elsewhere moves the tooltip. A tap outside closes it.
+- Every chart is interactive. Hover (mouse) or tap (touch) shows a tooltip with all visible series of that point. A point without any value shows no tooltip. A second tap elsewhere moves the tooltip. A tap outside closes it.
 - Day view: the crosshair is synchronised across all power charts. The tooltip shows the 15-minute slot with the averages (min–max of PV when its band is on).
 - Day view, Energy: the two charts are linked by time. A tooltip names the time range that its values cover.
 - Phones: a linked chart shows its tooltip only when 90 % of its height is visible above the bottom bar. The chart in use keeps its tooltip.
@@ -1125,7 +1125,7 @@ defineWidget({
 - Tooltip rows carry the colour dot of their series.
 - There is no chart zoom or drag-to-pan anywhere (desktop and phone). On phones, a horizontal swipe scrolls bar charts when the range does not fit. The minimum bar slot is 18 px for days, 24 px for months and 40 px for years. The initial position is at the newest value.
 - Series toggles are chips. Hidden series do not count in axis scaling.
-- Periods without data leave a gap and say "no data" in the tooltip, never 0.
+- Periods without data leave a gap, never 0. A tooltip says "no data" for a series without a value.
 - Overview trend: hover shows the day. A click or tap pins the day below the chart (the others are dimmed) with "Day view" and, for finished days, "Open day report". A tap never navigates directly. The tooltip holds no links.
 - Colours come from role tokens. Loadpoint categories have their own tokens: wallbox `--ev`, `--heatpump`, `--heater`, `--other`. A theme switch re-registers the ECharts theme at runtime.
 - A series mark is a filled dot. Feed-in and battery charging have a ring: energy given away or stored.

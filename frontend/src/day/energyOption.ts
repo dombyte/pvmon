@@ -50,7 +50,8 @@ function base(
       axisPointer: { type: 'line', lineStyle: { color: t['ink-2'], type: 'dashed' } },
       formatter: (p: { dataIndex: number }[]) => {
         const i = p[0]?.dataIndex ?? -1
-        return times[i] === undefined ? '' : tooltipBody(title(i), rows(i))
+        const body = times[i] === undefined ? [] : rows(i)
+        return body.length ? tooltipBody(title(i), body) : ''
       },
     },
   }
@@ -66,7 +67,10 @@ export function cumulativeOption(
   x: Text,
   animate: boolean,
 ): EChartsCoreOption {
-  const rows = (i: number) => lines.map((l) => tooltipRow(l.name, energy(l.data[i] ?? null, x), t[l.token]))
+  const rows = (i: number) =>
+    lines.every((l) => (l.data[i] ?? null) === null)
+      ? []
+      : lines.map((l) => tooltipRow(l.name, energy(l.data[i] ?? null, x), t[l.token]))
   // A running total covers the day up to the end of its slot.
   const title = (i: number) => `${times[0]}–${end(times, i)}`
   return {
@@ -94,7 +98,8 @@ export function sourcesOption(
   const keys = ['solar', 'battery', 'grid'] as const
   const tokens = { solar: 'pv', battery: 'battery', grid: 'grid' } as const
   const at = (i: number, k: keyof Parts) => hours[i]?.parts?.[k] ?? null
-  const rows = (i: number) => keys.map((k) => tooltipRow(names[k], energy(at(i, k), x), t[tokens[k]]))
+  const rows = (i: number) =>
+    hours[i]?.parts ? keys.map((k) => tooltipRow(names[k], energy(at(i, k), x), t[tokens[k]])) : []
   const data = keys.map((k) => hours.map((_, i) => kwh(at(i, k))))
   const times = hours.map((h) => h.time)
   // From the hour itself: in autumn 02:00 comes twice, so the next bar is not its end.
