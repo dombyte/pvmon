@@ -37,7 +37,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | Key | Default | Function |
 | --- | --- | --- |
 | `address` | | `tcp://host:port`, `rtu:///dev/ttyUSB0` or `http://host` |
-| `timeout` | `2s` | Time limit of one request |
+| `timeout` | `2s` | Time limit of one request. Modbus TCP uses at most 4 s, serial at most 2 s |
 | `speed` | `9600` | Serial speed |
 | `data_bits` | `8` | Serial data bits |
 | `parity` | `N` | Serial parity |

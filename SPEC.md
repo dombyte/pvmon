@@ -191,7 +191,7 @@ meters:
 - `site.interval` (default 5s, ≥ 1s) is the poll interval of every device.
 - The per-device options are:
   - `interval`: overrides `site.interval` (≥ 1s).
-  - `timeout`: the request timeout.
+  - `timeout`: the request timeout. A Modbus TCP connection uses at most 4 s, a serial one at most 2 s.
   - `read`: `range` or `direct` (see 4.3).
   - `rollover`: only for `daily_reset` counters. It uses strict `HH:MM` and defaults to `00:00`. It is the local time at which the device is expected to reset its daily counters. It only limits booking before the first observed reset (see 5.3).
   - `netting`: for grid meters (section 6).

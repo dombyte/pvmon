@@ -36,6 +36,14 @@ const (
 	BackoffMax = 30 * time.Second
 )
 
+// MaxTimeout caps the request timeout. A read ignores a stop, and together with the last
+// flush it must end within health.StopTimeout, else pvmon exits.
+const MaxTimeout = 4 * time.Second
+
+// MaxSerialTimeout caps it on a serial line, where the library reads once more after the
+// timeout and so takes up to twice as long.
+const MaxSerialTimeout = MaxTimeout / 2
+
 // Settings describes one connection.
 type Settings struct {
 	Address string        // normalised: tcp://host:port or rtu:///dev/x
