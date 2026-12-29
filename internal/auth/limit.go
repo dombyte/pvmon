@@ -30,9 +30,9 @@ type limiter struct {
 
 func newLimiter() *limiter { return &limiter{keys: map[string]*failures{}} }
 
-// ipKey is the limiter key of a client. An IPv6 client usually holds a whole /64, so a key
-// per address would give it new free attempts without end.
-func ipKey(ip string) string {
+// IPKey is the key of a client in every per-client limit. An IPv6 client usually holds a
+// whole /64, so a key per address would give it new free attempts without end.
+func IPKey(ip string) string {
 	a, err := netip.ParseAddr(ip)
 	if err == nil && a.Is6() && !a.Is4In6() {
 		if p, err := a.WithZone("").Prefix(ipv6Bits); err == nil {

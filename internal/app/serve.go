@@ -293,7 +293,7 @@ func handlers(o ServeOptions, sup *health.Supervisor, d liveDeps, ah router.Auth
 	//nolint:errcheck // deps set
 	dv, _ := derive.New(o.Loaded.Site, d.st.Read(), d.st.Derive(), o.Clock, o.Location)
 	//nolint:errcheck // deps set
-	es, _ := service.NewEnergy(dv)
+	es, _ := service.NewEnergy(dv, o.Location)
 	//nolint:errcheck // deps set
 	eh, _ := handler.NewEnergy(es, o.Clock, o.Location, log)
 	return router.Handlers{

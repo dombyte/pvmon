@@ -78,6 +78,8 @@ paths:
       description: >-
         Gives the energy of series and site quantities. For the level `day`, the maximum
         range is 3660 days (100 years for the levels `month` and `year`). For the level `bucket`, the maximum is 10000 buckets.
+        One answer holds at most 100000 values (series × periods). Too many requests at once
+        give 429.
       security: [{}, { session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/series" }
@@ -103,6 +105,7 @@ paths:
       tags: [Site]
       operationId: getGauge
       summary: 15-minute average, minimum and maximum (read)
+      description: Too many requests at once give 429.
       security: [{}, { session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/series" }
@@ -126,7 +129,8 @@ paths:
       summary: Report as JSON, CSV or PDF (read)
       description: >-
         Days are local dates. The maximum range is 3660 days. If the range ends today, the
-        report ends yesterday. A range that contains only today gives the error 400.
+        report ends yesterday. A range that contains only today gives the error 400. Too many
+        requests at once give 429.
       security: [{}, { session: [] }, { token: [] }]
       parameters:
         - name: from

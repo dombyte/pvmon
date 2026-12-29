@@ -62,7 +62,7 @@ func (s *Service) Setup(ctx context.Context, r SetupRequest) (Login, error) {
 		return Login{}, err
 	}
 	defer release()
-	key := ipKey(r.IP)
+	key := IPKey(r.IP)
 	if err := s.admitSetup(ctx, key, r); err != nil {
 		return Login{}, err
 	}
@@ -141,7 +141,7 @@ func (s *Service) Login(ctx context.Context, name, pw, ip string) (Login, error)
 	name = strings.TrimSpace(name)
 	name = name[:min(len(name), maxNameLen+1)]
 	// Per address only: a limit per name would let a stranger lock out the admin.
-	keys := []string{ipKey(ip)}
+	keys := []string{IPKey(ip)}
 	if d := s.limit.wait(now, keys...); d > 0 {
 		return Login{}, &RateLimitError{RetryAfter: d}
 	}
@@ -185,7 +185,7 @@ func (s *Service) ConfirmBackup(ctx context.Context, p Principal, pw, ip string)
 		return err
 	}
 	defer release()
-	keys := []string{ipKey(ip), "user:" + strings.ToLower(p.Name)}
+	keys := []string{IPKey(ip), "user:" + strings.ToLower(p.Name)}
 	if d := s.limit.wait(s.d.Clock.Now(), keys...); d > 0 {
 		return &RateLimitError{RetryAfter: d}
 	}

@@ -968,6 +968,8 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 
 Quantities that the site does not have are null. `format=csv` returns the buckets as the download `pvmon-report-<from>_<to>.csv`. `format=pdf` returns the A4 report in `lang` (de or en, default en) as `pvmon-report-<from>_<to>.pdf`.
 
+An `energy` answer holds at most 100 000 values (series × periods), else the error is `range_too_long`. At most 6 requests of `energy`, `gauge` and `report` run at once, 3 for each client address. Further requests wait. If no place is free in half of `app.request_timeout`, the answer is 429 `rate_limited`.
+
 ### 9.2 Errors
 
 All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "message": "to must not be before from", "details": […] }`. The `code` values are stable and machine-readable. The client translates them. These codes exist:
