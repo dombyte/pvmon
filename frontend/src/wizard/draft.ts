@@ -133,6 +133,11 @@ export function emptyDeviceForm(): DeviceForm {
   }
 }
 
+/** What the server sends for a stored secret; sent back, it keeps the secret. */
+const storedSecret = '***'
+
+const storedPassword = (body?: Body) => (body?.auth as Body | undefined)?.password === storedSecret
+
 const str = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '')
 
 /** The address of a device: its own or that of its connection. */
@@ -154,7 +159,8 @@ export function formOf(dev: DraftObject, draft: DraftObject[]): DeviceForm {
     profile: str(b.profile),
     interval: str(b.interval),
     user: str(auth.user),
-    password: str(auth.password),
+    // Empty keeps a stored password, so that nobody types behind a placeholder.
+    password: storedPassword(b) ? '' : str(auth.password),
   })
   const m = /^(tcp|rtu|https?):\/\/(.*)$/.exec(addr)
   if (m?.[1] === 'tcp') {
@@ -191,6 +197,26 @@ function formAddress(f: DeviceForm): string {
 }
 
 const num = (s: string) => (s.trim() !== '' && Number.isFinite(Number(s)) ? Number(s) : s)
+
+/**
+ * What an empty password field means: the draft's device keeps a stored password
+ * ("saved"), or has one that was saved for another address and must be entered again
+ * ("moved"), or has none. `original` is the saved configuration.
+ */
+export function passwordState(
+  f: DeviceForm,
+  draft: DraftObject[],
+  original: ConfigObject[],
+): 'none' | 'saved' | 'moved' {
+  const device = (o: DraftObject) => o.kind === 'device' && o.id === f.id
+  if (f.transport !== 'http' || !f.user.trim() || !storedPassword(draft.find(device)?.body)) {
+    return 'none'
+  }
+  const saved = draftOf(original)
+  const before = saved.find(device)
+  const bare = (form: DeviceForm) => formAddress(form).replace(/\/+$/, '')
+  return before && bare(formOf(before, saved)) !== bare(f) ? 'moved' : 'saved'
+}
 
 /** How a meter reads in the wizard: its label, or its ID without one. */
 export const meterName = (m: DraftObject) =>
@@ -250,7 +276,8 @@ export function objectsOf(f: DeviceForm, draft: DraftObject[]): DraftObject[] {
   if (f.transport !== 'http') body.unit = num(f.unit)
   if (f.interval.trim()) body.interval = f.interval.trim()
   if (f.transport === 'http' && f.user.trim()) {
-    body.auth = { user: f.user.trim(), password: f.password }
+    const password = f.password || (storedPassword(stored) ? storedSecret : '')
+    body.auth = { user: f.user.trim(), password }
   }
   out.push({ kind: 'device', id: f.id, body, locked: false })
   return out
