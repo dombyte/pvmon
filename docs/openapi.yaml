@@ -746,6 +746,7 @@ paths:
       description: >-
         The body has the same structure as the object in `config.yaml`. The response shows
         each secret as `***`. If you send `***`, pvmon keeps the stored secret.
+        If the address of a device changes, send its password again.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true

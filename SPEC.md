@@ -930,7 +930,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - It lists every UI setting. `value` is the effective one. `stored` shows whether the UI layer sets it.
 - `GET /api/v1/config/{kind}/{id}` answers `{ "config_rev", "object" }`. `PUT` with the body answers 200 with the same shape. `DELETE` answers 204.
 - `GET /api/v1/config/settings` answers `{ "config_rev", "settings" }`. `PUT` `{ "<key>": value }` answers the same shape. A `null` value removes the key from the UI layer.
-- Secrets come back as `***`. Sending `***` keeps the stored secret. The API refuses references (`${env:…}`, `${file:…}`). `unreadable` lists secrets that the user must enter again (secret.key lost).
+- Secrets come back as `***`. Sending `***` keeps the stored secret. A save or a probe that changes the address of the device (also through its connection) needs the secret again. If the secret comes from `config.yaml` or env, set the address there too. The API refuses references (`${env:…}`, `${file:…}`). `unreadable` lists secrets that the user must enter again (secret.key lost).
 - Errors:
   - unknown kind or object: 404 `not_found`
   - locked object or setting: 409 `locked_by_file`

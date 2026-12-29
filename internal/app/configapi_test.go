@@ -357,3 +357,44 @@ func TestDatabaseDownloadThroughTheServer(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	assert.Contains(t, body, `"message":"wrong password"`)
 }
+
+// A stored password must not follow its device to an address it was not entered for.
+func TestConfigSecretStaysWithItsAddress(t *testing.T) {
+	t.Parallel()
+	h := newServe(t, fakeSources(t))
+	stop := runServe(t, h)
+	c := newAPIClient(t, h.ln)
+	c.setup(h.out)
+
+	device := func(where, password string) string {
+		return `{"kind":"device","id":"ev","body":{` + where + `,"profile":"shelly/pro-3em",` +
+			`"auth":{"user":"u","password":"` + password + `"}}}`
+	}
+	lan := func(address string) string {
+		return `{"kind":"connection","id":"lan","body":{"address":"` + address + `"}}`
+	}
+	put := func(objects ...string) (int, string) {
+		return c.do(http.MethodPut, "/api/v1/config",
+			`{"objects":[`+strings.Join(objects, ",")+`]}`)
+	}
+	status, body := put(lan("http://10.0.0.32"), device(`"connection":"lan"`, "s3cret-pw"))
+	require.Equal(t, http.StatusOK, status, body)
+
+	for name, objects := range map[string][]string{
+		"the device moves":     {device(`"address":"http://192.0.2.1"`, "***")},
+		"the connection moves": {lan("http://192.0.2.1")},
+	} {
+		status, body = put(objects...)
+		assert.Equal(t, http.StatusUnprocessableEntity, status, name+": "+body)
+		assert.Contains(t, body, "enter the secret again", name)
+		status, body = c.do(http.MethodPost, "/api/v1/config/probe",
+			`{"objects":[`+strings.Join(objects, ",")+`],"device":"ev"}`)
+		assert.Equal(t, http.StatusUnprocessableEntity, status, "probe, "+name+": "+body)
+	}
+
+	status, body = put(device(`"connection":"lan"`, "***"))
+	assert.Equal(t, http.StatusOK, status, "same address: "+body)
+	status, body = put(lan("http://10.0.0.33"), device(`"connection":"lan"`, "s3cret-pw"))
+	assert.Equal(t, http.StatusOK, status, "entered again: "+body)
+	stop()
+}

@@ -12,6 +12,7 @@ import (
 	"github.com/dombyte/pvmon/internal/http/router"
 	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/service"
+	"github.com/dombyte/pvmon/internal/site"
 )
 
 func (r *runtime) collectorDeps() collector.Deps {
@@ -102,7 +103,8 @@ func (r *runtime) PutObject(ctx context.Context, by, kind, id string, body map[s
 	if err != nil {
 		return configstore.ObjectView{}, 0, err
 	}
-	if err := r.commit(ctx, next, by); err != nil {
+	change := configstore.Change{Kind: kind, ID: id, Body: body}
+	if err := r.commit(ctx, next, by, change); err != nil {
 		return configstore.ObjectView{}, 0, err
 	}
 	v, err := r.view(r.current(), kind, id)
@@ -177,9 +179,11 @@ func (r *runtime) Export(context.Context) ([]byte, error) {
 }
 
 // commit validates next as a whole, stores it and applies it; the caller holds mu.
-func (r *runtime) commit(ctx context.Context, next *configstore.Snapshot, by string) error {
+func (r *runtime) commit(ctx context.Context, next *configstore.Snapshot, by string,
+	cs ...configstore.Change,
+) error {
 	prev := r.current()
-	l, err := r.validated(next)
+	l, err := r.validated(next, cs)
 	if err != nil {
 		return err
 	}
@@ -200,8 +204,9 @@ func (r *runtime) commit(ctx context.Context, next *configstore.Snapshot, by str
 }
 
 // validated is the effective configuration over the UI layer of next, or every problem
-// of it; the caller holds mu.
-func (r *runtime) validated(next *configstore.Snapshot) (*Loaded, error) {
+// of it; cs are the object changes that made next. The caller holds mu.
+func (r *runtime) validated(next *configstore.Snapshot, cs []configstore.Change,
+) (*Loaded, error) {
 	layer := next.Layer()
 	probs := config.CheckLayer(layer)
 	l, err := r.current().WithDB(layer, 0)
@@ -210,11 +215,45 @@ func (r *runtime) validated(next *configstore.Snapshot) (*Loaded, error) {
 		probs = append(probs, ve.Problems...)
 	} else if err != nil {
 		return nil, err
+	} else {
+		probs = append(probs, movedSecrets(r.current().Site, l, cs)...)
 	}
 	if len(probs) > 0 {
 		return nil, problemsError(probs)
 	}
 	return l, nil
+}
+
+// movedSecrets refuses a password that was not entered for the address it would now be
+// sent to: a device or a shared connection moved, and the stored secret would follow.
+func movedSecrets(prev *site.Site, next *Loaded, cs []configstore.Change) config.Problems {
+	var probs config.Problems
+	for id, d := range next.Site.Devices {
+		old, ok := prev.Devices[id]
+		if ok && d.Password != "" && d.Connection != old.Connection && !enteredSecret(cs, id) {
+			msg := "enter the secret again"
+			if next.Result.Locked("devices." + id) {
+				msg = "the password comes from config.yaml or env: set the address there too"
+			}
+			probs = append(probs, config.Problem{
+				Path: "devices." + id + ".auth.password", Message: msg,
+			})
+		}
+	}
+	return probs
+}
+
+// enteredSecret reports whether the last change of device id carries a new password.
+func enteredSecret(cs []configstore.Change, id string) bool {
+	entered := false
+	for _, c := range cs {
+		if c.Kind == configstore.KindDevice && c.ID == id {
+			auth, ok := c.Body["auth"].(map[string]any)
+			entered = ok && auth["password"] != "" && auth["password"] != configstore.Masked &&
+				auth["password"] != nil
+		}
+	}
+	return entered
 }
 
 // PutObjects implements handler.ConfigService: several object changes as one revision, so
@@ -240,7 +279,7 @@ func (r *runtime) putObjects(ctx context.Context, by string, base *int64,
 	if err != nil {
 		return err
 	}
-	return r.commit(ctx, next, by)
+	return r.commit(ctx, next, by, cs...)
 }
 
 // withChanges applies the changes in order to a copy of base; the caller holds mu.
