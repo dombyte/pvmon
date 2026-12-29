@@ -2,6 +2,7 @@ package logging
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -46,4 +47,14 @@ func TestNewInvalidLevel(t *testing.T) {
 		_, err := New(&bytes.Buffer{}, Settings{Level: lvl})
 		require.Error(t, err)
 	}
+}
+
+type failingCloser struct{}
+
+func (failingCloser) Close() error { return errors.New("disk gone") }
+
+func TestCloseReportsTheFileError(t *testing.T) {
+	t.Parallel()
+	l := &Logger{closer: failingCloser{}}
+	require.ErrorContains(t, l.Close(), "logging: close file: disk gone")
 }

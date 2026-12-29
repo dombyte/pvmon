@@ -130,3 +130,10 @@ func TestDaySkippedMidnight(t *testing.T) {
 	_, err = ParseDay("nope", loc)
 	require.Error(t, err)
 }
+
+func TestRealUptime(t *testing.T) {
+	t.Parallel()
+	c := NewRealClock()
+	assert.GreaterOrEqual(t, c.Uptime(), time.Duration(0))
+	assert.Less(t, c.Uptime(), time.Minute)
+}
