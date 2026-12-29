@@ -35,10 +35,12 @@ func New(h http.Handler, requestTimeout time.Duration) *Server {
 const longRoute = "/api/v1/backup"
 
 // deadline ends the context of a request with app.request_timeout: the write timeout only
-// closes the connection, the queries would run on. A WebSocket stays open.
+// closes the connection, the queries would run on. The WebSocket handler detaches its own
+// context, so /ws stays open.
 func deadline(h http.Handler, d time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Upgrade") == "" && r.URL.Path != longRoute {
+		// By path: any client can send an Upgrade header.
+		if r.URL.Path != "/ws" && r.URL.Path != longRoute {
 			ctx, cancel := context.WithTimeout(r.Context(), d)
 			defer cancel()
 			r = r.WithContext(ctx)

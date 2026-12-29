@@ -157,7 +157,7 @@ type auditBody struct {
 }
 
 // Audit serves GET /api/v1/audit?from=&to= (local dates or RFC 3339, to inclusive as a
-// date); default the last 30 days.
+// date); default the 30 days up to to, which is now by default.
 func (h *Auth) Audit(w http.ResponseWriter, r *http.Request) {
 	from, to, details := h.auditRange(r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 	if len(details) > 0 {
@@ -177,19 +177,6 @@ func (h *Auth) Audit(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Auth) auditRange(fromS, toS string) (from, to time.Time, d []errorDetail) {
-	to = h.clock.Now().In(h.loc)
-	from = to.AddDate(0, 0, -defaultAuditDays)
-	var err error
-	if fromS != "" {
-		if from, err = parseLocalDate(fromS, h.loc); err != nil {
-			d = append(d, errorDetail{"from", err.Error()})
-		}
-	}
-	if toS != "" {
-		if to, err = parseLocalDate(toS, h.loc); err != nil {
-			d = append(d, errorDetail{"to", err.Error()})
-		}
-		to = to.AddDate(0, 0, 1)
-	}
-	return from, to, d
+	return timeRange(h.clock.Now().In(h.loc), defaultAuditDays,
+		queryParam{"from", fromS}, queryParam{"to", toS})
 }

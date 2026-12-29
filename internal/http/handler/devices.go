@@ -116,36 +116,42 @@ func (h *Devices) queryRange(w http.ResponseWriter, r *http.Request) (from, to t
 }
 
 func (h *Devices) statusRange(startS, endS string) (from, to time.Time, d []errorDetail) {
-	to = h.clock.Now().In(h.loc)
-	if endS != "" {
-		t, err := h.instant(endS, true)
-		if err != nil {
-			d = append(d, errorDetail{"end", err.Error()})
+	return timeRange(h.clock.Now().In(h.loc), defaultStatusDays,
+		queryParam{"start", startS}, queryParam{"end", endS})
+}
+
+type queryParam struct{ name, value string }
+
+// timeRange reads the bounds of a range in the location of now: end is now by default,
+// start the given number of days before end.
+func timeRange(now time.Time, days int, start, end queryParam,
+) (from, to time.Time, d []errorDetail) {
+	read := func(p queryParam, isEnd bool, def time.Time) time.Time {
+		if p.value == "" {
+			return def
 		}
-		to = t
-	}
-	from = to.AddDate(0, 0, -defaultStatusDays)
-	if startS != "" {
-		t, err := h.instant(startS, false)
+		t, err := instant(p.value, isEnd, now.Location())
 		if err != nil {
-			d = append(d, errorDetail{"start", err.Error()})
+			d = append(d, errorDetail{p.name, err.Error()})
 		}
-		from = t
+		return t
 	}
+	to = read(end, true, now)
+	from = read(start, false, to.AddDate(0, 0, -days))
 	return from, to, d
 }
 
 // instant reads an RFC 3339 time or a local date (its midnight; the next one for an end).
-func (h *Devices) instant(s string, end bool) (time.Time, error) {
+func instant(s string, end bool, loc *time.Location) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
 		return t, nil
 	}
-	t, err := util.ParseDay(s, h.loc)
+	t, err := util.ParseDay(s, loc)
 	if err != nil {
 		return time.Time{}, errors.New("want YYYY-MM-DD or RFC 3339")
 	}
 	if end {
-		t = util.Day(t.Year(), t.Month(), t.Day()+1, h.loc)
+		t = util.Day(t.Year(), t.Month(), t.Day()+1, loc)
 	}
 	return t, nil
 }

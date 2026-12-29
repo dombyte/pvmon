@@ -532,7 +532,7 @@ paths:
       summary: Audit log (admin)
       description: >-
         The list starts with the newest entry and contains at most 1000 entries. The default
-        range is the last 30 days.
+        range is the 30 days up to `to`. The default `to` is now.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { name: from, in: query, schema: { type: string, format: date } }

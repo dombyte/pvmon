@@ -72,6 +72,8 @@ func TestRequestDeadline(t *testing.T) {
 	assert.True(t, bounded)
 	req.Header.Set("Upgrade", "websocket")
 	h.ServeHTTP(httptest.NewRecorder(), req)
+	assert.True(t, bounded, "a header alone does not lift the timeout")
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/ws", nil))
 	assert.False(t, bounded)
 }
 
