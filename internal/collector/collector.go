@@ -289,9 +289,7 @@ func (c *Collector) step(ctx context.Context, r *deviceRun) {
 		if err := c.flush(ctx, now, largeFlushTimeout); err != nil {
 			c.d.Log.Warn().Err(err).Msg("flush failed, retrying")
 		}
-		fctx, cancel := context.WithTimeout(ctx, flushTimeout)
-		c.saveStatus(fctx, nil)
-		cancel()
+		c.saveStatus(ctx, nil)
 		c.nextFlush = flushTime(now)
 	}
 	c.updateState()
@@ -354,6 +352,9 @@ func (c *Collector) saveStatus(ctx context.Context, events []storage.StatusEvent
 	if len(c.unsaved) == 0 {
 		return
 	}
+	// A busy database must not stop polling.
+	ctx, cancel := context.WithTimeout(ctx, flushTimeout)
+	defer cancel()
 	if err := c.d.Store.AddStatus(ctx, c.unsaved); err != nil {
 		c.d.Log.Warn().Err(err).Msg("store status")
 		return
