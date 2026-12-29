@@ -23,6 +23,7 @@ type entry struct {
 	restarted time.Time
 	state     State     // seen at the last sweep (snapshot never calls components)
 	beat      time.Time // seen at the last sweep
+	unstarted bool      // the last build or start failed: not healthy, whatever comp says
 }
 
 // Supervisor owns all restartable components.
@@ -191,6 +192,14 @@ func (s *Supervisor) snapshotEntries() []*entry {
 }
 
 func (s *Supervisor) start(ctx context.Context, e *entry) error {
+	err := s.launch(ctx, e)
+	s.mu.Lock()
+	e.unstarted = err != nil
+	s.mu.Unlock()
+	return err
+}
+
+func (s *Supervisor) launch(ctx context.Context, e *entry) error {
 	c, err := e.factory()
 	if err != nil {
 		return fmt.Errorf("build: %w", err)
@@ -219,7 +228,7 @@ func (s *Supervisor) check(ctx context.Context) {
 		s.mu.Unlock()
 		if state != Failed && now.Sub(beat) <= e.grace {
 			s.mu.Lock()
-			if e.restarts > 0 && now.Sub(e.restarted) >= e.grace {
+			if e.restarts > 0 && beat.Sub(e.restarted) >= e.grace {
 				e.restarts = 0 // the restarted instance kept beating for the grace
 			}
 			s.mu.Unlock()
@@ -333,6 +342,8 @@ func (s *Supervisor) Snapshot() Snapshot {
 		state := e.state
 		if e.comp == nil {
 			state = Failed
+		} else if e.unstarted && state == Healthy {
+			state = Recovering // until the restart after its grace
 		}
 		snap.Components = append(snap.Components, ComponentStatus{
 			Name: e.name, State: state.String(), Restarts: e.restarts, LastBeat: e.beat,

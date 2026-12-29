@@ -799,6 +799,7 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
   - `offline` (no successful poll for 3 intervals. Before the first one after a start, a stored one that far in the future counts too)
   - `stale` (the device answers, but values are frozen). A PV counter is unchanged for 2 h, and the PV power in that time is at least 2 counter resolutions (at least 20 Wh). An outage or a restart starts the 2 h again
   - `unconfigured`
+- A component whose start failed is `recovering` until a restart succeeds.
 - `GET /health` answers 200 with `ok` or `degraded`. `degraded` means a device is offline or a component is recovering. It answers 503 in these cases:
   - a required part failed
   - the restart budget is exhausted
