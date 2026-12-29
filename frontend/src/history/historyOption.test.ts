@@ -1,7 +1,7 @@
 import { drawMs } from '@/charts/stackGrowth'
 import { describe, expect, it } from 'vitest'
 import type { Tokens } from '@/charts/tokens'
-import { historyOption, ratioOption, splitKeys, tooltipHTML, type HistoryText } from './historyOption'
+import { axisOption, historyOption, ratioOption, splitKeys, tooltipHTML, type HistoryText } from './historyOption'
 import type { PeriodPoint } from './points'
 
 const tokens = { 'ink-2': 'ink2', well: 'well', pv: 'pv', home: 'home', grid: 'grid', ev: 'ev' } as Tokens
@@ -97,10 +97,18 @@ describe('history option', () => {
     expect((o as { yAxis: { minInterval: number } }).yAxis.minInterval).toBe(0.1)
   })
 
-  it('puts the value axis on the side phones start at', () => {
-    const o = historyOption(pts, ['pv'], null, tokens, { ...text, axisRight: true }, false)
-    expect((o as { yAxis: { position: string } }).yAxis.position).toBe('right')
-    expect((o as { grid: { right: number } }).grid.right).toBeGreaterThan(20)
+  it('scales the fixed value axis by the highest and lowest column alone', () => {
+    const a = point('2026-11-18', 4000)
+    a.values = { ...a.values, house: -500, wallbox: 2500, heater: 3000 }
+    const chart = historyOption([a, ...pts], ['pv', 'house', 'wallbox', 'heater'], 0, tokens, text, true)
+    type Drawn = { yAxis: { min: unknown }; tooltip?: object; series: { data: number[] }[] }
+    const axis = axisOption(chart) as unknown as Drawn
+    expect(axis.yAxis.min).toBe((chart as unknown as Drawn).yAxis.min)
+    expect(axis.tooltip).toBeUndefined()
+    // The stack sums its positive parts; the negative house value stays by itself.
+    expect(axis.series.map((s) => s.data)).toEqual([[-0.5], [5.5]])
+    const empty = historyOption([point('2026-11-18', null)], ['pv'], null, tokens, text, false)
+    expect((axisOption(empty) as unknown as Drawn).series).toEqual([])
   })
 
   it('escapes the tooltip and shows missing values', () => {
@@ -133,5 +141,10 @@ describe('ratio option', () => {
     expect(o.series[0]?.data).toEqual([40, null, 60])
     expect(o.series[0]?.showSymbol).toBe(true)
     expect(o.series[1]?.showSymbol).toBe(false)
+  })
+
+  it('has the time axis of the bar charts', () => {
+    const o = ratioOption(pts, ['selfSufficiency'], names, tokens, text, false)
+    expect((o as { xAxis: object }).xAxis).toEqual({ type: 'category', data: ['17', '18', '19'] })
   })
 })

@@ -84,3 +84,76 @@ test('months and years are picked as months and years', async ({ page }) => {
   await expect(years.getByRole('button', { name: '2027', exact: true })).toBeDisabled()
   await expect(years.getByText('2016 – 2027')).toBeVisible()
 })
+
+test('a long range opens at the newest day, and a picked day can be cleared', async ({ page }) => {
+  await mockServer(page, site)
+  await page.goto('/history')
+  await page.getByRole('button', { name: /21\. Okt\./ }).click()
+  await page.getByRole('button', { name: 'Letzte 90 Tage' }).click()
+  const scroller = page.getByLabel('Diagramm, seitlich scrollbar')
+  await expect
+    .poll(() => scroller.evaluate((e) => e.scrollWidth - e.clientWidth - e.scrollLeft))
+    .toBeLessThan(2)
+
+  const chart = scroller.locator('[role="img"]').first()
+  await chart.scrollIntoViewIfNeeded()
+  const box = (await chart.boundingBox())!
+  const view = (await scroller.boundingBox())!
+  const bar = () => page.mouse.click(view.x + view.width / 2, box.y + box.height / 2)
+  const clear = page.getByRole('button', { name: 'Auswahl aufheben' })
+  await expect(page.getByText('Neuester Tag')).toBeVisible()
+  await bar()
+  await expect(clear).toBeVisible()
+  await bar()
+  await expect(clear).toBeHidden()
+  await bar()
+  await page.keyboard.press('Escape')
+  await expect(clear).toBeHidden()
+  await bar()
+  await clear.click()
+  await expect(page.getByText('Neuester Tag')).toBeVisible()
+})
+
+test('a tap on a bar shows its tooltip, a second one closes it', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a mouse that stays over the bar keeps the tooltip')
+  await mockServer(page, site)
+  await page.goto('/history')
+  // A period without data has no tooltip: wait for the figures of the newest day.
+  await expect(page.getByText('Neuester Tag')).toBeVisible()
+  await expect(page.locator('[aria-live="polite"]')).toContainText('kWh')
+  const charts = page.locator('[role="img"]')
+  await expect(charts.locator('svg')).toHaveCount(3)
+  // The body of a chart tooltip (charts/tooltip.ts).
+  const tooltip = page.locator('.min-w-44:visible')
+  // The bars redraw on a pick, the ratio lines below them do not: both must open and close.
+  for (const chart of [charts.first(), charts.last()]) {
+    // A chart that is partly under the bottom bar keeps its tooltip hidden.
+    await chart.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'nearest' }))
+    const box = (await chart.boundingBox())!
+    const view = (await page.getByLabel('Diagramm, seitlich scrollbar').boundingBox())!
+    const tap = () => page.touchscreen.tap(view.x + view.width / 2, box.y + box.height / 2)
+    await tap()
+    await expect(tooltip).not.toHaveCount(0)
+    await tap()
+    await expect(tooltip).toHaveCount(0)
+  }
+})
+
+test('Escape on the range picker keeps the picked day', async ({ page }) => {
+  await mockServer(page, site)
+  await page.goto('/history')
+  await expect(page.locator('[aria-live="polite"]')).toContainText('kWh')
+  const chart = page.locator('[role="img"]').first()
+  await expect(chart.locator('svg')).toBeVisible()
+  await chart.scrollIntoViewIfNeeded()
+  const box = (await chart.boundingBox())!
+  const view = (await page.getByLabel('Diagramm, seitlich scrollbar').boundingBox())!
+  await page.mouse.click(view.x + view.width / 2, box.y + box.height / 2)
+  const clear = page.getByRole('button', { name: 'Auswahl aufheben' })
+  await expect(clear).toBeVisible()
+  await page.getByRole('button', { name: /21\. Okt\./ }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(clear).toBeVisible()
+})

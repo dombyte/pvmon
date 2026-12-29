@@ -171,6 +171,12 @@
       "month": "Letzte {n} Monate",
       "year": "Letzte {n} Jahre"
     },
+    "newest": {
+      "day": "Neuester Tag",
+      "month": "Neuester Monat",
+      "year": "Neuestes Jahr"
+    },
+    "clear": "Auswahl aufheben",
     "openReport": "Report für diesen Zeitraum öffnen",
     "hint": "Balken anklicken für Details",
     "hintTouch": "Seitlich wischen für den ganzen Zeitraum · Balken antippen für Details",
