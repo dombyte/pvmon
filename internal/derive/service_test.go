@@ -484,3 +484,47 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, res[0].Values[0].Value.Value)
 }
+
+// countingCache counts the writes and cancels the request after some reads.
+type countingCache struct {
+	Cache
+	puts, gets, cancelAt int
+	cancel               context.CancelFunc
+}
+
+func (c *countingCache) CacheGet(ctx context.Context, keys []string) (map[string]string, error) {
+	c.gets++
+	if c.gets == c.cancelAt {
+		c.cancel()
+	}
+	return c.Cache.CacheGet(ctx, keys)
+}
+
+func (c *countingCache) CachePut(ctx context.Context, gen int64, e map[string]string) error {
+	c.puts++
+	return c.Cache.CachePut(ctx, gen, e)
+}
+
+// One request writes the cache once, not once per day, and keeps its work when it is
+// cut off.
+func TestCacheWrittenOncePerRequest(t *testing.T) {
+	t.Parallel()
+	for name, cancelAt := range map[string]int{"complete": 0, "cut off": 3} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := fill(t)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			cache := &countingCache{Cache: e.st.Derive(), cancelAt: cancelAt, cancel: cancel}
+			svc, err := New(e.site, e.st.Read(), cache, e.clock, e.loc)
+			require.NoError(t, err)
+			day := time.Date(2026, 11, 1, 0, 0, 0, 0, e.loc)
+			_, err = svc.Energy(ctx, svc.Names(), LevelMonth, day, day)
+			assert.Equal(t, cancelAt != 0, err != nil, "%v", err)
+			assert.Equal(t, 1, cache.puts)
+			var rows int
+			require.NoError(t, e.db.QueryRow(`SELECT count(*) FROM derived_cache`).Scan(&rows))
+			assert.Positive(t, rows)
+		})
+	}
+}

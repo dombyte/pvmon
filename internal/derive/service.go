@@ -61,6 +61,21 @@ type PeriodValue struct {
 	Value
 }
 
+const (
+	// cacheBatchSize bounds one transaction, which holds the only database connection.
+	cacheBatchSize = 1000
+	flushTimeout   = 5 * time.Second
+)
+
+// cacheBatch collects the closed periods of one request: one transaction per day would
+// sync the disk for every day of a long history.
+type cacheBatch struct {
+	gen     int64 // taken before the first read, so no entry predates a past write
+	entries map[string]string
+}
+
+type batchKey struct{}
+
 // Service answers energy requests from buckets and the derived cache.
 type Service struct {
 	site   *site.Site
@@ -222,6 +237,20 @@ func (s *Service) periodAggs(ctx context.Context, ids map[string]int64, level Le
 	if level == LevelBucket {
 		return s.bucketAggs(ctx, ids, periods)
 	}
+	b := &cacheBatch{gen: s.cache.CacheGen(), entries: map[string]string{}}
+	out, err := s.cachedAggs(context.WithValue(ctx, batchKey{}, b), ids, level, periods)
+	// Also after an error: a request that ran out of time keeps what it has computed.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flushTimeout)
+	defer cancel()
+	if err := errors.Join(err, s.flush(ctx, b)); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *Service) cachedAggs(ctx context.Context, ids map[string]int64, level Level,
+	periods []Period,
+) ([]map[string]Agg, error) {
 	out := make([]map[string]Agg, len(periods))
 	for i, p := range periods {
 		var err error
@@ -293,12 +322,11 @@ func (s *Service) closedAggs(ctx context.Context, ids map[string]int64, level Le
 	if len(todo) == 0 {
 		return cached, nil
 	}
-	gen := s.cache.CacheGen() // before the buckets are read
 	fresh, err := s.compute(ctx, todo, level, p)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store(ctx, level, p, gen, fresh); err != nil {
+	if err := s.store(ctx, level, p, fresh); err != nil {
 		return nil, err
 	}
 	maps.Copy(cached, fresh)
@@ -328,20 +356,35 @@ func (s *Service) cached(ctx context.Context, ids map[string]int64, level Level,
 	return out, nil
 }
 
-func (s *Service) store(ctx context.Context, level Level, p Period, gen int64,
-	aggs map[string]Agg,
+// store adds the aggregates to the batch of the request and writes a full batch.
+func (s *Service) store(ctx context.Context, level Level, p Period, aggs map[string]Agg,
 ) error {
-	entries := map[string]string{}
+	b, ok := ctx.Value(batchKey{}).(*cacheBatch)
+	if !ok {
+		return errors.New("derive: no cache batch")
+	}
 	for name, a := range aggs {
-		b, err := json.Marshal(a)
+		v, err := json.Marshal(a)
 		if err != nil {
 			return fmt.Errorf("derive: encode %s: %w", name, err)
 		}
-		entries[s.cacheKey(name, level, p)] = string(b)
+		b.entries[s.cacheKey(name, level, p)] = string(v)
 	}
-	if err := s.cache.CachePut(ctx, gen, entries); err != nil {
+	if len(b.entries) < cacheBatchSize {
+		return nil
+	}
+	return s.flush(ctx, b)
+}
+
+// flush writes the batch in one transaction and empties it.
+func (s *Service) flush(ctx context.Context, b *cacheBatch) error {
+	if len(b.entries) == 0 {
+		return nil
+	}
+	if err := s.cache.CachePut(ctx, b.gen, b.entries); err != nil {
 		return fmt.Errorf("derive: %w", err)
 	}
+	clear(b.entries)
 	return nil
 }
 
