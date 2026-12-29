@@ -469,8 +469,8 @@ golangci-lint and goreleaser run as pinned prebuilt binaries (as in solis). They
 | `vitest` | 5.1.1 | unit tests |
 | `@vue/test-utils` | 2.6.0 | component tests |
 | `happy-dom` | 21.0.4 | DOM for vitest |
-| `@playwright/test` | 1.65.2 | screenshots and e2e; run in the image `mcr.microsoft.com/playwright:v1.65.2-noble` (same version, grouped by Renovate) so baselines match CI |
-| `@axe-core/playwright` | 4.14.0 | accessibility checks |
+| `@playwright/test` | 1.66.1 | screenshots and e2e; run in the image `mcr.microsoft.com/playwright:v1.66.1-noble` (same version, grouped by Renovate) so baselines match CI |
+| `@axe-core/playwright` | 4.14.1 | accessibility checks |
 | `knip` | 6.46.1 | unused files, exports and dependencies |
 
 ### Totals

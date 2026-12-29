@@ -1,6 +1,7 @@
 // Update check (spec 11.11): the UI compares the version it was built with against the
-// running server. A different one means the server was updated and this page is old; the
-// service worker caches nothing, so a reload always gets the new UI. No internet access.
+// running server. A different one means the server was updated and this page is old. A
+// service worker keeps serving the old build until the user accepts (see pwa/update.ts);
+// without one, as on plain HTTP, a reload gets the new UI. No internet access.
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { fetchVersion } from '@/api/client'

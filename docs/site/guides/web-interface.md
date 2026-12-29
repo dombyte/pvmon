@@ -29,7 +29,8 @@ with HTTPS or on `localhost`.
 
 ## Installation as an app
 
-You can install the interface as a progressive web app (PWA). Offline use and the update
-message are available only with HTTPS or on `localhost`.
+You can install the interface as a progressive web app (PWA). Offline use is available only
+with HTTPS or on `localhost`.
 
-After an update of the server, the interface shows a message. Reload the page.
+After an update of the server, the interface shows a message. Select **Reload** to load the
+new version.
