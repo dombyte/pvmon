@@ -704,7 +704,7 @@ Command: `pvmon import-solis --db solis.db --map map.yaml`.
 The import follows these rules:
 
 - **Energy:** each daily value of solis for a mapped series becomes one energy bucket. The bucket is in the last slot of its local day (`estimated|imported`). A day with such a bucket counts as complete. Pvmon skips days from today on. It also skips days from the first local day for which pvmon already stored data. A running installation therefore keeps its own data, and the import fills only the history before it. Pvmon skips negative daily values and reports them.
-- **Lifetime:** the solis total minus Σ all solis daily values of a series (baselines of purged days) becomes `carry` before the first imported slot. Pvmon reports a total that is below the daily sum. It never carries a negative value.
+- **Lifetime:** the solis total minus Σ all solis daily values that are not negative, of a series (baselines of purged days) becomes `carry` before the first imported slot. Pvmon reports a total that is below the daily sum. It never carries a negative value.
 - **Months and years:** pvmon has only the daily values. A solis month or year can have a stored value that differs from its daily sum by more than 0.05 kWh. Causes are cutover offsets and days without daily rows. Pvmon lists such a month or year in the summary. A zero row without daily values means "no data". It is not a mismatch.
 - **Status:** the status log of solis for mapped keys before the cutoff becomes `status_event` of one device.
 - **Map:**

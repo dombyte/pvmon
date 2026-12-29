@@ -274,3 +274,33 @@ func ready(tg *smocks.MockImportStore) {
 	tg.EXPECT().ImportSource(mock.Anything).Return("", nil)
 	tg.EXPECT().FirstSlot(mock.Anything).Return(0, false, nil)
 }
+
+// Regression: a negative day is not imported, but it raised the carry, so the imported
+// lifetime was above the solis total.
+func TestImportSolisNegativeDayKeepsTheTotal(t *testing.T) {
+	t.Parallel()
+	target := smocks.NewMockImportStore(t)
+	ready(target)
+	var got storage.ImportBatch
+	target.EXPECT().Import(mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, b storage.ImportBatch) error {
+			got = b
+			return nil
+		})
+	src := mocks.NewMockSolisSource(t)
+	src.EXPECT().Values(mock.Anything, maintenance.LevelDaily).Return([]maintenance.SolisValue{
+		{Base: "pv_energy", Period: "2026-03-01", KWh: 60},
+		{Base: "pv_energy", Period: "2026-03-02", KWh: -10},
+	}, nil)
+	src.EXPECT().Values(mock.Anything, maintenance.LevelTotal).Return(
+		[]maintenance.SolisValue{{Base: "pv_energy", KWh: 100}}, nil)
+	src.EXPECT().Values(mock.Anything, mock.Anything).Return(nil, nil)
+	src.EXPECT().Status(mock.Anything).Return(nil, nil)
+	job := testJob(t, target)
+	job.Source = src
+	_, err := maintenance.ImportSolis(context.Background(), job)
+	require.NoError(t, err)
+	require.Len(t, got.Series, 2) // battery without values, then pv
+	require.Len(t, got.Series[1].Buckets, 1)
+	assert.InDelta(t, 100_000, got.Series[1].Carry+got.Series[1].Buckets[0].Wh, 1e-6)
+}

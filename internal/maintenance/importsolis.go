@@ -97,10 +97,7 @@ func ImportSolis(ctx context.Context, job ImportJob) (*ImportReport, error) {
 
 // write stores the batch with its audit entry; the CLI is the actor, as for user jobs.
 func (j ImportJob) write(ctx context.Context, batch storage.ImportBatch) error {
-	detail, err := json.Marshal(map[string]string{"source": j.Name})
-	if err != nil {
-		return fmt.Errorf("maintenance: import audit: %w", err)
-	}
+	detail, _ := json.Marshal(map[string]string{"source": j.Name}) //nolint:errcheck // a string
 	batch.Audit = storage.AuditEntry{
 		At: j.Clock.Now().UnixMilli(), Actor: "cli", Action: actionImport,
 		Detail: string(detail),
@@ -220,7 +217,7 @@ func carry(r *SeriesReport, days []SolisValue, total float64, ok bool) float64 {
 	}
 	sum := 0.0
 	for _, v := range days {
-		sum += v.KWh
+		sum += max(v.KWh, 0) // a negative day is not imported
 	}
 	diff := (total - sum) * whPerKWh
 	switch {
