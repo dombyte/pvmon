@@ -99,15 +99,11 @@ func runData(e env) (err error) {
 	}
 	defer releaseLock(lock, e.stderr)
 	now := util.NewRealClock().Now()
-	db, err := app.OpenJobDB(e.ctx, l, now)
+	db, st, err := openJob(e.ctx, l, now, loc)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	st, err := storage.New(db, loc)
-	if err != nil {
-		return err
-	}
 	return correct(e, a, st.Correction(), func() (string, error) {
 		return app.BackupJobDB(e.ctx, l, db, now)
 	}, now)
