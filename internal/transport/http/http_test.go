@@ -203,3 +203,17 @@ func TestChallengeParsing(t *testing.T) {
 	assert.Contains(t, auth, "algorithm=MD5-sess")
 	assert.Equal(t, "", firstQop("auth-int"))
 }
+
+// A reply that ends early is a failed device, not a short value.
+func TestTruncatedBody(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(nethttp.HandlerFunc(func(w nethttp.ResponseWriter, _ *nethttp.Request) {
+		w.Header().Set("Content-Length", "10")
+		_, _ = w.Write([]byte("{}"))
+	}))
+	defer srv.Close()
+	c, _ := newClient(t, Settings{BaseURL: srv.URL})
+	_, err := c.Get(context.Background(), "/x")
+	require.ErrorIs(t, err, ErrUnavailable)
+	require.ErrorContains(t, err, "read body")
+}

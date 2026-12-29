@@ -8,6 +8,7 @@ import {
   formOf,
   freeID,
   objectsOf,
+  passwordState,
   proposeMeters,
   removeDevice,
   roleOf,
@@ -254,7 +255,27 @@ describe('device forms', () => {
     expect(formOf(d[0]!, d)).toMatchObject({
       transport: 'http',
       url: 'http://x',
-      password: '***',
+      password: '',
+    })
+  })
+
+  it('keeps a stored password behind an empty field and asks again for a new address', () => {
+    const saved = [
+      obj('device', 'w', {
+        address: 'http://x',
+        profile: 'p',
+        auth: { user: 'u', password: '***' },
+      }),
+    ]
+    const d = draftOf(saved)
+    const f = formOf(d[0]!, d)
+    expect(objectsOf(f, d)[0]!.body.auth).toEqual({ user: 'u', password: '***' })
+    expect(passwordState(f, d, saved)).toBe('saved')
+    expect(passwordState({ ...f, url: 'http://x/' }, d, saved)).toBe('saved')
+    expect(passwordState({ ...f, url: 'http://y' }, d, saved)).toBe('moved')
+    expect(passwordState({ ...f, user: '' }, d, saved)).toBe('none')
+    expect(objectsOf({ ...f, password: 'new' }, d)[0]!.body.auth).toMatchObject({
+      password: 'new',
     })
   })
 

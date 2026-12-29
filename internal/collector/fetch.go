@@ -161,7 +161,9 @@ func (f *Fetcher) fetchHTTP(ctx context.Context, now time.Time, n profile.Needs,
 // due reports whether an endpoint must be fetched at now (slow endpoints by interval).
 func (f *Fetcher) due(e profile.Endpoint, now time.Time) bool {
 	last, ok := f.slow[e.ID]
-	return e.Interval == 0 || !ok || now.Sub(last.at) >= time.Duration(e.Interval)
+	// A clock that went back would freeze the cached body until it catches up.
+	age := now.Sub(last.at)
+	return e.Interval == 0 || !ok || age < 0 || age >= time.Duration(e.Interval)
 }
 
 // ErrNotJSON is returned for a response body that is not valid JSON.

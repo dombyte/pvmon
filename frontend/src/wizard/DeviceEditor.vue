@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Cable, Globe, Network } from '@lucide/vue'
-import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { probeDevice } from '@/api/client'
 import type { ProbeResult } from '@/api/types'
@@ -15,6 +15,7 @@ import {
   hostPort,
   isValidID,
   objectsOf,
+  passwordState,
   probeChanges,
   type DeviceForm,
   type Transport,
@@ -120,6 +121,23 @@ const idError = computed(() => {
   const taken = w.draft.value.some((o) => o.kind === 'device' && o.id === id && id !== props.device)
   return taken ? t('wizard.device.takenID') : undefined
 })
+const password = computed(() => passwordState(form.value, w.draft.value, w.orig.value))
+const missing = computed(() => password.value === 'moved' && !form.value.password)
+/** Saving or testing was tried without the password that the new address needs. */
+const refused = ref(false)
+const passwordText = computed(() => {
+  if (password.value === 'moved') return t('wizard.device.passwordMoved')
+  return password.value === 'saved' ? t('wizard.device.passwordKeep') : undefined
+})
+
+const root = useTemplateRef<HTMLFormElement>('root')
+/** Refuses without the password a new address needs; the focus reads out why. */
+function refuse(): boolean {
+  refused.value = missing.value
+  if (refused.value) root.value?.querySelector<HTMLInputElement>('input[type="password"]')?.focus()
+  return refused.value
+}
+
 const ready = computed(() => form.value.id !== '' && !idError.value && form.value.profile !== '')
 const isModbus = computed(() => form.value.transport !== 'http')
 
@@ -135,6 +153,7 @@ async function read(): Promise<ProbeResult | null> {
 }
 
 async function test(): Promise<void> {
+  if (refuse()) return
   busy.value = true
   result.value = await read()
   busy.value = false
@@ -163,6 +182,7 @@ async function scan(): Promise<void> {
 }
 
 function apply(): void {
+  if (refuse()) return
   w.apply(
     objectsOf(form.value, w.draft.value),
     result.value?.error ? undefined : (result.value ?? undefined),
@@ -173,7 +193,7 @@ function apply(): void {
 </script>
 
 <template>
-  <form class="flex flex-col gap-3" @submit.prevent="apply">
+  <form ref="root" class="flex flex-col gap-3" @submit.prevent="apply">
     <div
       class="grid gap-2 min-[640px]:grid-cols-3"
       role="group"
@@ -238,7 +258,9 @@ function apply(): void {
         <TextField
           v-model="form.password"
           type="password"
-          :label="t('wizard.device.password')"
+          :label="password === 'none' ? t('wizard.device.password') : t('wizard.device.passwordSaved')"
+          :hint="passwordText"
+          :error="refused && missing ? passwordText : undefined"
           autocomplete="new-password"
         />
       </template>

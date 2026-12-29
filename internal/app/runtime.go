@@ -133,7 +133,12 @@ func (r *runtime) register() {
 	r.setSitecalc(l)
 	r.setBackup(l)
 	r.sup.Add("daily", r.newDailyJob, backupCheck*graceIntervals)
-	r.sup.Add("ws", func() (health.Component, error) {
+	r.setHub()
+}
+
+// setHub (re)builds the WebSocket hub; replacing it closes every connection.
+func (r *runtime) setHub() {
+	r.sup.Set("ws", func() (health.Component, error) {
 		return ws.NewHub(r.current().Site, r.d.cache, r.d.bus, r.o.Clock, r.d.hub)
 	}, graceIntervals*sitecalc.Refresh)
 }
@@ -150,6 +155,10 @@ func (r *runtime) apply(prev, next *Loaded) {
 		r.setBackup(next)
 	}
 	r.mux.Store(r.routes(next))
+	// After the new routes: a client that reconnects must log in.
+	if prev.Result.Config.Auth.PublicRead && !next.Result.Config.Auth.PublicRead {
+		r.setHub()
+	}
 	r.d.bus.Publish(eventbus.SiteChanged{Rev: next.Site.Rev, Keys: next.Site.LiveKeys()})
 	r.log.Info().Int64("config_rev", next.Site.Rev).Msg("configuration applied")
 }

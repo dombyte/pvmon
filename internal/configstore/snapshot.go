@@ -118,16 +118,11 @@ func getPath(m map[string]any, path string) (any, bool) {
 	return v, ok
 }
 
-// setPath sets the value at a dotted path, creating maps on the way.
+// setPath replaces the value at a dotted path that exists (see getPath).
 func setPath(m map[string]any, path string, v any) {
 	parts := strings.Split(path, ".")
 	for _, p := range parts[:len(parts)-1] {
-		sub, ok := m[p].(map[string]any)
-		if !ok {
-			sub = map[string]any{}
-			m[p] = sub
-		}
-		m = sub
+		m, _ = m[p].(map[string]any) //nolint:errcheck // the path exists, see getPath
 	}
 	m[parts[len(parts)-1]] = v
 }

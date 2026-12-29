@@ -53,3 +53,4 @@ The arrow `→` shows a message to the server. The arrow `←` shows a message f
 
 The host in the `Origin` header must be the same as the `Host` header. If
 `auth.public_read` is `false`, send a session cookie or the parameter `?token=<token>`.
+If you switch `auth.public_read` off in the UI, the server closes every open connection.

@@ -12,30 +12,6 @@ import (
 
 type readStore struct{ s *Storage }
 
-// SumEnergy sums one series over slots [from, to) in one SQL query, with the spans that
-// lie inside; flags are ORed.
-func (r *readStore) SumEnergy(ctx context.Context, seriesID, from, to int64,
-) (EnergyTotal, error) {
-	var (
-		t  EnergyTotal
-		wh int64
-	)
-	err := r.s.db.QueryRowContext(ctx, `SELECT coalesce(sum(wh), 0) +
-		(SELECT coalesce(sum(wh), 0) FROM unplaced_energy
-			WHERE series_id=? AND first>=? AND last<?), count(*),
-		coalesce(max(flags & 1), 0) | coalesce(max(flags & 2), 0) |
-		coalesce(max(flags & 4), 0) |
-		coalesce(max(flags & 8), 0) | coalesce(max(flags & 16), 0)
-		FROM b15_energy WHERE series_id=? AND slot>=? AND slot<?`,
-		seriesID, from, to, seriesID, from, to,
-	).Scan(&wh, &t.Buckets, &t.Flags)
-	if err != nil {
-		return EnergyTotal{}, fmt.Errorf("storage: sum energy: %w", err)
-	}
-	t.Wh = fromFixed(wh)
-	return t, nil
-}
-
 // EnergyBuckets returns the energy buckets of a series in [from, to), ordered by slot.
 func (r *readStore) EnergyBuckets(ctx context.Context, seriesID, from, to int64,
 ) ([]EnergyBucket, error) {

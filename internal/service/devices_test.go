@@ -41,10 +41,10 @@ func TestDevicesListAndGet(t *testing.T) {
 	t.Parallel()
 	svc, _ := newDevices(t)
 	list := svc.List()
-	require.Len(t, list, 3)
+	require.Len(t, list, 4)
 	assert.Equal(t, "meter", list[0].ID)
 	assert.Equal(t, health.DeviceUnconfigured, list[0].State)
-	wr1 := list[2]
+	wr1 := list[3]
 	assert.Equal(t, "online", wr1.State)
 	assert.Equal(t, []string{"backup", "battery", "pv"}, wr1.Meters)
 	assert.InDelta(t, 5, wr1.IntervalS, 0)
@@ -132,6 +132,7 @@ func TestDevicesOverview(t *testing.T) {
 	conn := storage.ConnectionRegister
 	feed(st, "meter", nil)
 	feed(st, "warp", nil)
+	feed(st, "warp2", nil)
 	feed(st, "wr1", []storage.StatusEvent{
 		{Register: "operating", At: at(1, 1), Code: 3}, // before the range
 		{Register: conn, At: at(1, 2), Code: storage.ConnectionOnline},
@@ -144,10 +145,10 @@ func TestDevicesOverview(t *testing.T) {
 	from := time.UnixMilli(at(2, 0))
 	devs, err := svc.Overview(ctx, from, from.Add(72*time.Hour+time.Hour))
 	require.NoError(t, err)
-	require.Len(t, devs, 3)
+	require.Len(t, devs, 4)
 	assert.Nil(t, devs[0].Last)
 	assert.Empty(t, devs[0].Days[0].Level)
-	wr1 := devs[2]
+	wr1 := devs[3]
 	require.Len(t, wr1.Days, 4)
 	hour := time.Hour.Milliseconds()
 	assert.Equal(t, service.StatusDay{Date: "2026-11-02", Level: "fault", Spans: []service.StatusSpan{

@@ -23,9 +23,6 @@ const (
 	LevelTotal  Level = "total"
 )
 
-// slotsPerDay is the slot count of a day without a DST change.
-const slotsPerDay = 24 * 3600 / storage.SlotSeconds
-
 // Range limits (spec 9.1).
 const (
 	MaxDays    = 3660
@@ -84,7 +81,8 @@ func longPeriods(start, end time.Time, years, months int, layout string) ([]Peri
 }
 
 func days(start, end time.Time) ([]Period, error) {
-	if end.Sub(start) > MaxDays*24*time.Hour {
+	// Calendar days: a DST change makes a range of MaxDays days an hour longer.
+	if end.After(util.Day(start.Year(), start.Month(), start.Day()+MaxDays, start.Location())) {
 		return nil, ErrRangeTooLong
 	}
 	return calendar(start, end, 0, 0, time.DateOnly), nil

@@ -23,6 +23,7 @@ type Loaded struct {
 
 	src     config.Source // the layers it was loaded from, for WithDB
 	builtin fs.FS
+	loader  *profile.Loader
 }
 
 // LoadConfig loads the layered configuration and builds the site; the site rules run as
@@ -62,7 +63,9 @@ func loadConfig(src config.Source, builtin fs.FS, profileDir func(device string)
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
-	return &Loaded{Result: res, Site: built, src: src, builtin: builtin}, nil
+	return &Loaded{
+		Result: res, Site: built, src: src, builtin: builtin, loader: loader,
+	}, nil
 }
 
 // WithDB loads the same file and env layers again over the UI configuration layer of

@@ -199,13 +199,39 @@ func (e *env) runUntil(end time.Time, step time.Duration) {
 	e.clock.BlockUntil(1)
 }
 
-func (e *env) total(t *testing.T, meter, ch string, from, to time.Time) storage.EnergyTotal {
+func (e *env) total(t *testing.T, meter, ch string, from, to time.Time) energyTotal {
 	t.Helper()
 	ctx := context.Background()
 	id, err := e.store.Read().SeriesID(ctx, storage.SeriesKey{Meter: meter, Channel: ch})
 	require.NoError(t, err, meter+"/"+ch)
-	tot, err := e.store.Read().SumEnergy(ctx, id, collector.Slot(from), collector.Slot(to))
+	return sumEnergy(ctx, t, e.store.Read(), id, collector.Slot(from), collector.Slot(to))
+}
+
+// energyTotal is the energy of one series over slots [from, to): its buckets and the spans
+// that lie inside; flags are ORed.
+type energyTotal struct {
+	Wh      float64
+	Buckets int
+	Flags   int
+}
+
+func sumEnergy(ctx context.Context, t *testing.T, r storage.ReadStore, id, from, to int64,
+) energyTotal {
+	t.Helper()
+	buckets, err := r.EnergyBuckets(ctx, id, from, to)
 	require.NoError(t, err)
+	spans, err := r.Spans(ctx, []int64{id}, from, to)
+	require.NoError(t, err)
+	tot := energyTotal{Buckets: len(buckets)}
+	for _, b := range buckets {
+		tot.Wh += b.Wh
+		tot.Flags |= b.Flags
+	}
+	for _, s := range spans {
+		if s.First >= from && s.Last < to {
+			tot.Wh += s.Wh
+		}
+	}
 	return tot
 }
 

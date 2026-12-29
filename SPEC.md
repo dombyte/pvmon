@@ -88,6 +88,8 @@ The core separation is **device** (what pvmon polls) versus **meter** (what pvmo
 
 **Hierarchy.** Every `consumer` has a `parent`. The parent is the site or another meter. The remainder of a parent is its consumption minus its sub-meters. Pvmon subtracts a sub-meter from the remainder of its parent and never adds it. This gives "House (rest)" and prevents double counting. A cycle is a validation error.
 
+One block of one device feeds one meter. A second meter with the same `device` and `source` is a validation error.
+
 A `pv` meter MAY name a top-level `pv` meter as `parent` (one level). This is a string (MPPT) inside the PV total of the inverter. The breakdown of the total shows the strings. Pvmon never adds strings to `site/pv`.
 
 **Site quantities.** Pvmon computes site quantities only from meters. It never takes them from a device.
@@ -383,6 +385,7 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 - the last raw value
 - the timestamp
 - the last confirmed reset of its group
+- the direction it was read with (`meters.<id>.reverse`). A state of the other direction is not used
 - the last poll that read the series (`seen`, the restart point of a pending reset and of the outage check after a restart). For a `lifetime` counter, a held reading does not count
 - the start of the first outage since the last raw value changed (`gap`, 0 = none), so a delta booked in a later run is still flagged
 
@@ -578,7 +581,7 @@ CREATE TABLE counter_state (
   series_id INTEGER PRIMARY KEY,
   raw REAL, at INTEGER NOT NULL,         -- last raw value, unix ms
   remainder REAL NOT NULL DEFAULT 0,     -- unused
-  resolution REAL,                       -- unused
+  resolution REAL,                       -- -2 read with meters.<id>.reverse, -1 without, else unknown
   reset INTEGER NOT NULL DEFAULT 0,      -- unix ms of the last daily reset, 0 none
   seen INTEGER NOT NULL DEFAULT 0,       -- unix ms of the last poll that read it
   gap INTEGER NOT NULL DEFAULT 0         -- unix ms of the first outage since raw changed, 0 none
@@ -681,9 +684,9 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 ### 7.6 Backups and migrations
 
-- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. A backup with a time in the future (the clock was ahead) does not count, and it never causes the deletion of the backup just written. Each backup is verified with `PRAGMA integrity_check`. Pvmon writes a backup under a temporary name and deletes it when the verification fails. Only the running server deletes old backups; backups before a migration or a CLI job stay until then. Pvmon counts and deletes only files with the name of a backup. A renamed copy stays.
+- Online backups (`VACUUM INTO`) run every `backup_interval`. The interval is counted from the newest existing backup. A backup with a time in the future (the clock was ahead) does not count, and it never causes the deletion of the backup just written. Each backup is verified with `PRAGMA integrity_check`. Pvmon writes a backup under a temporary name and deletes it when the verification fails. Before the next backup, it deletes what a crash left under a temporary name. Only the running server deletes old backups; backups before a migration or a CLI job stay until then. Pvmon counts and deletes only files with the name of a backup. A renamed copy stays.
 - A backup is the DB only. It is named `pvmon-<UTC YYYYMMDD-hhmmss.mmm>.db`. It never contains `secret.key`, so a person who gets a backup cannot decrypt the stored secrets. The user saves the key separately.
-- The database download (9.1) makes a verified copy in `.pvmon-download/` beside the database. Pvmon removes the name of the file at once, and at start the copies that a crash left there. It deletes no other file. A stop of pvmon ends a running download. `app.request_timeout` limits the time to make the copy. Sending it can take 30 min.
+- The database download (9.1) makes a verified copy in `.pvmon-download/` beside the database. Pvmon removes the name of the file at once, and at start the copies that a crash left there. It deletes no other file. A stop of pvmon ends a running download. `app.request_timeout` does not apply to the download. Making the copy can take 30 min, and sending it can take 30 min. The copy also ends when the client leaves.
 - Migrations are versioned. They always run after a verified backup. Pvmon refuses a database that is newer than the binary.
 
 ### 7.7 Size budget
@@ -703,7 +706,7 @@ Command: `pvmon import-solis --db solis.db --map map.yaml`.
 The import follows these rules:
 
 - **Energy:** each daily value of solis for a mapped series becomes one energy bucket. The bucket is in the last slot of its local day (`estimated|imported`). A day with such a bucket counts as complete. Pvmon skips days from today on. It also skips days from the first local day for which pvmon already stored data. A running installation therefore keeps its own data, and the import fills only the history before it. Pvmon skips negative daily values and reports them.
-- **Lifetime:** the solis total minus Σ all solis daily values of a series (baselines of purged days) becomes `carry` before the first imported slot. Pvmon reports a total that is below the daily sum. It never carries a negative value.
+- **Lifetime:** the solis total minus Σ all solis daily values that are not negative, of a series (baselines of purged days) becomes `carry` before the first imported slot. Pvmon reports a total that is below the daily sum. It never carries a negative value.
 - **Months and years:** pvmon has only the daily values. A solis month or year can have a stored value that differs from its daily sum by more than 0.05 kWh. Causes are cutover offsets and days without daily rows. Pvmon lists such a month or year in the summary. A zero row without daily values means "no data". It is not a mismatch.
 - **Status:** the status log of solis for mapped keys before the cutoff becomes `status_event` of one device.
 - **Map:**
@@ -799,6 +802,7 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
   - `offline` (no successful poll for 3 intervals. Before the first one after a start, a stored one that far in the future counts too)
   - `stale` (the device answers, but values are frozen). A PV counter is unchanged for 2 h, and the PV power in that time is at least 2 counter resolutions (at least 20 Wh). An outage or a restart starts the 2 h again
   - `unconfigured`
+- A component whose start failed is `recovering` until a restart succeeds.
 - `GET /health` answers 200 with `ok` or `degraded`. `degraded` means a device is offline or a component is recovering. It answers 503 in these cases:
   - a required part failed
   - the restart budget is exhausted
@@ -882,6 +886,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - The names are the visible gauge series of the meters, plus `site/pv` and `site/soc`.
 - `site/pv` is the sum of the top-level PV power. Its min and max are the sums of the extremes of the parts. This gives a band that contains the true one.
 - `site/soc` is weighted like the live SoC.
+- Before the first data of a meter that was added later, `site/pv` and `site/soc` leave that meter out (section 5.4).
 - A slot is listed only when every part has data.
 - `at` is the slot start in server time.
 - Site powers for the day view come from `GET /api/v1/energy?level=bucket` (avg power = Wh × 4). It already contains every site quantity.
@@ -921,7 +926,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - `POST /api/v1/tokens` `{name, expires_days}` answers 201 with the same fields plus `token` (`pvm_<id>_<secret>`). The token is shown only here. `expires_days` 0 or absent means no expiry.
 - `POST /api/v1/backup` refuses API tokens. A wrong password gives 403 `wrong_password`, not 401, and counts for the login limit (10). One download runs at a time; a second one gets 409 `backup_busy`. Pvmon writes the audit entry `backup_download` or `backup_refused`.
 - `GET /api/v1/logs?after=` answers `{ "entries": [ { "time", "level", "message", … } ], "cursor", "reset" }`. With the `cursor` of an earlier answer as `after`, the entries are the later lines. `reset` is true when the answer is all that pvmon keeps instead: without `after`, after a restart, or when lines were dropped. Each entry is one log line as pvmon writes it, at `app.log_level`. Pvmon keeps the lines in memory only. The lines can name device addresses, so only admins can read them.
-- `GET /api/v1/audit?from=&to=` takes dates (`to` is inclusive; the default is the last 30 days; `to` before `from` is `invalid_range`). It answers `{ "entries": [ { "id", "at", "actor", "action", "detail" } ] }`, newest first, at most 1000. `actor` is `user:<name>`, `token:<id>` or `cli`. `detail` is a JSON object without secrets.
+- `GET /api/v1/audit?from=&to=` takes dates (`to` is inclusive; the default is the 30 days up to `to`, which is now by default; `to` before `from` is `invalid_range`). It answers `{ "entries": [ { "id", "at", "actor", "action", "detail" } ] }`, newest first, at most 1000. `actor` is `user:<name>`, `token:<id>` or `cli`. `detail` is a JSON object without secrets.
 
 **Configuration.** `kind` is `connection`, `device` or `meter`. The bodies are the objects in file form (section 3).
 
@@ -930,7 +935,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - It lists every UI setting. `value` is the effective one. `stored` shows whether the UI layer sets it.
 - `GET /api/v1/config/{kind}/{id}` answers `{ "config_rev", "object" }`. `PUT` with the body answers 200 with the same shape. `DELETE` answers 204.
 - `GET /api/v1/config/settings` answers `{ "config_rev", "settings" }`. `PUT` `{ "<key>": value }` answers the same shape. A `null` value removes the key from the UI layer.
-- Secrets come back as `***`. Sending `***` keeps the stored secret. The API refuses references (`${env:…}`, `${file:…}`). `unreadable` lists secrets that the user must enter again (secret.key lost).
+- Secrets come back as `***`. Sending `***` keeps the stored secret. A save or a probe that changes the address of the device (also through its connection) needs the secret again. If the secret comes from `config.yaml` or env, set the address there too. The API refuses references (`${env:…}`, `${file:…}`). `unreadable` lists secrets that the user must enter again (secret.key lost).
 - Errors:
   - unknown kind or object: 404 `not_found`
   - locked object or setting: 409 `locked_by_file`
@@ -1005,7 +1010,7 @@ All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "
 - An `unknown_keys` answer repeats at most 128 bytes of a key. The server closes a connection after 1 hour, so that the client connects and authenticates again.
 - The server disconnects a client that cannot keep up with its frames.
 - The client sends a ping every 20 s and on tab focus. It reconnects if no frame arrives within 5 s.
-- Same-origin check: the Origin host must equal the Host header. With `public_read: false` the upgrade needs a session cookie or `?token=`.
+- Same-origin check: the Origin host must equal the Host header. With `public_read: false` the upgrade needs a session cookie or `?token=`. Switching `public_read` off closes every open connection.
 - Limits: 256 clients (the server closes the 257th with 1013), 256 keys per frame, 1 MiB per message.
 
 ## 10. Authentication and security
@@ -1019,7 +1024,7 @@ There is exactly one role: `admin`. Reading needs no login by default. Everythin
 | Passwords | Argon2id (memory 19 MiB, iterations 2, parallelism 1, 16-byte salt, 32-byte key). The parameters are stored with the hash and upgraded on login. Logins and setup run one at a time. This bounds the hashing memory and lets the failure limit count every attempt of a parallel burst. Minimum length 12. The password is checked against an embedded list of common passwords. No composition rules, no forced rotation |
 | Sessions | 256-bit random token from `crypto/rand`; stored only as SHA-256; cookie `pvmon_session`, `HttpOnly`, `SameSite=Strict`, `Path=/`, `Secure` when the request came via HTTPS (direct or `X-Forwarded-Proto` from a configured trusted proxy). Idle timeout 7 d, absolute timeout 30 d. Logout and password change delete sessions server-side |
 | CSRF | `SameSite=Strict` plus an Origin (or Referer) check on every non-GET request. A mismatch returns 403 `csrf`. A request with neither header is accepted only with `Authorization: Bearer` (scripts with a token). A browser always sends Origin on POST |
-| Brute force | Per IP and per account: 5 failures cause an exponential delay (1 s, doubling, max 15 min). Responses are uniform for an unknown user and a wrong password. The server logs and audits failures |
+| Brute force | Per IP, an IPv6 client per /64 (the database download also per account): 5 failures cause an exponential delay (1 s, doubling, max 15 min). Responses are uniform for an unknown user and a wrong password. The server logs and audits failures |
 | API tokens | Format `pvm_<id>_<secret>` (id 8, secret 32 base62 characters). Shown once. Stored as SHA-256 of the secret. Scope `admin` (v1; `control` is reserved). Optional expiry. `last_used` is tracked. Revocable. Sent as `Authorization: Bearer` |
 | Secrets in DB | Device credentials that the user enters in the UI are encrypted with XChaCha20-Poly1305. The 256-bit key is in `data/secret.key` (created at first start, mode 0600) as one line of base64. Backups do not contain the key. A key file of 32 raw bytes (pvmon up to v0.2.0) stays valid. The stored form is `enc:v1:<nonce+ciphertext>`. If the key is lost, the stored secrets are unreadable and the UI asks the user to enter them again |
 | Audit | logins (success and failure), logout, config changes (diff without secrets), user and token changes, setup, imports, database downloads. `storage.retention` controls retention |
@@ -1246,7 +1251,7 @@ defineWidget({
 2. **Device:** choose a built-in profile from a searchable list or enter the path of a local profile file.
 3. **Connection:** a host field drops a pasted scheme and path, and takes a port from the address. The profile limits the choice (Modbus TCP or RTU, or HTTP; a local file allows all). A stored connection can be shared. The poll interval is the site's unless the device sets its own. "Test" shows normalised live values before saving; try unit IDs.
 4. **Meters, hierarchy and categories:** The wizard names a meter by its label, or by its ID without a label. pvmon proposes meters from the profile (hybrid inverter → PV strings, battery, grid, backup). If a dedicated meter exists, it proposes it as `grid`, and the inverter grid channel becomes diagnostic. Each consumer gets a category and a parent.
-5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per grid or consumer meter in step 4. It sets `meters.<id>.reverse`, which swaps `energy_in` and `energy_out` and inverts `power`. It does not change stored data. This step also shows the netting check for grid meters.
+5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per grid or consumer meter in step 4. It sets `meters.<id>.reverse`, which swaps `energy_in` and `energy_out` and inverts `power`. It does not change stored data. The counters of the meter start again: the first reading after the change books no energy. This step also shows the netting check for grid meters.
 6. **Save:** to the DB layer, as one revision. More devices can join the draft first, because a save needs exactly one grid meter. File-owned objects are locked and marked. `pvmon config export` produces the matching YAML at any time.
 
 Steps 2 to 6 are the four steps of "Add device" under Settings. The first start links to it. A stored device is edited in its row of the device list.

@@ -211,7 +211,7 @@ func setIn(cur any, toks []string, v any) any {
 	if tok[0] == '[' {
 		i, err := strconv.Atoi(tok[1 : len(tok)-1])
 		if err != nil {
-			return cur // ValidPath guarantees digits
+			return cur // an index too large for int
 		}
 		arr, ok := cur.([]any)
 		if !ok {

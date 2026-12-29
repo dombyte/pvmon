@@ -28,12 +28,16 @@ func AcquireExclusive(dbPath string) (*Lock, error) {
 	}
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		_ = f.Close() // lock not taken; the close error adds nothing
-		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, ErrLocked
-		}
-		return nil, fmt.Errorf("maintenance: flock: %w", err)
+		return nil, lockError(err)
 	}
 	return &Lock{f: f}, nil
+}
+
+func lockError(err error) error {
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return ErrLocked
+	}
+	return fmt.Errorf("maintenance: flock: %w", err)
 }
 
 // Release unlocks and closes the lock file.

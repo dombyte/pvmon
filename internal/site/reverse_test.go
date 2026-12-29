@@ -49,6 +49,17 @@ func TestReverseProblems(t *testing.T) {
 		"other": {Device: "meter", Source: "total", Role: "consumer", Reverse: true},
 		"pv":    {Device: "meter", Source: "l1", Role: "pv", Reverse: true},
 	}))
-	require.ErrorContains(t, err, `meters.other.reverse: differs from meter "grid"`)
+	require.ErrorContains(t, err,
+		`meters.other.source: "total" of device "meter" is already used by meter "grid"`)
 	require.ErrorContains(t, err, "meters.pv.reverse: only grid and consumer meters")
+}
+
+func TestSharedSourceRejected(t *testing.T) {
+	t.Parallel()
+	_, err := site.Build(reverseSpec(t, map[string]site.MeterSpec{
+		"grid":    {Device: "meter", Source: "total", Role: "grid"},
+		"wallbox": {Device: "meter", Source: "total", Role: "consumer"},
+	}))
+	require.ErrorContains(t, err,
+		`meters.wallbox.source: "total" of device "meter" is already used by meter "grid"`)
 }

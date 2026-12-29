@@ -75,16 +75,12 @@ func importSolis(e env, l *app.Loaded, a importArgs, job maintenance.ImportJob) 
 		return err
 	}
 	clock := util.NewRealClock()
-	db, err := app.OpenJobDB(e.ctx, l, clock.Now())
+	loc := app.LocalLocation()
+	db, st, err := openJob(e.ctx, l, clock.Now(), loc)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	loc := app.LocalLocation()
-	st, err := storage.New(db, loc)
-	if err != nil {
-		return err
-	}
 	job.Target, job.Location, job.Clock = st.Import(), loc, clock
 	job.Name = "solis:" + filepath.Base(a.db)
 	if err := backupFirst(e, l, db, job); err != nil {

@@ -118,7 +118,7 @@ func (r *runtime) draft(by string, cs []configstore.Change) (*Loaded, error) {
 	if err != nil {
 		return nil, err
 	}
-	return r.validated(next)
+	return r.validated(next, cs)
 }
 
 // readOnce fetches and decodes one sample; a failed read is reported in the result.

@@ -1,16 +1,18 @@
 package auth
 
 import (
+	"net/netip"
 	"sync"
 	"time"
 )
 
-// Brute-force limits (spec 10): after 5 failures per IP or account every further attempt
+// Brute-force limits (spec 10): after 5 failures of a key every further attempt
 // waits 1 s, doubling per failure, at most 15 min.
 const (
 	freeFailures = 5
 	firstDelay   = time.Second
 	maxDelay     = 15 * time.Minute
+	ipv6Bits     = 64
 )
 
 // failures counts failed attempts of one key.
@@ -27,6 +29,18 @@ type limiter struct {
 }
 
 func newLimiter() *limiter { return &limiter{keys: map[string]*failures{}} }
+
+// ipKey is the limiter key of a client. An IPv6 client usually holds a whole /64, so a key
+// per address would give it new free attempts without end.
+func ipKey(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err == nil && a.Is6() && !a.Is4In6() {
+		if p, err := a.WithZone("").Prefix(ipv6Bits); err == nil {
+			return "ip:" + p.String()
+		}
+	}
+	return "ip:" + ip
+}
 
 // wait returns how long the caller must still wait before an attempt for any of keys.
 func (l *limiter) wait(now time.Time, keys ...string) time.Duration {

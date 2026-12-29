@@ -85,3 +85,20 @@ func TestBlockUntil(t *testing.T) {
 	c.Advance(time.Minute)
 	<-done
 }
+
+// A step moves the wall clock only: no uptime passes and no timer comes closer.
+func TestStep(t *testing.T) {
+	t.Parallel()
+	c := New(t0)
+	up := c.Uptime()
+	tm := c.NewTimer(time.Minute)
+	c.Step(time.Hour)
+	assert.Equal(t, t0.Add(time.Hour), c.Now())
+	assert.Equal(t, up, c.Uptime())
+	_, ok := recv(tm.C())
+	assert.False(t, ok)
+	c.Advance(time.Minute)
+	_, ok = recv(tm.C())
+	assert.True(t, ok)
+	assert.Equal(t, up+time.Minute, c.Uptime())
+}

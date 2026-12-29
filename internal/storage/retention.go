@@ -129,10 +129,7 @@ func deleteRows(ctx context.Context, tx *sql.Tx, q string, args ...any) (int64, 
 	if err != nil {
 		return 0, fmt.Errorf("storage: purge: %w", err)
 	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return 0, fmt.Errorf("storage: purge: %w", err)
-	}
+	n, _ := res.RowsAffected() //nolint:errcheck // never fails with SQLite
 	return n, nil
 }
 

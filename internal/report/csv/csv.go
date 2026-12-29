@@ -91,13 +91,10 @@ func Write(w io.Writer, r report.Report) error {
 	for _, c := range cols {
 		header = append(header, c.header)
 	}
-	if err := cw.Write(header); err != nil {
-		return fmt.Errorf("csv: write header: %w", err)
-	}
+	// A write error is sticky in the buffer under cw: cw.Error reports it after Flush.
+	_ = cw.Write(header) //nolint:errcheck // see above
 	for _, b := range r.Buckets {
-		if err := cw.Write(row(b, cols)); err != nil {
-			return fmt.Errorf("csv: write %s: %w", b.Key, err)
-		}
+		_ = cw.Write(row(b, cols)) //nolint:errcheck // see above
 	}
 	cw.Flush()
 	if err := cw.Error(); err != nil {

@@ -24,7 +24,7 @@ func niceMax(v float64) float64 {
 		return 1
 	}
 	exp := math.Pow(decade, math.Floor(math.Log10(v)))
-	for _, m := range []float64{1, 2, 2.5, 5, 10} {
+	for _, m := range []float64{1, 2, 2.5, 5} {
 		if m*exp >= v {
 			return m * exp
 		}

@@ -205,6 +205,7 @@ func (r *deviceRun) counterState(c *counter, base *float64, at, seen time.Time,
 ) storage.CounterState {
 	st := storage.CounterState{
 		SeriesID: r.ids[c.input], Raw: base, At: at.UnixMilli(), Seen: seen.UnixMilli(),
+		Reversed: &c.reversed,
 	}
 	if c.resets != nil && !c.resets.LastReset().IsZero() {
 		st.ResetAt = c.resets.LastReset().UnixMilli()
@@ -438,12 +439,10 @@ func (r *deviceRun) nettingMethod(b *booking, np *nettingPlan) string {
 	return method
 }
 
-// fine reports whether the counter of x has a base and resolves 1 Wh there.
+// fine reports whether the counter of x has a base and resolves 1 Wh there. x was read
+// (nettable), so it has a tracker.
 func (r *deviceRun) fine(x ref) bool {
 	c := r.byRef[x]
-	if c == nil {
-		return false
-	}
 	base, _ := c.base()
 	return base != nil && c.cfg.EffectiveResolution(*base) <= 1
 }

@@ -33,6 +33,8 @@ type counterPlan struct {
 	book  *storage.SeriesKey // energy series booked directly (nil: netted or unused)
 	power ref                // power of the same block that shapes its delta (sign != 0)
 	sign  float64            // power sign that flows into the counter: +1, -1, 0 none
+	// reversed: the meter reads the register of the other direction.
+	reversed bool
 }
 
 // sharePlan splits the delta of a counter over channels by their power (derive: share).
@@ -179,7 +181,10 @@ type counterSpec struct {
 
 func planCounter(pl *devicePlan, d *site.Device, cs counterSpec) {
 	m, r, c := cs.meter, cs.ref, cs.ch
-	cp := counterPlan{ref: r, kind: c.Counter, group: c.ResetGroup, cfg: counterConfig(d, c)}
+	cp := counterPlan{
+		ref: r, kind: c.Counter, group: c.ResetGroup, cfg: counterConfig(d, c),
+		reversed: m != nil && m.Reversed,
+	}
 	if !cs.stored {
 		cp.input = storage.SeriesKey{Meter: hiddenMeter(d.ID, r.block), Channel: r.channel}
 		pl.defs = append(pl.defs, hiddenDef(cp.input))

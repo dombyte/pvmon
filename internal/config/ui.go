@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/knadh/koanf/providers/confmap"
-	"github.com/knadh/koanf/v2"
 	yamlv3 "go.yaml.in/yaml/v3"
 )
 
@@ -39,10 +37,7 @@ func SecretPaths() map[string][]string {
 // CheckLayer reports the keys of a DB layer that match no configuration key, so the UI
 // cannot store keys that would only be warned about.
 func CheckLayer(layer map[string]any) Problems {
-	k := koanf.New(delim)
-	if err := k.Load(confmap.Provider(layer, delim), nil); err != nil {
-		return Problems{{Path: "", Message: err.Error()}}
-	}
+	k := fromMap(layer)
 	known := KnownKeys()
 	var out Problems
 	for _, key := range k.Keys() {
@@ -56,10 +51,7 @@ func CheckLayer(layer map[string]any) Problems {
 // Export renders the configured layers (without defaults) as YAML in the file form.
 // Secrets are masked; references (${env:…}, ${file:…}) are kept.
 func Export(r *Result) ([]byte, error) {
-	k := koanf.New(delim)
-	if err := k.Load(confmap.Provider(r.Layers, delim), nil); err != nil {
-		return nil, fmt.Errorf("config: export: %w", err)
-	}
+	k := fromMap(r.Layers)
 	for _, key := range k.Keys() {
 		if v := k.String(key); isSecretKey(key) && v != "" && !IsSecretRef(v) {
 			_ = k.Set(key, maskedSecret) //nolint:errcheck // set on a loaded map never fails
@@ -75,10 +67,7 @@ func Export(r *Result) ([]byte, error) {
 // Object returns the configured body of an object from the merged layers, secrets masked
 // (references kept), or false.
 func (r *Result) Object(section, id string) (map[string]any, bool) {
-	k := koanf.New(delim)
-	if err := k.Load(confmap.Provider(r.Layers, delim), nil); err != nil {
-		return nil, false
-	}
+	k := fromMap(r.Layers)
 	path := section + delim + id
 	if !k.Exists(path) {
 		return nil, false
@@ -95,8 +84,7 @@ func (r *Result) Object(section, id string) (map[string]any, bool) {
 
 // Value returns the effective value of a global key: configured or default.
 func (r *Result) Value(key string) any {
-	k := koanf.New(delim)
-	if err := k.Load(confmap.Provider(r.Layers, delim), nil); err == nil && k.Exists(key) {
+	if k := fromMap(r.Layers); k.Exists(key) {
 		return typed(key, k.Get(key))
 	}
 	return Defaults()[key]
@@ -125,9 +113,5 @@ func typed(key string, v any) any {
 
 // ObjectIDs returns the IDs of a section's objects in the merged layers.
 func (r *Result) ObjectIDs(section string) []string {
-	k := koanf.New(delim)
-	if err := k.Load(confmap.Provider(r.Layers, delim), nil); err != nil {
-		return nil
-	}
-	return objectIDs(k, section)
+	return objectIDs(fromMap(r.Layers), section)
 }

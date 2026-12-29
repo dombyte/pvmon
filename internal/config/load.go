@@ -129,45 +129,40 @@ func loadLayers(src Source) (*koanf.Koanf, layerKeys, error) {
 		}
 		keys.file = kf.Keys()
 	}
-	k, err := loadDBLayer(src, kf)
-	if err != nil {
-		return nil, keys, err
-	}
-	ke, err := loadEnvLayer(src)
-	if err != nil {
-		return nil, keys, err
-	}
+	k, ke := loadDBLayer(src, kf), loadEnvLayer(src)
 	keys.env, keys.fileLayer = ke.Keys(), kf
 	_ = k.Merge(kf) //nolint:errcheck // merge of maps never fails
 	_ = k.Merge(ke) //nolint:errcheck // merge of maps never fails
 	return k, keys, nil
 }
 
-// loadDBLayer loads the DB layer without the objects the file layer kf defines.
-func loadDBLayer(src Source, kf *koanf.Koanf) (*koanf.Koanf, error) {
+// fromMap loads a map of flat or nested keys.
+func fromMap(m map[string]any) *koanf.Koanf {
 	k := koanf.New(delim)
-	if err := k.Load(confmap.Provider(src.DB, delim), nil); err != nil {
-		return nil, fmt.Errorf("config: load db layer: %w", err)
-	}
+	_ = k.Load(confmap.Provider(m, delim), nil) //nolint:errcheck // confmap never fails
+	return k
+}
+
+// loadDBLayer loads the DB layer without the objects the file layer kf defines.
+func loadDBLayer(src Source, kf *koanf.Koanf) *koanf.Koanf {
+	k := fromMap(src.DB)
 	for _, sec := range objectSections() {
 		for _, id := range kf.MapKeys(sec) {
 			k.Delete(sec + delim + id)
 		}
 	}
-	return k, nil
+	return k
 }
 
-func loadEnvLayer(src Source) (*koanf.Koanf, error) {
+func loadEnvLayer(src Source) *koanf.Koanf {
 	ke := koanf.New(delim)
 	envp := env.Provider(delim, env.Opt{
 		Prefix:        EnvPrefix,
 		TransformFunc: envKey,
 		EnvironFunc:   func() []string { return src.Environ },
 	})
-	if err := ke.Load(envp, nil); err != nil {
-		return nil, fmt.Errorf("config: load env layer: %w", err)
-	}
-	return ke, nil
+	_ = ke.Load(envp, nil) //nolint:errcheck // reading the environment list never fails
+	return ke
 }
 
 // objectSections are the sections that hold objects by ID.
@@ -181,9 +176,7 @@ func loadFileLayer(src Source) (*koanf.Koanf, error) {
 		if err := yamlv3.Unmarshal(src.Data, &m); err != nil {
 			return nil, fmt.Errorf("config: parse data: %w", err)
 		}
-		if err := kf.Load(confmap.Provider(m, delim), nil); err != nil {
-			return nil, fmt.Errorf("config: load data: %w", err)
-		}
+		kf = fromMap(m)
 	} else if err := kf.Load(file.Provider(src.File), yaml.Parser()); err != nil {
 		return nil, fmt.Errorf("config: load %s: %w", src.File, err)
 	}
@@ -237,9 +230,8 @@ func withDefaults(layers *koanf.Koanf) *koanf.Koanf {
 			}
 		}
 	}
-	full := koanf.New(delim)
-	_ = full.Load(confmap.Provider(defs, delim), nil) //nolint:errcheck // confmap never fails
-	_ = full.Merge(layers)                            //nolint:errcheck // merge of maps never fails
+	full := fromMap(defs)
+	_ = full.Merge(layers) //nolint:errcheck // merge of maps never fails
 	return full
 }
 

@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"database/sql"
 	"errors"
 	"flag"
@@ -33,7 +34,7 @@ func authJob(e env, cfgPath string, write bool, fn func(svc *auth.Service) error
 	}
 	defer releaseLock(lock, e.stderr)
 	clock := util.NewRealClock()
-	db, err := app.OpenJobDB(e.ctx, l, clock.Now())
+	db, st, err := openJob(e.ctx, l, clock.Now(), app.LocalLocation())
 	if err != nil {
 		return err
 	}
@@ -43,11 +44,11 @@ func authJob(e env, cfgPath string, write bool, fn func(svc *auth.Service) error
 			return err
 		}
 	}
-	svc, err := newAuthService(e, l, db, clock)
-	if err != nil {
-		return err
+	svc, err := newAuthService(e, l, st, clock)
+	if err == nil {
+		err = fn(svc)
 	}
-	return fn(svc)
+	return err
 }
 
 func backupAuth(e env, l *app.Loaded, db *sql.DB, now time.Time) error {
@@ -59,11 +60,8 @@ func backupAuth(e env, l *app.Loaded, db *sql.DB, now time.Time) error {
 	return nil
 }
 
-func newAuthService(e env, l *app.Loaded, db *sql.DB, clock util.Clock) (*auth.Service, error) {
-	st, err := storage.New(db, app.LocalLocation())
-	if err != nil {
-		return nil, err
-	}
+func newAuthService(e env, l *app.Loaded, st *storage.Storage, clock util.Clock,
+) (*auth.Service, error) {
 	log, err := cliLogger(e.stderr, l)
 	if err != nil {
 		return nil, err
@@ -189,7 +187,7 @@ func readPassword(e env) (string, error) {
 		return "", errNoPassword
 	}
 	_, _ = fmt.Fprintf(e.stderr, "new password (min. %d characters): ", auth.MinPasswordLen)
-	line, err := bufio.NewReader(e.stdin).ReadString('\n')
+	line, err := readLine(e.ctx, e.stdin)
 	line = strings.TrimRight(line, "\r\n")
 	if line == "" {
 		if errors.Is(err, io.EOF) {
@@ -198,4 +196,24 @@ func readPassword(e env) (string, error) {
 		return "", errors.Join(errNoPassword, err)
 	}
 	return line, auth.CheckPassword(line)
+}
+
+// readLine reads up to the first newline and gives up when ctx ends: main catches Ctrl-C,
+// so a blocked read would ignore it. The abandoned reader ends with the process.
+func readLine(ctx context.Context, r io.Reader) (string, error) {
+	type result struct {
+		line string
+		err  error
+	}
+	done := make(chan result, 1) // buffered: the reader never blocks
+	go func() {
+		line, err := bufio.NewReader(r).ReadString('\n')
+		done <- result{line, err}
+	}()
+	select {
+	case <-ctx.Done():
+		return "", context.Cause(ctx)
+	case res := <-done:
+		return res.line, res.err
+	}
 }

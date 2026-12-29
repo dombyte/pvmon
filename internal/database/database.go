@@ -24,18 +24,21 @@ var migrations embed.FS
 // ErrTooNew means the database was written by a newer pvmon.
 var ErrTooNew = errors.New("database: schema is newer than this binary")
 
+// tempInMemory keeps sorts and statement journals in memory: the scratch image has no
+// /tmp, and as a non-root user no other directory that SQLite could write them to.
+const tempInMemory = "temp_store(MEMORY)"
+
 // Open opens path with WAL, foreign keys and a single connection.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	q := url.Values{}
 	for _, p := range []string{
 		"journal_mode(WAL)", "foreign_keys(1)", "busy_timeout(5000)", "synchronous(FULL)",
+		tempInMemory,
 	} {
 		q.Add("_pragma", p)
 	}
-	db, err := sql.Open("sqlite", fileURI(path)+"?"+q.Encode())
-	if err != nil {
-		return nil, fmt.Errorf("database: open %s: %w", path, err)
-	}
+	//nolint:errcheck // fails only for an unknown driver
+	db, _ := sql.Open("sqlite", fileURI(path)+"?"+q.Encode())
 	db.SetMaxOpenConns(1)
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close() // already failing; the ping error is the one to report
@@ -50,10 +53,9 @@ func fileURI(path string) string { return "file:" + (&url.URL{Path: path}).Escap
 // OpenReadOnly opens an existing database file read-only (mode=ro), e.g. the solis
 // database of an import; a missing file fails instead of creating one.
 func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
-	db, err := sql.Open("sqlite", fileURI(path)+"?mode=ro&_pragma=busy_timeout(5000)")
-	if err != nil {
-		return nil, fmt.Errorf("database: open %s: %w", path, err)
-	}
+	//nolint:errcheck // fails only for an unknown driver
+	db, _ := sql.Open("sqlite",
+		fileURI(path)+"?mode=ro&_pragma=busy_timeout(5000)&_pragma="+tempInMemory)
 	db.SetMaxOpenConns(1)
 	if err := db.PingContext(ctx); err != nil {
 		_ = db.Close() // already failing; the ping error is the one to report
@@ -70,11 +72,15 @@ type migration struct {
 
 func loadMigrations() ([]migration, error) { return parseMigrations(migrations) }
 
+// embedded returns the built-in migrations. They are fixed at build time and a test parses
+// them, so there is no error to handle.
+func embedded() []migration {
+	ms, _ := loadMigrations() //nolint:errcheck // see above
+	return ms
+}
+
 func parseMigrations(fsys fs.FS) ([]migration, error) {
-	files, err := fs.Glob(fsys, "migrations/*.sql")
-	if err != nil {
-		return nil, fmt.Errorf("database: list migrations: %w", err)
-	}
+	files, _ := fs.Glob(fsys, "migrations/*.sql") //nolint:errcheck // fixed pattern
 	out := make([]migration, 0, len(files))
 	for _, f := range files {
 		base := strings.TrimPrefix(f, "migrations/")
@@ -94,10 +100,7 @@ func parseMigrations(fsys fs.FS) ([]migration, error) {
 
 // LatestVersion returns the schema version of this binary.
 func LatestVersion() int {
-	ms, err := loadMigrations()
-	if err != nil {
-		return 0 // the embedded migrations are fixed at build time and tested
-	}
+	ms := embedded()
 	return ms[len(ms)-1].version
 }
 
@@ -134,11 +137,7 @@ type BackupFunc func(ctx context.Context) error
 // Migrate brings the schema to LatestVersion. A non-empty database is backed up first; a
 // newer database is refused with ErrTooNew.
 func Migrate(ctx context.Context, db *sql.DB, backup BackupFunc, now time.Time) error {
-	ms, err := loadMigrations()
-	if err != nil {
-		return err
-	}
-	return migrate(ctx, db, ms, backup, now)
+	return migrate(ctx, db, embedded(), backup, now)
 }
 
 func migrate(ctx context.Context, db *sql.DB, ms []migration, backup BackupFunc,

@@ -73,6 +73,7 @@ type CounterState struct {
 	Seen     int64    // unix ms of the last poll that read the counter (restart point)
 	ResetAt  int64    // unix ms of the last confirmed daily reset of its group; 0 = none
 	GapFrom  int64    // unix ms of the first outage since Raw changed; 0 = none
+	Reversed *bool    // the meter was reversed when it was read; nil = not known
 }
 
 // GaugeBucket is a (partial) 15-minute gauge aggregate; partials of a slot are merged.
@@ -145,16 +146,8 @@ type CollectorStore interface {
 	LastStatus(ctx context.Context, device string) (map[string]StatusEvent, error)
 }
 
-// EnergyTotal is the summed energy of one series over a slot range.
-type EnergyTotal struct {
-	Wh      float64
-	Buckets int
-	Flags   int // OR of all bucket flags
-}
-
 // ReadStore is the read interface for services and replay tests.
 type ReadStore interface {
-	SumEnergy(ctx context.Context, seriesID, from, to int64) (EnergyTotal, error)
 	EnergyBuckets(ctx context.Context, seriesID, from, to int64) ([]EnergyBucket, error)
 	GaugeBuckets(ctx context.Context, seriesID, from, to int64) ([]GaugeBucket, error)
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)

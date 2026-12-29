@@ -105,8 +105,8 @@ func writeSample(t *testing.T, name string, b []byte) {
 
 func TestHeaderLines(t *testing.T) {
 	t.Parallel()
-	d, err := newDoc(Meta{})
-	require.NoError(t, err)
+	d := newDoc(Meta{})
+	require.NoError(t, d.err)
 	d.newPage()
 	d.font(fontSemiBold, sizeSmall, hex(colorInk))
 	assert.Equal(t, []string{"Charged"}, d.headerLines("Charged", 60))
@@ -121,8 +121,7 @@ func (failing) Write([]byte) (int, error) { return 0, errors.New("disk full") }
 // TestTextKeys checks the texts and the number and date formats.
 func TestTextKeys(t *testing.T) {
 	t.Parallel()
-	all, err := texts()
-	require.NoError(t, err)
+	all := texts()
 	checkKeysInSource(t, all)
 	checkDynamicKeys(t, all)
 	de, en := newTr("de", all), newTr("en", all)

@@ -32,10 +32,7 @@ func NewLoader(builtin fs.FS, readFile func(string) ([]byte, error)) (*Loader, e
 		return nil, errors.New("profile: loader needs the built-in FS and a file reader")
 	}
 	l := &Loader{builtin: map[string]*Profile{}, readFile: readFile}
-	paths, err := fs.Glob(builtin, "*/*.yaml")
-	if err != nil {
-		return nil, fmt.Errorf("profile: list built-in profiles: %w", err)
-	}
+	paths, _ := fs.Glob(builtin, "*/*.yaml") //nolint:errcheck // only a bad pattern fails
 	var errs []error
 	for _, path := range paths {
 		errs = append(errs, l.addBuiltin(builtin, path))

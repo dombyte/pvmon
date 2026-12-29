@@ -50,6 +50,10 @@ func devSite(t *testing.T) *site.Site {
 				Address: "http://10.0.0.41", Profile: loadProfile(t, "tinkerforge/warp3"),
 				User: "admin", Password: "s3cret-pw",
 			},
+			"warp2": {
+				Address: "http://10.0.0.42", Profile: loadProfile(t, "tinkerforge/warp3"),
+				User: "admin", Password: "s3cret-pw",
+			},
 		},
 		Meters: map[string]site.MeterSpec{
 			"pv":      {Device: "wr1", Source: "pv", KWp: 9.8},
@@ -57,7 +61,7 @@ func devSite(t *testing.T) *site.Site {
 			"backup":  {Device: "wr1", Source: "backup"},
 			"grid":    {Device: "meter", Source: "total"},
 			"wb-2":    {Device: "warp", Source: "charger", Label: "Drive"},
-			"car":     {Device: "warp", Source: "charger", Parent: "wb-2", Category: "other"},
+			"car":     {Device: "warp2", Source: "charger", Parent: "wb-2", Category: "other"},
 		},
 	})
 	require.NoError(t, err)
@@ -107,14 +111,18 @@ func TestSiteModel(t *testing.T) {
 		"site/soc", "site/consumption", "site/house_rest", "site/loadpoints/wallbox",
 	}, m.SiteSeries)
 
-	require.Len(t, m.Devices, 3)
+	require.Len(t, m.Devices, 4)
 	assert.Equal(t, []service.DeviceModel{
 		{ID: "meter", Profile: "shelly/pro-3em", Verified: m.Devices[0].Verified, State: "offline"},
 		{
 			ID: "warp", Profile: "tinkerforge/warp3", Verified: m.Devices[1].Verified,
 			State: "unconfigured",
 		},
-		{ID: "wr1", Profile: "solis/s6-hybrid", Verified: m.Devices[2].Verified, State: "online"},
+		{
+			ID: "warp2", Profile: "tinkerforge/warp3", Verified: m.Devices[2].Verified,
+			State: "unconfigured",
+		},
+		{ID: "wr1", Profile: "solis/s6-hybrid", Verified: m.Devices[3].Verified, State: "online"},
 	}, m.Devices)
 
 	ids := make([]string, 0, len(m.Meters))

@@ -142,12 +142,22 @@ func newDeviceRun(in runInput) *deviceRun {
 	return r
 }
 
+// ofDirection drops a state that was read before reverse changed: it belongs to the other
+// register. The reset time is that of the device and stays.
+func ofDirection(st storage.CounterState, reversed bool) storage.CounterState {
+	if st.Reversed != nil && *st.Reversed != reversed {
+		return storage.CounterState{ResetAt: st.ResetAt}
+	}
+	return st
+}
+
 // restoreCounter restores the tracker, outage start and shape of one counter input. A
 // missing state is the zero value.
 func (r *deviceRun) restoreCounter(cp counterPlan, st storage.CounterState,
 	loc *time.Location, rollover time.Duration,
 ) {
 	c := &counter{counterPlan: cp}
+	st = ofDirection(st, cp.reversed)
 	rs := counterRestore{}
 	if st.Raw != nil {
 		rs.base, rs.at, rs.seen = st.Raw, time.UnixMilli(st.At), time.UnixMilli(st.Seen)

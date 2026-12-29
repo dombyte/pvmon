@@ -42,7 +42,7 @@ func buildSiteWith(t *testing.T, battery, car bool, extra map[string]site.MeterS
 		"pv":    {Device: "wr1", Source: "pv"},
 		"grid":  {Device: "meter", Source: "total", Critical: true},
 		"wb-2":  {Device: "warp", Source: "charger", Parent: "site"},
-		"wb-sc": {Device: "warp", Source: "charger", Parent: "wb-2", Category: "other"},
+		"wb-sc": {Device: "warp2", Source: "charger", Parent: "wb-2", Category: "other"},
 	}
 	if battery {
 		meters["battery"] = site.MeterSpec{Device: "wr1", Source: "battery", CapacityWh: 10000}
@@ -63,12 +63,20 @@ func buildSiteWith(t *testing.T, battery, car bool, extra map[string]site.MeterS
 				Connection: "c", Unit: 1, Profile: loadProfile(t, "solis/s6-hybrid"),
 				Interval: 5 * time.Second, Rollover: "23:59",
 			},
+			"wr2": {
+				Connection: "c", Unit: 2, Profile: loadProfile(t, "solis/s6-hybrid"),
+				Interval: 5 * time.Second, Rollover: "23:59",
+			},
 			"meter": {
 				Address: "http://10.0.0.31", Profile: loadProfile(t, "shelly/pro-3em"),
 				Interval: 2 * time.Second, Timeout: time.Second,
 			},
 			"warp": {
 				Address: "http://10.0.0.41", Profile: loadProfile(t, "tinkerforge/warp3"),
+				User: "admin", Password: "pw",
+			},
+			"warp2": {
+				Address: "http://10.0.0.42", Profile: loadProfile(t, "tinkerforge/warp3"),
 				User: "admin", Password: "pw",
 			},
 		},

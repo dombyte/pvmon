@@ -91,9 +91,42 @@ func socTerms(bats []*site.Meter) []gaugeTerm {
 	return out
 }
 
+// existing returns the number and total weight of the terms that had begun at slot; a
+// never stored series has no start and is always required.
+func (f GaugeFormula) existing(starts map[string]int64, slot int64) (n int, weight float64) {
+	for _, t := range f.Terms {
+		if starts[t.Series] <= slot {
+			n, weight = n+1, weight+t.Weight
+		}
+	}
+	return n, weight
+}
+
 // Combine applies f to the buckets of its terms; a slot is only present when every term
-// has it (a missing part never counts as 0).
-func (f GaugeFormula) Combine(buckets map[string][]storage.GaugeBucket) []GaugePoint {
+// has it (a missing part never counts as 0). A meter added later is left out before the
+// start of its series (spec 5.4).
+func (f GaugeFormula) Combine(buckets map[string][]storage.GaugeBucket,
+	starts map[string]int64,
+) []GaugePoint {
+	bySlot, count := f.weighted(buckets)
+	out := make([]GaugePoint, 0, len(bySlot))
+	for slot, p := range bySlot {
+		n, weight := f.existing(starts, slot)
+		if count[slot] != n {
+			continue
+		}
+		if f.Unit == "%" && n < len(f.Terms) { // a mean over the batteries there were
+			p.Avg, p.Min, p.Max = p.Avg/weight, p.Min/weight, p.Max/weight
+		}
+		out = append(out, *p)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Slot < out[j].Slot })
+	return out
+}
+
+// weighted sums the weighted buckets per slot and counts the terms of each slot.
+func (f GaugeFormula) weighted(buckets map[string][]storage.GaugeBucket,
+) (map[int64]*GaugePoint, map[int64]int) {
 	bySlot := map[int64]*GaugePoint{}
 	count := map[int64]int{}
 	for _, t := range f.Terms {
@@ -110,12 +143,5 @@ func (f GaugeFormula) Combine(buckets map[string][]storage.GaugeBucket) []GaugeP
 			count[b.Slot]++
 		}
 	}
-	out := make([]GaugePoint, 0, len(bySlot))
-	for slot, p := range bySlot {
-		if count[slot] == len(f.Terms) {
-			out = append(out, *p)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Slot < out[j].Slot })
-	return out
+	return bySlot, count
 }

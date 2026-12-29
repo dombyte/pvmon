@@ -108,3 +108,41 @@ status:
 	require.ErrorContains(t, err, "energy: no series mapped")
 	require.ErrorContains(t, err, `status.device: unknown device "wr9"`)
 }
+
+func TestSolisStatusBrokenRows(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for name, tc := range map[string]struct{ sql, want string }{
+		"a code that is no number": {
+			`CREATE TABLE error_data (timestamp TEXT, register_key TEXT, raw_value TEXT);
+			INSERT INTO error_data VALUES ('2026-01-01T00:00:00Z', 'k', 'x')`,
+			"scan solis status",
+		},
+		"a read that fails": {
+			`CREATE VIEW error_data(timestamp, register_key, raw_value) AS
+			SELECT '2026-01-01T00:00:00Z', 'k', 1
+			UNION ALL SELECT '2026-01-02T00:00:00Z', 'k', abs(-9223372036854775807 - 1)`,
+			"maintenance: ",
+		},
+	} {
+		db, err := database.Open(ctx, filepath.Join(t.TempDir(), "solis.db"))
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = db.Close() })
+		_, err = db.ExecContext(ctx, `CREATE TABLE daily_values (x); `+tc.sql)
+		require.NoError(t, err)
+		src, err := maintenance.NewSolisDB(ctx, db)
+		require.NoError(t, err)
+		_, err = src.Status(ctx)
+		require.ErrorContains(t, err, tc.want, name)
+	}
+}
+
+// A map without status registers needs no status device.
+func TestSolisMapWithoutStatus(t *testing.T) {
+	t.Parallel()
+	m, err := maintenance.ParseSolisMap([]byte("energy: { pv_energy: pv/energy_out }"))
+	require.NoError(t, err)
+	got, err := m.Resolve(solisSite(t))
+	require.NoError(t, err)
+	assert.Len(t, got, 1)
+}

@@ -532,7 +532,7 @@ paths:
       summary: Audit log (admin)
       description: >-
         The list starts with the newest entry and contains at most 1000 entries. The default
-        range is the last 30 days.
+        range is the 30 days up to `to`. The default `to` is now.
       security: [{ session: [] }, { token: [] }]
       parameters:
         - { name: from, in: query, schema: { type: string, format: date } }
@@ -746,6 +746,7 @@ paths:
       description: >-
         The body has the same structure as the object in `config.yaml`. The response shows
         each secret as `***`. If you send `***`, pvmon keeps the stored secret.
+        If the address of a device changes, send its password again.
       security: [{ session: [] }, { token: [] }]
       requestBody:
         required: true

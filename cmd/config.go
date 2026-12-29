@@ -1,14 +1,19 @@
 package main
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/dombyte/pvmon/internal/app"
 	"github.com/dombyte/pvmon/internal/config"
 	"github.com/dombyte/pvmon/internal/logging"
+	"github.com/dombyte/pvmon/internal/storage"
 	"github.com/dombyte/pvmon/internal/util"
 	"github.com/dombyte/pvmon/profiles"
 )
@@ -39,6 +44,20 @@ func loadStoredConfig(e env, path string) (*app.Loaded, error) {
 		return nil, fmt.Errorf("config: %w", err)
 	}
 	return l, nil
+}
+
+// openJob opens and migrates the database of a CLI job and its storage.
+func openJob(ctx context.Context, l *app.Loaded, now time.Time, loc *time.Location,
+) (*sql.DB, *storage.Storage, error) {
+	db, err := app.OpenJobDB(ctx, l, now)
+	if err != nil {
+		return nil, nil, err
+	}
+	st, err := storage.New(db, loc)
+	if err != nil {
+		return nil, nil, errors.Join(err, db.Close())
+	}
+	return db, st, nil
 }
 
 // loadConfigEnv loads with extra environment entries that win over os.Environ.

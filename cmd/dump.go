@@ -89,9 +89,8 @@ func dumpDevice(e env, l *app.Loaded, a dumpArgs) (err error) {
 	dev := l.Site.Devices[a.device]
 	var mb *modbus.Conn
 	if conn := l.Site.Connections[dev.Connection]; app.IsModbus(conn) {
-		if mb, err = app.CreateModbusConn(conn, clock, log.Logger); err != nil {
-			return err
-		}
+		//nolint:errcheck // fails only without a clock
+		mb, _ = app.CreateModbusConn(conn, clock, log.Logger)
 		mb.Start()
 		defer mb.Stop()
 	}

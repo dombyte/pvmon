@@ -81,12 +81,17 @@ func (d *dbDownload) open(ctx context.Context) (*os.File, int64, error) {
 	if err != nil {
 		return nil, 0, err
 	}
+	return take(path)
+}
+
+// take opens the copy and removes its name.
+func take(path string) (*os.File, int64, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, 0, fmt.Errorf("app: %w", errors.Join(err, os.Remove(path)))
 	}
-	st, err := f.Stat()
-	if err = errors.Join(err, os.Remove(path)); err != nil {
+	st, serr := os.Stat(path)
+	if err = errors.Join(serr, os.Remove(path)); err != nil {
 		return nil, 0, fmt.Errorf("app: %w", errors.Join(err, f.Close()))
 	}
 	return f, st.Size(), nil
