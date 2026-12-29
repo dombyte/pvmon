@@ -102,7 +102,7 @@ function changeUnit(u: Unit): void {
         :aria-label="t('settings.customValue', { name: label })"
         :aria-invalid="error ? 'true' : undefined"
         :disabled="disabled"
-        class="min-h-11 w-32 rounded-full bg-fill px-3 text-base disabled:opacity-60"
+        class="min-h-11 w-32 rounded-control bg-fill px-3 text-base disabled:opacity-60"
         @input="typed(($event.target as HTMLInputElement).value)"
       />
       <SelectField

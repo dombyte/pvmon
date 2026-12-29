@@ -60,7 +60,7 @@ async function download(): Promise<void> {
       <p class="text-sm text-ink-2">{{ t('settings.backup.about') }}</p>
       <button
         type="button"
-        class="flex min-h-11 items-center gap-2 rounded-full bg-fill px-4 text-sm font-semibold"
+        class="flex min-h-11 items-center gap-2 rounded-control bg-fill px-4 text-sm font-semibold"
         @click="show"
       >
         <Download :size="16" aria-hidden="true" />{{ t('settings.backup.open') }}
@@ -96,7 +96,7 @@ async function download(): Promise<void> {
         <p v-if="error" class="text-sm text-fault" role="alert">{{ t(error) }}</p>
         <button
           type="submit"
-          class="min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent
+          class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent
             disabled:opacity-60"
           :disabled="busy"
         >

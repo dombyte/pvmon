@@ -167,15 +167,11 @@ body {
 /* A segmented control: a filled track, the chosen segment raised. */
 .seg {
   background: var(--fill);
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   padding: 2px;
 }
 .seg > button {
-  border-radius: 999px;
-}
-/* A track that may take two lines keeps round corners, not a pill. */
-.seg.wraps {
-  border-radius: 22px;
+  border-radius: calc(var(--radius-control) - 2px);
 }
 .seg > .toggle-on {
   background: var(--card-solid);

@@ -189,7 +189,7 @@ const sections = computed(() =>
     <button
       ref="trigger"
       type="button"
-      class="flex min-h-11 items-center gap-2 rounded-full px-2 hover:bg-fill"
+      class="flex min-h-11 items-center gap-2 rounded-control px-2 hover:bg-fill"
       aria-haspopup="dialog"
       :aria-expanded="open"
       :aria-label="label"
@@ -256,7 +256,7 @@ const sections = computed(() =>
       <p v-if="q?.estimated" class="text-xs text-ink-2">{{ t('health.estimatedHelp') }}</p>
       <button
         type="button"
-        class="press-flat flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm hover:bg-well"
+        class="press-flat flex min-h-11 items-center justify-center gap-2 rounded-control bg-fill text-sm hover:bg-well"
         @click="refresh"
       >
         <RefreshCw :size="16" aria-hidden="true" />{{ t('health.refresh') }}

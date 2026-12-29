@@ -65,21 +65,21 @@ const paired = computed(() => ['app', 'access', 'data'].includes(section.value ?
     <RouterLink
       v-if="compact && section && !single"
       :to="{ name: 'settings' }"
-      class="flex min-h-11 items-center gap-1 self-start rounded-full bg-fill px-3 text-sm"
+      class="flex min-h-11 items-center gap-1 self-start rounded-control bg-fill px-3 text-sm"
     >
       <ChevronLeft :size="16" aria-hidden="true" />{{ t('settings.areas.label') }}
     </RouterLink>
     <nav
       v-if="!single && !compact"
       :aria-label="t('settings.areas.label')"
-      class="seg wraps flex flex-wrap self-start"
+      class="seg flex flex-wrap self-start"
     >
       <RouterLink
         v-for="s in sections"
         :key="s.id"
         :to="{ name: 'settings', query: { section: s.id } }"
         :aria-current="section === s.id ? 'page' : undefined"
-        class="flex min-h-10 items-center rounded-full px-4 text-sm"
+        class="flex min-h-10 items-center rounded-control px-4 text-sm"
         :class="section === s.id ? 'toggle-on' : 'text-ink-2'"
       >
         {{ s.title }}

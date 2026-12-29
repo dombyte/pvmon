@@ -23,7 +23,7 @@ defineEmits<{ toggle: [id: string]; split: [id: string] }>()
     <template v-for="c in chips" :key="c.id">
       <button
         type="button"
-        class="flex min-h-8 items-center gap-1.5 rounded-full border border-transparent px-2.5 text-xs md:text-sm"
+        class="flex min-h-8 items-center gap-1.5 rounded-control border border-transparent px-2.5 text-xs md:text-sm"
         :class="c.off ? 'toggle-off !border-line' : 'bg-fill'"
         :aria-pressed="!c.off"
         @click="$emit('toggle', c.id)"
@@ -38,7 +38,7 @@ defineEmits<{ toggle: [id: string]; split: [id: string] }>()
       <button
         v-if="c.split"
         type="button"
-        class="grid size-8 place-items-center rounded-full bg-fill text-ink-2"
+        class="grid size-8 place-items-center rounded-control bg-fill text-ink-2"
         :aria-pressed="c.split.on"
         :title="c.split.label"
         :aria-label="c.split.label"

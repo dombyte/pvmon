@@ -42,12 +42,12 @@ const place = computed(() => {
         </div>
       </div>
       <div class="flex justify-end gap-2">
-        <button type="button" class="min-h-11 rounded-full bg-fill px-4" @click="version.dismiss()">
+        <button type="button" class="min-h-11 rounded-control bg-fill px-4" @click="version.dismiss()">
           {{ t('update.later') }}
         </button>
         <button
           type="button"
-          class="min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent"
+          class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent"
           @click="version.update()"
         >
           {{ t('update.reload') }}

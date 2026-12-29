@@ -186,7 +186,7 @@ async function save(): Promise<void> {
       <div class="col-span-full flex flex-wrap items-center gap-3 border-t border-line pt-3">
         <button
           type="submit"
-          class="min-h-11 rounded-full px-4 font-semibold text-on-accent disabled:opacity-60"
+          class="min-h-11 rounded-control px-4 font-semibold text-on-accent disabled:opacity-60"
           :class="armed ? 'bg-fault' : 'bg-accent'"
           :disabled="busy"
           @click="guard"

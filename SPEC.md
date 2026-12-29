@@ -1167,7 +1167,7 @@ defineWidget({
 | `--card-solid` (cards) | `#ffffff` | `#17191f` |
 | `--tile` | `#ffffff` | `#1d2027` |
 | `--line` | `rgba(11,15,23,.08)` | `rgba(255,255,255,.08)` |
-| `--fill` (pills, segmented tracks) | `rgba(118,118,128,.12)` | `rgba(118,118,128,.26)` |
+| `--fill` (buttons, segmented tracks) | `rgba(118,118,128,.12)` | `rgba(118,118,128,.26)` |
 | `--well` | `rgba(11,15,23,.035)` | `rgba(255,255,255,.03)` |
 | `--pv` | `#e49b0f` | `#fbbf24` |
 | `--grid` | `#3b82f6` | `#60a5fa` |
@@ -1184,7 +1184,7 @@ defineWidget({
 - **Rounded containers never get a coloured border.** Colour accents are flat fills or straight, inset lines.
 - Use colours only from tokens, never hex in components. Use role colours for marks and icons, not for body text.
 - Text contrast is at least 4.5:1 (3:1 from 24 px) against the worst background point.
-- Type is the system font with tabular numbers everywhere. The scale is 12 / 13 / 14 / 16 / 22 / 28 px, with 11 px bar labels and a 30 px page title in the compact layout. Radii are 8 (bars, chips inside), 12 (controls), 16 (cards) and 999 (pills). Spacing is in steps of 4.
+- Type is the system font with tabular numbers everywhere. The scale is 12 / 13 / 14 / 16 / 22 / 28 px, with 11 px bar labels and a 30 px page title in the compact layout. Radii are 8 (bars, chips inside), 12 (controls, buttons, segmented tracks), 16 (cards) and 999 (dots, meter bars, round icon marks, calendar days). Spacing is in steps of 4.
 - The UI has a light and a dark theme. The default follows the OS. The browser stores the user choice (and the user profile when logged in).
 
 ### 11.10 Language and formatting

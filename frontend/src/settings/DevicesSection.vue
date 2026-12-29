@@ -134,14 +134,14 @@ async function exportConfig(): Promise<void> {
           </p>
           <button
             type="button"
-            class="flex min-h-11 items-center gap-1.5 rounded-full bg-fill px-3 text-sm"
+            class="flex min-h-11 items-center gap-1.5 rounded-control bg-fill px-3 text-sm"
             @click="exportConfig"
           >
             <Download :size="16" aria-hidden="true" />{{ t('settings.objects.export') }}
           </button>
           <button
             type="button"
-            class="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-3 text-sm font-semibold text-on-accent"
+            class="flex min-h-11 items-center gap-1.5 rounded-control bg-accent px-3 text-sm font-semibold text-on-accent"
             @click="start"
           >
             <Plus :size="16" aria-hidden="true" />{{ t('wizard.devices.add') }}
@@ -230,7 +230,7 @@ async function exportConfig(): Promise<void> {
           <p class="mr-auto text-sm font-semibold">{{ t('wizard.save.pending') }}</p>
           <button
             type="button"
-            class="min-h-11 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent"
+            class="min-h-11 rounded-control bg-accent px-4 text-sm font-semibold text-on-accent"
             @click="showPending"
           >
             {{ t('wizard.save.review') }}

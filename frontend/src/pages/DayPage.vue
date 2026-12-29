@@ -254,7 +254,7 @@ const summary = computed(() =>
       </div>
       <button
         type="button"
-        class="grid size-11 place-items-center rounded-full bg-fill"
+        class="grid size-11 place-items-center rounded-control bg-fill"
         :aria-label="t('day.previous')"
         @click="go(addDays(date, -1))"
       >
@@ -272,7 +272,7 @@ const summary = computed(() =>
       />
       <button
         type="button"
-        class="grid size-11 place-items-center rounded-full bg-fill disabled:opacity-40"
+        class="grid size-11 place-items-center rounded-control bg-fill disabled:opacity-40"
         :aria-label="t('day.next')"
         :disabled="date >= today"
         @click="go(addDays(date, 1))"
@@ -281,7 +281,7 @@ const summary = computed(() =>
       </button>
       <button
         type="button"
-        class="min-h-11 rounded-full bg-fill px-4 text-sm disabled:opacity-40"
+        class="min-h-11 rounded-control bg-fill px-4 text-sm disabled:opacity-40"
         :disabled="date >= today"
         @click="go(today)"
       >

@@ -83,7 +83,7 @@ function failure(id: string): string | null {
       <p class="flex-1 text-sm text-ink-2">{{ t('wizard.check.intro') }}</p>
       <button
         type="button"
-        class="min-h-11 rounded-full bg-fill px-3 text-sm disabled:opacity-60"
+        class="min-h-11 rounded-control bg-fill px-3 text-sm disabled:opacity-60"
         :disabled="busy"
         @click="measure"
       >
@@ -108,7 +108,7 @@ function failure(id: string): string | null {
       <button
         v-if="!n.dev.locked"
         type="button"
-        class="min-h-11 rounded-full bg-fill px-3"
+        class="min-h-11 rounded-control bg-fill px-3"
         @click="useNetting(n.dev, n.hint)"
       >
         {{ t('wizard.check.useNetting', { value: n.hint }) }}

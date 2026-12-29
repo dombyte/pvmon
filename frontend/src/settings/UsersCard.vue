@@ -106,7 +106,7 @@ function edit(id: number): void {
             </span>
             <button
               type="button"
-              class="ml-auto min-h-11 rounded-full px-3 text-sm text-ink-2 hover:bg-well"
+              class="ml-auto min-h-11 rounded-control px-3 text-sm text-ink-2 hover:bg-well"
               :aria-expanded="editing === u.id"
               @click="edit(u.id)"
             >
@@ -145,7 +145,7 @@ function edit(id: number): void {
             </div>
             <button
               type="submit"
-              class="min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
+              class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
               :disabled="newPassword !== newRepeat"
             >
               {{ t('settings.save') }}
@@ -190,7 +190,7 @@ function edit(id: number): void {
         <div class="flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            class="min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
+            class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
             :disabled="adding || password !== repeat"
           >
             {{ t('settings.users.addSubmit') }}
