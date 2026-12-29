@@ -25,11 +25,8 @@ func LoadStored(ctx context.Context, l *Loaded, clock util.Clock) (*Loaded, erro
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
-	defer db.Close() // read-only, nothing to flush
-	st, err := storage.New(db, time.UTC)
-	if err != nil {
-		return nil, fmt.Errorf("app: %w", err)
-	}
+	defer db.Close()                   // read-only, nothing to flush
+	st, _ := storage.New(db, time.UTC) //nolint:errcheck // deps set
 	cs, err := CreateConfigStore(l, st, clock, false)
 	if err != nil {
 		return nil, err

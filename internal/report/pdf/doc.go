@@ -39,21 +39,21 @@ type Meta struct {
 
 // Write renders r to w.
 func Write(w io.Writer, r report.Report, m Meta) error {
-	d, err := newDoc(m)
-	if err != nil {
-		return err
-	}
+	d := newDoc(m)
 	summaryPage(d, r, m)
 	detailPages(d, r)
 	tablePages(d, r)
 	methodPage(d, r, m)
 	footers(d, r, m)
-	if d.err != nil {
-		return fmt.Errorf("pdf: draw: %w", d.err)
-	}
+	return d.writeTo(w)
+}
+
+// writeTo compiles the document into w, unless drawing has failed.
+func (d *doc) writeTo(w io.Writer) error {
 	b, err := d.pdf.GetBytesPdfReturnErr()
-	if err != nil {
-		return fmt.Errorf("pdf: compile: %w", err)
+	d.fail(err)
+	if d.err != nil {
+		return fmt.Errorf("pdf: %w", d.err)
 	}
 	if _, err := w.Write(b); err != nil {
 		return fmt.Errorf("pdf: write: %w", err)
@@ -62,12 +62,8 @@ func Write(w io.Writer, r report.Report, m Meta) error {
 }
 
 // newDoc starts an A4 document with the embedded fonts.
-func newDoc(m Meta) (*doc, error) {
-	all, err := texts()
-	if err != nil {
-		return nil, err
-	}
-	t := newTr(m.Lang, all)
+func newDoc(m Meta) *doc {
+	t := newTr(m.Lang, texts())
 	p := &gopdf.GoPdf{}
 	p.Start(gopdf.Config{Unit: gopdf.UnitPT, PageSize: *gopdf.PageSizeA4})
 	p.SetInfo(gopdf.PdfInfo{
@@ -76,12 +72,11 @@ func newDoc(m Meta) (*doc, error) {
 	fonts := map[string][]byte{
 		fontRegular: interRegular, fontSemiBold: interSemiBold, fontBold: interBold,
 	}
+	d := &doc{pdf: p, t: t}
 	for name, data := range fonts {
-		if err := p.AddTTFFontData(name, data); err != nil {
-			return nil, fmt.Errorf("pdf: load font %s: %w", name, err)
-		}
+		d.fail(p.AddTTFFontData(name, data))
 	}
-	return &doc{pdf: p, t: t}, nil
+	return d
 }
 
 // box is a rectangle in points from the upper-left corner.

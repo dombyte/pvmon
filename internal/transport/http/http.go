@@ -156,31 +156,25 @@ func (r response) check() ([]byte, error) {
 // fetch sends one GET with the current authorization and reads the whole reply.
 func (c *Client) fetch(ctx context.Context, u *url.URL) (response, error) {
 	req, err := nethttp.NewRequestWithContext(ctx, nethttp.MethodGet, u.String(), nil)
-	if err != nil {
-		return response{}, fmt.Errorf("http: request: %w", err)
+	var resp *nethttp.Response
+	if err == nil { // cannot fail for a parsed URL; handled with the other errors
+		if auth := c.authorization(u); auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		resp, err = c.http.Do(req)
 	}
-	if auth := c.authorization(u); auth != "" {
-		req.Header.Set("Authorization", auth)
-	}
-	resp, err := c.http.Do(req)
 	if err != nil {
 		if errors.Is(err, ErrRedirect) {
 			return response{}, err
 		}
 		return response{}, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
-	defer c.closeBody(resp)
+	defer func() { _ = resp.Body.Close() }() // the body is read, nothing can be lost
 	body, err := io.ReadAll(io.LimitReader(resp.Body, MaxBodySize+1))
 	if err != nil {
 		return response{}, fmt.Errorf("%w: read body: %w", ErrUnavailable, err)
 	}
 	return response{status: resp.StatusCode, header: resp.Header, body: body}, nil
-}
-
-func (c *Client) closeBody(resp *nethttp.Response) {
-	if err := resp.Body.Close(); err != nil {
-		c.log.Debug().Err(err).Msg("close response body")
-	}
 }
 
 func (c *Client) authorization(u *url.URL) string {

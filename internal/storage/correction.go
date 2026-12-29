@@ -194,10 +194,7 @@ func channelSeries(ctx context.Context, tx *sql.Tx, meter, channel string) ([]in
 		}
 		ids = append(ids, id)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("storage: series %s/%s: %w", meter, channel, err)
-	}
-	return ids, nil
+	return ids, wrapRows(rows.Err())
 }
 
 // checkSpans refuses a swap of a span that lies only partly in the range: its energy has

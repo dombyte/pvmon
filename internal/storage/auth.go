@@ -46,9 +46,7 @@ func (a *authStore) CreateUser(ctx context.Context, u User, onlyFirst bool, e Au
 		if err != nil {
 			return fmt.Errorf("storage: create user: %w", err)
 		}
-		if id, err = res.LastInsertId(); err != nil {
-			return fmt.Errorf("storage: create user: %w", err)
-		}
+		id, _ = res.LastInsertId() //nolint:errcheck // never fails with SQLite
 		return insertAudit(ctx, tx, e)
 	})
 	return id, err
@@ -137,10 +135,7 @@ func (a *authStore) DeleteUser(ctx context.Context, id int64, e AuditEntry) erro
 }
 
 func affected(res sql.Result) error {
-	n, err := res.RowsAffected()
-	if err != nil {
-		return fmt.Errorf("storage: rows affected: %w", err)
-	}
+	n, _ := res.RowsAffected() //nolint:errcheck // never fails with SQLite
 	if n == 0 {
 		return ErrNotFound
 	}

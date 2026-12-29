@@ -34,10 +34,7 @@ func (c *configStore) ConfigState(ctx context.Context) (ConfigState, error) {
 		}
 		st.Settings[k] = v
 	}
-	if err := rows.Err(); err != nil {
-		return st, fmt.Errorf("storage: config settings: %w", err)
-	}
-	return st, nil
+	return st, wrapRows(rows.Err())
 }
 
 // querier is the read part shared by *sql.DB and *sql.Tx.
@@ -70,10 +67,7 @@ func configObjects(ctx context.Context, q querier) ([]ConfigObject, error) {
 		}
 		out = append(out, o)
 	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("storage: config objects: %w", err)
-	}
-	return out, nil
+	return out, wrapRows(rows.Err())
 }
 
 // ApplyConfig writes one UI change with a new revision; ErrConflict when another change

@@ -55,18 +55,19 @@ func CreateFetcher(s *site.Site, d *site.Device, mb *modbus.Conn, clock util.Clo
 	log zerolog.Logger,
 ) (*collector.Fetcher, error) {
 	conn := s.Connections[d.Connection]
+	var (
+		f   *collector.Fetcher
+		err error
+	)
 	if IsModbus(conn) {
-		f, err := collector.NewModbusFetcher(d, clock, mb)
-		if err != nil {
-			return nil, fmt.Errorf("app: fetcher %s: %w", d.ID, err)
+		f, err = collector.NewModbusFetcher(d, clock, mb)
+	} else {
+		cl, cerr := CreateHTTPClient(conn, d, clock, log)
+		if cerr != nil {
+			return nil, cerr
 		}
-		return f, nil
+		f, err = collector.NewHTTPFetcher(d, clock, cl)
 	}
-	cl, err := CreateHTTPClient(conn, d, clock, log)
-	if err != nil {
-		return nil, err
-	}
-	f, err := collector.NewHTTPFetcher(d, clock, cl)
 	if err != nil {
 		return nil, fmt.Errorf("app: fetcher %s: %w", d.ID, err)
 	}

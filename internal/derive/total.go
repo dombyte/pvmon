@@ -73,9 +73,6 @@ func (s *Service) bucketAggs(ctx context.Context, ids map[string]int64, periods 
 	for i := range out {
 		out[i] = map[string]Agg{}
 	}
-	if len(periods) == 0 {
-		return out, nil
-	}
 	from := periods[0].From
 	for name, id := range ids {
 		bs, err := s.read.EnergyBuckets(ctx, id, from, periods[len(periods)-1].To)

@@ -210,9 +210,6 @@ func detailJSON(s string) json.RawMessage {
 	if json.Valid([]byte(s)) {
 		return json.RawMessage(s)
 	}
-	b, err := json.Marshal(s)
-	if err != nil {
-		return nil
-	}
+	b, _ := json.Marshal(s) //nolint:errcheck // a string always has a JSON form
 	return b
 }

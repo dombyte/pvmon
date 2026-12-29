@@ -3,6 +3,7 @@ package service
 import (
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/dombyte/pvmon/internal/profile"
 )
@@ -72,13 +73,7 @@ func profileInfo(pr *profile.Profile) ProfileInfo {
 		})
 	}
 	slices.SortFunc(info.Blocks, func(a, b ProfileBlock) int {
-		if a.Name < b.Name {
-			return -1
-		}
-		if a.Name > b.Name {
-			return 1
-		}
-		return 0
+		return strings.Compare(a.Name, b.Name)
 	})
 	return info
 }

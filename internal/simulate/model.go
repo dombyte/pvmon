@@ -101,14 +101,13 @@ func powerFor(p Powers, role, category string) float64 {
 		return p.Battery
 	case profile.RoleGrid, profile.RoleInverter:
 		return p.Grid
-	case profile.RoleConsumer:
-		return consumerPower(p, category)
 	case profile.RoleBackup:
 		return p.Backup
 	case profile.RolePhase:
 		return p.Grid / 3 //nolint:mnd // three phases
+	default: // consumer
+		return consumerPower(p, category)
 	}
-	return p.House
 }
 
 // consumerPower is the household power of a consumer category; others follow the house.

@@ -29,11 +29,11 @@ func runConfig(e env) error {
 
 func exportConfig(e env, l *app.Loaded) error {
 	out, err := config.Export(l.Result)
+	if err == nil {
+		_, err = e.stdout.Write(out)
+	}
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
-	}
-	if _, err := e.stdout.Write(out); err != nil {
-		return fmt.Errorf("config: write: %w", err)
 	}
 	return nil
 }
