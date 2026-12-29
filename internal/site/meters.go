@@ -41,7 +41,7 @@ func (b *builder) addMeter(id string, m MeterSpec) {
 	if m.Reverse {
 		b.reverse(path+".reverse", meter)
 	}
-	b.checkShared(path+".reverse", id, m)
+	b.checkSource(path+".source", id, m)
 	b.site.Meters[id] = meter
 }
 
@@ -75,12 +75,12 @@ func (b *builder) reverse(path string, m *Meter) {
 	dev.Profile = &loaded
 }
 
-// checkShared: meters of one block read the same channels, so they agree on reverse.
-func (b *builder) checkShared(path, id string, m MeterSpec) {
+// checkSource: one block feeds one meter; the collector would drop all but one of them.
+func (b *builder) checkSource(path, id string, m MeterSpec) {
 	for _, other := range sorted(b.spec.Meters) {
 		o := b.spec.Meters[other]
-		b.addf(other < id && o.Device == m.Device && o.Source == m.Source && o.Reverse != m.Reverse,
-			path, "differs from meter %q of the same block", other)
+		b.addf(other < id && o.Device == m.Device && o.Source == m.Source, path,
+			"%q of device %q is already used by meter %q", m.Source, m.Device, other)
 	}
 }
 

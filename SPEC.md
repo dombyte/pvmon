@@ -88,6 +88,8 @@ The core separation is **device** (what pvmon polls) versus **meter** (what pvmo
 
 **Hierarchy.** Every `consumer` has a `parent`. The parent is the site or another meter. The remainder of a parent is its consumption minus its sub-meters. Pvmon subtracts a sub-meter from the remainder of its parent and never adds it. This gives "House (rest)" and prevents double counting. A cycle is a validation error.
 
+One block of one device feeds one meter. A second meter with the same `device` and `source` is a validation error.
+
 A `pv` meter MAY name a top-level `pv` meter as `parent` (one level). This is a string (MPPT) inside the PV total of the inverter. The breakdown of the total shows the strings. Pvmon never adds strings to `site/pv`.
 
 **Site quantities.** Pvmon computes site quantities only from meters. It never takes them from a device.

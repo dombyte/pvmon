@@ -31,7 +31,7 @@ func buildSite(t *testing.T, edit func(map[string]site.MeterSpec)) *site.Site {
 		"grid":    {Device: "meter", Source: "total", Critical: true},
 		"wb-1":    {Device: "goe", Source: "charger"},
 		"wb-2":    {Device: "warp", Source: "charger", Parent: "site"},
-		"car":     {Device: "warp", Source: "charger", Parent: "wb-2", Category: "other"},
+		"car":     {Device: "warp2", Source: "charger", Parent: "wb-2", Category: "other"},
 	}
 	if edit != nil {
 		edit(meters)
@@ -46,6 +46,10 @@ func buildSite(t *testing.T, edit func(map[string]site.MeterSpec)) *site.Site {
 				Connection: "lan", Unit: 1, Profile: loadProfile(t, "solis/s6-hybrid"),
 				Interval: 5 * time.Second, Rollover: "23:59",
 			},
+			"wr2": {
+				Connection: "lan", Unit: 2, Profile: loadProfile(t, "solis/s6-hybrid"),
+				Interval: 5 * time.Second, Rollover: "23:59",
+			},
 			"meter": {
 				Address: "http://10.0.0.31", Profile: loadProfile(t, "shelly/pro-3em"),
 				Interval: 2 * time.Second, Timeout: time.Second,
@@ -53,6 +57,10 @@ func buildSite(t *testing.T, edit func(map[string]site.MeterSpec)) *site.Site {
 			"goe": {Address: "http://10.0.0.40", Profile: loadProfile(t, "goe/charger-v2")},
 			"warp": {
 				Address: "http://10.0.0.41", Profile: loadProfile(t, "tinkerforge/warp3"),
+				User: "admin", Password: "pw",
+			},
+			"warp2": {
+				Address: "http://10.0.0.42", Profile: loadProfile(t, "tinkerforge/warp3"),
 				User: "admin", Password: "pw",
 			},
 		},
@@ -216,7 +224,7 @@ func TestComputeTwoBatteries(t *testing.T) {
 	}
 	addBat := func(capacity float64) func(map[string]site.MeterSpec) {
 		return func(m map[string]site.MeterSpec) {
-			m["bat2"] = site.MeterSpec{Device: "wr1", Source: "battery", CapacityWh: capacity}
+			m["bat2"] = site.MeterSpec{Device: "wr2", Source: "battery", CapacityWh: capacity}
 		}
 	}
 	tests := []struct {

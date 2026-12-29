@@ -44,6 +44,10 @@ func devSpec(t *testing.T) Spec {
 				Address: "http://10.0.0.41", Profile: loadProfile(t, "tinkerforge/warp3"),
 				User: "admin", Password: "pw",
 			},
+			"warp2": {
+				Address: "http://10.0.0.42", Profile: loadProfile(t, "tinkerforge/warp3"),
+				User: "admin", Password: "pw",
+			},
 		},
 		Meters: map[string]MeterSpec{
 			"pv":      {Device: "wr1", Source: "pv"},
@@ -53,7 +57,7 @@ func devSpec(t *testing.T) Spec {
 			"grid":    {Device: "meter", Source: "total", Critical: true},
 			"wb-1":    {Device: "goe", Source: "charger"},
 			"wb-2":    {Device: "warp", Source: "charger", Parent: "site", Label: "Drive"},
-			"car":     {Device: "warp", Source: "charger", Parent: "wb-2", Category: "other"},
+			"car":     {Device: "warp2", Source: "charger", Parent: "wb-2", Category: "other"},
 		},
 	}
 }
@@ -62,7 +66,7 @@ func TestBuildCombinedSite(t *testing.T) {
 	t.Parallel()
 	s, err := Build(devSpec(t))
 	require.NoError(t, err)
-	assert.Len(t, s.Connections, 4)
+	assert.Len(t, s.Connections, 5)
 	conn := s.Connections["tcp://10.0.0.20:502"]
 	require.NotNil(t, conn)
 	assert.Equal(t, []string{"wr1"}, conn.Devices)

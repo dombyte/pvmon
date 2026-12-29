@@ -26,7 +26,7 @@ func TestGaugeCatalogue(t *testing.T) {
 	assert.NotContains(t, cat, "pv/energy_out", "energy is no gauge")
 
 	two := GaugeCatalogue(buildSiteWith(t, true, false, map[string]site.MeterSpec{
-		"bat2": {Device: "wr1", Source: "battery", CapacityWh: 30000},
+		"bat2": {Device: "wr2", Source: "battery", CapacityWh: 30000},
 	}))
 	assert.Equal(t, []gaugeTerm{{"bat2/soc", 0.75}, {"battery/soc", 0.25}}, two[GaugeSiteSoC].Terms)
 	assert.Equal(t, []gaugeTerm{{"bat2/soc", 0.5}, {"battery/soc", 0.5}},

@@ -65,7 +65,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | Key | Default | Function |
 | --- | --- | --- |
 | `device` | | ID of the device |
-| `source` | | Meter block of the profile |
+| `source` | | Meter block of the profile. Only one meter can use a block of a device |
 | `role` | from the profile | A role that the profile permits |
 | `category` | from the profile | `wallbox`, `heatpump`, `heater` or `other` |
 | `parent` | | `site` or the ID of a meter |
