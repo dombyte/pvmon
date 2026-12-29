@@ -247,6 +247,36 @@ func TestConfigWebSocketSiteChanged(t *testing.T) {
 	}
 }
 
+// Switching public_read off closes the open WebSockets: they were not authenticated.
+func TestPublicReadOffClosesWebSockets(t *testing.T) {
+	t.Parallel()
+	h := newServe(t, fakeSources(t))
+	stop := runServe(t, h)
+	defer stop()
+	c := newAPIClient(t, h.ln)
+	c.setup(h.out)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	url := "ws://" + h.ln.Addr().String() + "/ws"
+	conn, _, err := websocket.Dial(ctx, url, nil)
+	require.NoError(t, err)
+	defer func() { _ = conn.CloseNow() }() // the server has closed it already
+	require.NoError(t, conn.Write(ctx, websocket.MessageText, []byte(`{"type":"ping"}`)))
+	_, _, err = conn.Read(ctx)
+	require.NoError(t, err, "the connection is registered")
+
+	status, body := c.do(http.MethodPut, "/api/v1/config/settings", `{"auth.public_read":false}`)
+	require.Equal(t, http.StatusOK, status, body)
+	for err == nil {
+		_, _, err = conn.Read(ctx)
+	}
+	require.NoError(t, ctx.Err(), "the server closed it, the test did not time out")
+	_, resp, err := websocket.Dial(ctx, url, nil)
+	require.Error(t, err)
+	assert.Equal(t, http.StatusUnauthorized, resp.StatusCode)
+}
+
 func TestServeInvalidStoredConfig(t *testing.T) {
 	t.Parallel()
 	h := newServe(t, fakeSources(t))
