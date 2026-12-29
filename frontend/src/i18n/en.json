@@ -171,6 +171,12 @@
       "month": "Last {n} months",
       "year": "Last {n} years"
     },
+    "newest": {
+      "day": "Newest day",
+      "month": "Newest month",
+      "year": "Newest year"
+    },
+    "clear": "Clear selection",
     "openReport": "Open report for this period",
     "hint": "Click a bar for details",
     "hintTouch": "Swipe sideways for the whole range · tap a bar for details",

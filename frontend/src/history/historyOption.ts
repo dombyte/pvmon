@@ -10,8 +10,6 @@ import { isLoadPart, tokenOf, type HistoryKey, type PeriodPoint, type Ratio } fr
 
 export interface HistoryText {
   lang: Lang
-  /** Phones scroll to the newest period: the value axis stands on that side. */
-  axisRight?: boolean
   names: Record<HistoryKey, string>
   noData: string
   /** Note of a period with missing days; gets the formatted day list. */
@@ -34,15 +32,10 @@ const fullPercent = 100
 const dimmed = 0.45
 const outShade = 0.55
 
-const edgePad = 14
+const margins = { left: sideLeft, right: gridPad }
 
-/** Margins with room for the value axis on its side. */
-const margins = (right: boolean | undefined) => ({
-  // Half a label of the first period must fit on the side without the axis.
-  left: right ? edgePad : sideLeft,
-  right: right ? sideLeft : gridPad,
-})
-const side = (right: boolean | undefined) => (right ? 'right' : 'left')
+/** An incomplete period carries the same "*" as the energy table. */
+const axisText = (p: PeriodPoint, x: HistoryText) => x.axis(p) + (p.missing.length ? '*' : '')
 
 /** Tooltip body of one period: every visible series. */
 export function tooltipHTML(p: PeriodPoint, keys: HistoryKey[], t: Tokens, x: HistoryText): string {
@@ -96,12 +89,10 @@ export function historyOption(
     animation: animate,
     // Changed bars grow again from zero (useChart); any other update is instant.
     animationDurationUpdate: 0,
-    grid: { ...margins(x.axisRight), top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
-    // An incomplete period carries the same "*" as the energy table.
-    xAxis: { type: 'category', data: points.map((p) => x.axis(p) + (p.missing.length ? '*' : '')) },
+    grid: { ...margins, top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
+    xAxis: { type: 'category', data: points.map((p) => axisText(p, x)) },
     yAxis: {
       type: 'value',
-      position: side(x.axisRight),
       minInterval: axisStep,
       // The grid chart is half as high: fewer lines.
       splitNumber: keys.includes('gridIn') || keys.includes('gridOut') ? 2 : undefined,
@@ -147,6 +138,46 @@ export function historyOption(
   }
 }
 
+interface Drawn {
+  xAxis: object
+  yAxis: object
+  grid: object
+  series: { stack?: string; data: (number | { value: number } | null)[] }[]
+}
+
+/** The lowest and highest column of a chart; like ECharts, a stack sums each sign by itself. */
+function extent(series: Drawn['series']): number[] {
+  const columns = new Map<string, number>()
+  series.forEach((s, n) =>
+    s.data.forEach((d, i) => {
+      const v = typeof d === 'object' ? d?.value : d
+      if (v === null || v === undefined) return
+      const column = `${s.stack ?? n} ${v < 0} ${i}`
+      columns.set(column, (columns.get(column) ?? 0) + v)
+    }),
+  )
+  const sums = [...columns.values()]
+  return sums.length ? [Math.min(...sums), Math.max(...sums)] : []
+}
+
+/**
+ * The value axis of a chart alone, drawn over its left margin: it stays while the plot
+ * scrolls under it. It scales by the two ends of the data, which are not drawn.
+ */
+export function axisOption(chart: EChartsCoreOption): EChartsCoreOption {
+  const o = chart as unknown as Drawn
+  return {
+    ...chart,
+    animation: false,
+    tooltip: undefined,
+    grid: { ...o.grid, right: 0 },
+    xAxis: { ...o.xAxis, axisLabel: { show: false }, axisLine: { show: false } },
+    yAxis: { ...o.yAxis, splitLine: { show: false } },
+    // One point draws no line.
+    series: extent(o.series).map((v) => ({ type: 'line', silent: true, showSymbol: false, data: [v] })),
+  }
+}
+
 const gridKeys: HistoryKey[] = ['gridIn', 'gridOut']
 
 /** The bars of the energy chart and of the grid chart below it. */
@@ -172,11 +203,10 @@ export function ratioOption(
   const value = (v: number | null) => (v === null ? x.noData : formatPercent(v, x.lang))
   return {
     animation: animate,
-    grid: { ...margins(x.axisRight), top: gridPad, bottom: gridPad, outerBoundsMode: 'none' },
-    xAxis: { type: 'category', data: points.map((p) => x.axis(p)), axisLabel: { show: false } },
+    grid: { ...margins, top: gridPad, bottom: bottomPad, outerBoundsMode: 'none' },
+    xAxis: { type: 'category', data: points.map((p) => axisText(p, x)) },
     yAxis: {
       type: 'value',
-      position: side(x.axisRight),
       min: 0,
       max: fullPercent,
       interval: fullPercent / 2,
