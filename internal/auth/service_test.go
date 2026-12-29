@@ -140,7 +140,7 @@ func TestSetup(t *testing.T) {
 	assert.Equal(t, "Admin", p.Name)
 
 	_, err = e.svc.Setup(ctx, auth.SetupRequest{Code: code, Name: "b", Password: testPW})
-	require.ErrorIs(t, err, auth.ErrSetupCode)
+	require.ErrorIs(t, err, auth.ErrSetupDone)
 }
 
 func TestSetupDoneAndRateLimit(t *testing.T) {
@@ -152,8 +152,11 @@ func TestSetupDoneAndRateLimit(t *testing.T) {
 	_, err = e.svc.Setup(ctx, auth.SetupRequest{
 		Code: e.svc.SetupCode(), Name: "b", Password: testPW,
 	})
+	require.ErrorIs(t, err, auth.ErrSetupDone, "also with a wrong code, as after a restart")
+	_, err = e.svc.Setup(ctx, auth.SetupRequest{Code: "0"})
 	require.ErrorIs(t, err, auth.ErrSetupDone)
 
+	e = newEnv(t, defaults())
 	for range 5 {
 		_, err = e.svc.Setup(ctx, auth.SetupRequest{Code: "0", IP: "9.9.9.9"})
 		require.ErrorIs(t, err, auth.ErrSetupCode)

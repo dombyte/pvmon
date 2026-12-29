@@ -62,15 +62,9 @@ func (s *Service) Setup(ctx context.Context, r SetupRequest) (Login, error) {
 		return Login{}, err
 	}
 	defer release()
-	now := s.d.Clock.Now()
 	key := ipKey(r.IP)
-	if d := s.limit.wait(now, key); d > 0 {
-		return Login{}, &RateLimitError{RetryAfter: d}
-	}
-	if !equalCode(s.SetupCode(), r.Code) {
-		s.limit.fail(now, key)
-		s.d.Log.Warn().Str("ip", r.IP).Msg("invalid setup code")
-		return Login{}, ErrSetupCode
+	if err := s.admitSetup(ctx, key, r); err != nil {
+		return Login{}, err
 	}
 	u, err := s.newUser(r.Name, r.Password, r.Lang)
 	if err != nil {
@@ -89,6 +83,28 @@ func (s *Service) Setup(ctx context.Context, r SetupRequest) (Login, error) {
 	s.limit.succeed(key)
 	s.d.Log.Info().Str("user", u.Name).Msg("first admin created")
 	return s.startSession(ctx, u, "", r.IP)
+}
+
+// admitSetup refuses a setup that is rate limited, not needed or has a wrong code.
+func (s *Service) admitSetup(ctx context.Context, key string, r SetupRequest) error {
+	now := s.d.Clock.Now()
+	if d := s.limit.wait(now, key); d > 0 {
+		return &RateLimitError{RetryAfter: d}
+	}
+	// Before the code: with a user there is no valid code, and the answer is "done".
+	required, err := s.SetupRequired(ctx)
+	if err != nil {
+		return err
+	}
+	if !required {
+		return ErrSetupDone
+	}
+	if !equalCode(s.SetupCode(), r.Code) {
+		s.limit.fail(now, key)
+		s.d.Log.Warn().Str("ip", r.IP).Msg("invalid setup code")
+		return ErrSetupCode
+	}
+	return nil
 }
 
 // newUser validates the input and hashes the password.
@@ -266,9 +282,7 @@ func (s *Service) Logout(ctx context.Context, p Principal) error {
 // burn verifies pw against a dummy hash so an unknown name takes as long as a wrong
 // password (spec 10); the result is irrelevant.
 func (s *Service) burn(pw string) {
-	if _, _, err := verifyPassword(pw, s.dummy); err != nil {
-		s.d.Log.Error().Err(err).Msg("dummy hash")
-	}
+	_, _, _ = verifyPassword(pw, s.dummy) //nolint:errcheck // New made the hash
 }
 
 // Authenticate resolves a session token; expired or unknown sessions are ErrUnauthorized.
