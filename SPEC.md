@@ -1013,7 +1013,7 @@ All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "
 - The server disconnects a client that cannot keep up with its frames.
 - The client sends a ping every 20 s and on tab focus. It reconnects if no frame arrives within 5 s.
 - Same-origin check: the Origin host must equal the Host header. With `public_read: false` the upgrade needs a session cookie or `?token=`. Switching `public_read` off closes every open connection.
-- Limits: 256 clients (the server closes the 257th with 1013), 256 keys per frame, 1 MiB per message.
+- Limits: 256 clients, 64 for each client address (the server closes a further one with 1013), 256 keys per frame, 1 MiB per message.
 
 ## 10. Authentication and security
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ import (
 
 func newServer(t *testing.T, slot *util.Slot[*Hub]) *httptest.Server {
 	t.Helper()
-	h, err := NewHandler(slot, zerolog.Nop())
+	h, err := NewHandler(slot, sameAddr, zerolog.Nop())
 	require.NoError(t, err)
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
@@ -59,7 +60,7 @@ func read(t *testing.T, conn *websocket.Conn) frame {
 
 func TestNewHandlerRejectsNilSlot(t *testing.T) {
 	t.Parallel()
-	h, err := NewHandler(nil, zerolog.Nop())
+	h, err := NewHandler(nil, sameAddr, zerolog.Nop())
 	require.Error(t, err)
 	assert.Nil(t, h)
 }
@@ -136,8 +137,9 @@ func TestFullHubClosesWithTryAgainLater(t *testing.T) {
 	t.Parallel()
 	e := newHubEnv(t)
 	e.start(t)
-	for range MaxClients {
+	for i := range MaxClients {
 		c, _ := newTestClient()
+		c.addr = strconv.Itoa(i)
 		require.NoError(t, e.hub.register(c))
 	}
 	srv := newServer(t, e.slot)
@@ -175,3 +177,22 @@ func (h *Hub) clientsSnapshot() []*client {
 	}
 	return out
 }
+
+func TestMessageSizeLimit(t *testing.T) {
+	t.Parallel()
+	e := newHubEnv(t)
+	e.start(t)
+	conn := dial(t, newServer(t, e.slot))
+	ping := func(size int) string {
+		return `{"type":"ping"` + strings.Repeat(" ", size) + `}`
+	}
+	assert.Equal(t, frame{"type": "pong"}, exchange(t, conn, ping(MaxMessage/2)))
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	_ = conn.Write(ctx, websocket.MessageText, []byte(ping(MaxMessage))) // can be cut off
+	_, _, err := conn.Read(ctx)
+	require.Error(t, err)
+	require.NoError(t, ctx.Err(), "the server closed it")
+}
+
+func sameAddr(context.Context) string { return "" }

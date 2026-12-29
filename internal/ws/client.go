@@ -11,12 +11,14 @@ import (
 
 // Limits (spec 9.3).
 const (
-	MaxClients   = 256
-	MaxKeys      = 256 // per frame, in both directions
-	MaxMessage   = 1 << 20
-	maxKeyEcho   = 128 // bytes of an unknown key that the error frame repeats
-	sendBuffer   = 32
-	coalesceTick = 75 * time.Millisecond
+	MaxClients = 256
+	// MaxPerAddress is generous: a proxy outside trusted_proxies shares one address.
+	MaxPerAddress = 64
+	MaxKeys       = 256 // per frame, in both directions
+	MaxMessage    = 1 << 20
+	maxKeyEcho    = 128 // bytes of an unknown key that the error frame repeats
+	sendBuffer    = 32
+	coalesceTick  = 75 * time.Millisecond
 )
 
 // Cache is the part of the live cache the hub reads.
@@ -27,6 +29,7 @@ type Cache interface {
 // client is the protocol state of one connection, independent of the socket: subscribed
 // keys, what was last sent per key and the keys changed since the last flush.
 type client struct {
+	addr string      // client address, set before register
 	out  chan []byte // drained by the connection's writer; never closed
 	kill func()      // closes the connection (slow consumer)
 

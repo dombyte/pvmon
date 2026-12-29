@@ -18,6 +18,7 @@ import (
 
 	"github.com/dombyte/pvmon/docs"
 	"github.com/dombyte/pvmon/frontend"
+	"github.com/dombyte/pvmon/internal/auth"
 	"github.com/dombyte/pvmon/internal/buildinfo"
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/database"
@@ -364,8 +365,10 @@ func shutdown(root context.Context, srv *server.Server, supDone <-chan error,
 	return err
 }
 
+func clientAddr(ctx context.Context) string { return auth.IPKey(auth.ClientFrom(ctx).IP) }
+
 func wsHandler(d liveDeps, log zerolog.Logger) *ws.Handler {
 	//nolint:errcheck // the slot is always set
-	h, _ := ws.NewHandler(d.hub, log.With().Str("component", "ws").Logger())
+	h, _ := ws.NewHandler(d.hub, clientAddr, log.With().Str("component", "ws").Logger())
 	return h
 }

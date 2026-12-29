@@ -23,15 +23,18 @@ const maxAge = time.Hour
 // the library's same-origin check (Origin host == Host).
 type Handler struct {
 	slot *util.Slot[*Hub]
+	addr func(context.Context) string // client address, behind trusted proxies
 	log  zerolog.Logger
 }
 
 // NewHandler builds the handler for the hub published in slot.
-func NewHandler(slot *util.Slot[*Hub], log zerolog.Logger) (*Handler, error) {
-	if err := util.RequireAll("ws handler", util.D("slot", slot)); err != nil {
+func NewHandler(slot *util.Slot[*Hub], addr func(context.Context) string, log zerolog.Logger,
+) (*Handler, error) {
+	if err := util.RequireAll("ws handler", util.D("slot", slot),
+		util.D("address", addr)); err != nil {
 		return nil, err
 	}
-	return &Handler{slot: slot, log: log}, nil
+	return &Handler{slot: slot, addr: addr, log: log}, nil
 }
 
 // ServeHTTP upgrades the connection and serves it until either side closes.
@@ -41,11 +44,6 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "live data not available", http.StatusServiceUnavailable)
 		return
 	}
-	// http.Server read/write timeouts stay on the hijacked connection; clear them, the
-	// connection is long-lived and bounded by writeTimeout and the hub instead.
-	rc := http.NewResponseController(w)
-	_ = rc.SetReadDeadline(time.Time{})  //nolint:errcheck // unsupported writer: no deadline set
-	_ = rc.SetWriteDeadline(time.Time{}) //nolint:errcheck // unsupported writer: no deadline set
 	conn, err := websocket.Accept(w, r, nil)
 	if err != nil {
 		h.log.Debug().Err(err).Msg("websocket upgrade")
@@ -56,6 +54,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), maxAge)
 	defer cancel()
 	c := newClient(cancel)
+	c.addr = h.addr(r.Context())
 	if err := hub.register(c); err != nil {
 		// The client is turned away; a failed close changes nothing.
 		_ = conn.Close(websocket.StatusTryAgainLater, "too many clients")

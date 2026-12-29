@@ -40,7 +40,7 @@ The arrow `→` shows a message to the server. The arrow `←` shows a message f
 
 ## Limits
 
-- The server accepts 256 clients. It closes the next connection with the code 1013.
+- The server accepts 256 clients, 64 of them from one client address. It closes the next connection with the code 1013.
 - The maximum size of a message is 1 MiB.
 - The server disconnects a client that is too slow.
 
