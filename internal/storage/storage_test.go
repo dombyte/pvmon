@@ -83,12 +83,6 @@ func TestSeriesAndFlush(t *testing.T) {
 	assert.InDelta(t, 15, e[0].Wh, 0, "energy is added")
 	assert.InDelta(t, 1000, *e[0].Counter, 0, "counter kept when the flush has none")
 	assert.Equal(t, FlagGap, e[0].Flags)
-	tot, err := r.SumEnergy(ctx, en, 0, 1000)
-	require.NoError(t, err)
-	assert.Equal(t, EnergyTotal{Wh: 16, Buckets: 2, Flags: FlagGap | FlagEstimated}, tot)
-	tot, err = r.SumEnergy(ctx, en, 500, 1000)
-	require.NoError(t, err)
-	assert.Equal(t, EnergyTotal{}, tot)
 
 	st, err := c.CounterStates(ctx, []int64{en, 999})
 	require.NoError(t, err)
@@ -210,13 +204,6 @@ func TestSpans(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, tc.want, got, "[%d, %d)", tc.from, tc.to)
 	}
-	inside, err := r.SumEnergy(ctx, 1, 10, 21)
-	require.NoError(t, err)
-	assert.InDelta(t, 12, inside.Wh, 1e-9, "bucket and span")
-	assert.Equal(t, FlagUnplaced, inside.Flags)
-	cut, err := r.SumEnergy(ctx, 1, 10, 20)
-	require.NoError(t, err)
-	assert.InDelta(t, 1, cut.Wh, 1e-9, "a span that reaches outside does not count")
 }
 
 func TestStatus(t *testing.T) {
@@ -276,8 +263,6 @@ func TestErrors(t *testing.T) {
 	require.Error(t, c.Flush(ctx, Batch{}))
 	require.Error(t, c.AddStatus(ctx, nil))
 	_, err = c.LastStatus(ctx, "x")
-	require.Error(t, err)
-	_, err = r.SumEnergy(ctx, 1, 0, 1)
 	require.Error(t, err)
 	_, err = r.EnergyBuckets(ctx, 1, 0, 1)
 	require.Error(t, err)

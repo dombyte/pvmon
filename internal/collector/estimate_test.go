@@ -98,7 +98,7 @@ func (r *coarseRun) idle(until time.Time) {
 }
 
 // slot returns the booked total of the slot that starts at m minutes after moreStart.
-func (r *coarseRun) slot(t *testing.T, m int) storage.EnergyTotal {
+func (r *coarseRun) slot(t *testing.T, m int) energyTotal {
 	t.Helper()
 	from := moreStart.Add(time.Duration(m) * time.Minute)
 	return r.e.total(t, "backup", "energy_in", from, from.Add(15*time.Minute))

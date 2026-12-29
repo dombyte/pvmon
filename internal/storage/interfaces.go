@@ -145,16 +145,8 @@ type CollectorStore interface {
 	LastStatus(ctx context.Context, device string) (map[string]StatusEvent, error)
 }
 
-// EnergyTotal is the summed energy of one series over a slot range.
-type EnergyTotal struct {
-	Wh      float64
-	Buckets int
-	Flags   int // OR of all bucket flags
-}
-
 // ReadStore is the read interface for services and replay tests.
 type ReadStore interface {
-	SumEnergy(ctx context.Context, seriesID, from, to int64) (EnergyTotal, error)
 	EnergyBuckets(ctx context.Context, seriesID, from, to int64) ([]EnergyBucket, error)
 	GaugeBuckets(ctx context.Context, seriesID, from, to int64) ([]GaugeBucket, error)
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)

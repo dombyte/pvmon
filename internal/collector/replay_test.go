@@ -237,9 +237,7 @@ func (r *rig) dayWh(t *testing.T, meter, channel string, day time.Time) float64 
 	id, err := r.store.Read().SeriesID(ctx, storage.SeriesKey{Meter: meter, Channel: channel})
 	require.NoError(t, err)
 	from := collector.Slot(day)
-	tot, err := r.store.Read().SumEnergy(ctx, id, from, collector.Slot(day.AddDate(0, 0, 1)))
-	require.NoError(t, err)
-	return tot.Wh
+	return sumEnergy(ctx, t, r.store.Read(), id, from, collector.Slot(day.AddDate(0, 0, 1))).Wh
 }
 
 // TestReplaySolisDay replays a whole local day around midnight and a crash: the booked
@@ -312,9 +310,8 @@ func TestReplayOutageAndDST(t *testing.T) {
 	id, err := r.store.Read().SeriesID(context.Background(),
 		storage.SeriesKey{Meter: "pv", Channel: "energy_out"})
 	require.NoError(t, err)
-	tot, err := r.store.Read().SumEnergy(context.Background(), id, collector.Slot(day),
+	tot := sumEnergy(context.Background(), t, r.store.Read(), id, collector.Slot(day),
 		collector.Slot(day.AddDate(0, 0, 1)))
-	require.NoError(t, err)
 	assert.Equal(t, storage.FlagEstimated|storage.FlagUnplaced, tot.Flags,
 		"the counter covers the outage: a span, not a gap")
 	assert.Equal(t, int64(92), collector.Slot(day.AddDate(0, 0, 1))-collector.Slot(day))
