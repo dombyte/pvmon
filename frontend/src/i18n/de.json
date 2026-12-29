@@ -230,7 +230,6 @@
     "transport": "Anbindung",
     "interval": "Abfrage",
     "netting": "Saldierung",
-    "noStatus": "Noch keine Statusmeldungen.",
     "state": {
       "online": "Online",
       "stale": "Veraltet",
@@ -261,7 +260,21 @@
     "countWarnings": "{n} mit Warnung",
     "disconnected": "Keine Verbindung zum Server: Die Werte sind nicht aktuell.",
     "countFaults": "{n} mit Störung",
-    "lastPollFailed": "Letzte Abfrage fehlgeschlagen nach {ms} ms"
+    "lastPollFailed": "Letzte Abfrage fehlgeschlagen nach {ms} ms",
+    "energyIn": "{v} rein",
+    "energyOut": "{v} raus",
+    "produced": "{v} erzeugt",
+    "details": "Details",
+    "hideDetails": "Details ausblenden",
+    "chargerState": {
+      "not_connected": "nicht verbunden",
+      "idle": "Leerlauf",
+      "waiting": "wartet",
+      "ready": "bereit",
+      "charging": "lädt",
+      "complete": "fertig",
+      "error": "Fehler"
+    }
   },
   "status": {
     "subtitle": "Schlechtester Zustand je Gerät und Tag, letzte {n} Tage. Ein Tag öffnet die Meldungen des Geräts.",
@@ -280,14 +293,19 @@
     "connection": "Verbindung",
     "online": "Online",
     "stopped": "pvmon gestoppt",
-    "device": "Status",
-    "deviceHint": "Gerätestatus je Tag und die Meldungen der Statusregister. Ein Tag zeigt seine Meldungen.",
-    "registers": "Angezeigte Register",
-    "dayLog": "Meldungen am {day}",
-    "allLog": "Neueste Meldungen",
+    "deviceHint": "Schlechtester Zustand je Tag. Ein Tag zeigt seine Meldungen.",
     "clearDay": "Alle Meldungen",
-    "noneDay": "Keine Änderungen an diesem Tag.",
-    "hiddenTrouble": "Meldungen ausgeblendeter Register: {names}"
+    "historyTitle": "Statusverlauf",
+    "showOnly": "Nur anzeigen",
+    "all": "Alle",
+    "messages": "Meldungen",
+    "messageRange": "Zeitraum der Meldungen",
+    "changes": "Änderungen: {n}",
+    "truncated": "Nur die neuesten 5.000 Änderungen werden angezeigt.",
+    "carried": "Von davor noch aktiv",
+    "noneRange": "Keine Änderungen in diesem Zeitraum.",
+    "more": "Ältere anzeigen",
+    "shorter": "Wähle einen kürzeren Zeitraum."
   },
   "reports": {
     "period": "Zeitraum",

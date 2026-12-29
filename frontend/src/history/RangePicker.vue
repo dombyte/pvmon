@@ -75,7 +75,7 @@ function pickCustom(from: string, to: string): void {
     <div class="flex items-center gap-2">
       <button
         type="button"
-        class="grid size-11 shrink-0 place-items-center rounded-full bg-fill"
+        class="grid size-11 shrink-0 place-items-center rounded-control bg-fill"
         :aria-label="t('history.previous')"
         @click="emit('move', -1)"
       >
@@ -83,7 +83,7 @@ function pickCustom(from: string, to: string): void {
       </button>
       <button
         type="button"
-        class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-fill px-3 text-sm font-semibold tabular-nums md:min-w-64 md:px-8"
+        class="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-control bg-fill px-3 text-sm font-semibold tabular-nums md:min-w-64 md:px-8"
         aria-haspopup="dialog"
         @click="dialog?.show()"
       >
@@ -92,7 +92,7 @@ function pickCustom(from: string, to: string): void {
       </button>
       <button
         type="button"
-        class="grid size-11 shrink-0 place-items-center rounded-full bg-fill disabled:opacity-40"
+        class="grid size-11 shrink-0 place-items-center rounded-control bg-fill disabled:opacity-40"
         :aria-label="t('history.next')"
         :disabled="atToday(range, today)"
         @click="emit('move', 1)"

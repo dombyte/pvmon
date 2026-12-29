@@ -189,7 +189,7 @@ function apply(): void {
         @click="form.transport = c.value"
       >
         <span
-          class="grid size-11 shrink-0 place-items-center rounded-full bg-tile"
+          class="grid size-11 shrink-0 place-items-center rounded-control bg-tile"
           :class="form.transport === c.value ? 'text-accent' : 'text-ink-2'"
         >
           <component :is="c.icon" :size="22" aria-hidden="true" />
@@ -277,7 +277,7 @@ function apply(): void {
     <div class="flex flex-wrap items-center gap-2">
       <button
         type="button"
-        class="min-h-11 rounded-full bg-fill px-3 text-sm disabled:opacity-60"
+        class="min-h-11 rounded-control bg-fill px-3 text-sm disabled:opacity-60"
         :disabled="!ready || busy"
         @click="test"
       >
@@ -286,7 +286,7 @@ function apply(): void {
       <button
         v-if="isModbus"
         type="button"
-        class="min-h-11 rounded-full bg-fill px-3 text-sm disabled:opacity-60"
+        class="min-h-11 rounded-control bg-fill px-3 text-sm disabled:opacity-60"
         :disabled="!ready || busy"
         @click="scan"
       >
@@ -294,7 +294,7 @@ function apply(): void {
       </button>
       <button
         type="submit"
-        class="min-h-11 rounded-full bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
+        class="min-h-11 rounded-control bg-accent px-4 text-sm font-medium text-on-accent disabled:opacity-60"
         :disabled="!ready || busy"
       >
         {{ editing ? t('wizard.device.update') : t('wizard.next') }}

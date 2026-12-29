@@ -1,5 +1,5 @@
-// The channels of a device as one table (spec 11.3 Devices): a column per meter, a row per
-// channel. Channels without a value are listed apart. Pure.
+// The channels of a device per meter (spec 11.3 Devices), split into those with a value and
+// those without, and the channel names in their display order. Pure.
 import type { DeviceDetail } from '@/api/types'
 
 type Block = DeviceDetail['blocks'][number]

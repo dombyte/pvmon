@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -243,11 +244,18 @@ func TestStatus(t *testing.T) {
 	}, ev, "changes in range, then the state active at its start")
 	ev, err = s.Read().StatusEvents(ctx, "wr1", 0, 10, 1)
 	require.NoError(t, err)
+	assert.Equal(t, []StatusEvent{{Device: "wr1", Register: "operating", At: 2, Code: 0x1015}}, ev,
+		"cut at the limit: only the newest changes")
+
+	var all []StatusEvent
+	require.NoError(t, s.Read().EachStatus(ctx, "wr1", 2, 10, func(e StatusEvent) {
+		all = append(all, e)
+	}))
 	assert.Equal(t, []StatusEvent{
-		{Device: "wr1", Register: "operating", At: 2, Code: 0x1015},
 		{Device: "wr1", Register: "faults", At: 1, Code: 0},
 		{Device: "wr1", Register: "operating", At: 1, Code: 3},
-	}, ev, "cut at the limit: the state before the oldest change kept, dated to it")
+		{Device: "wr1", Register: "operating", At: 2, Code: 0x1015},
+	}, all, "the state at from, then the changes, oldest first")
 }
 
 func TestErrors(t *testing.T) {
@@ -262,6 +270,7 @@ func TestErrors(t *testing.T) {
 	require.Error(t, err)
 	_, err = r.StatusEvents(ctx, "wr1", 0, 1, 1)
 	require.Error(t, err)
+	require.Error(t, r.EachStatus(ctx, "wr1", 0, 1, func(StatusEvent) {}))
 	_, err = c.CounterStates(ctx, []int64{1})
 	require.Error(t, err)
 	require.Error(t, c.Flush(ctx, Batch{}))
@@ -326,4 +335,27 @@ func TestFirstSlot(t *testing.T) {
 	require.NoError(t, db.Close())
 	_, _, err = s.Read().FirstSlot(ctx)
 	require.Error(t, err)
+}
+
+// The status reads without a limit must not sort: a sort needs a temporary file.
+func TestStatusReadsDoNotSort(t *testing.T) {
+	t.Parallel()
+	_, db := newStorage(t)
+	for query, args := range map[string][]any{
+		sqlStatusBefore: {"a", 1},
+		sqlStatusSince:  {"a", 0, 1},
+	} {
+		rows, err := db.QueryContext(context.Background(), "EXPLAIN QUERY PLAN "+query, args...)
+		require.NoError(t, err)
+		var plan strings.Builder
+		for rows.Next() {
+			var id, parent, unused int
+			var detail string
+			require.NoError(t, rows.Scan(&id, &parent, &unused, &detail))
+			plan.WriteString(detail + "; ")
+		}
+		require.NoError(t, rows.Err())
+		require.NoError(t, rows.Close())
+		assert.NotContains(t, plan.String(), "TEMP B-TREE", query)
+	}
 }

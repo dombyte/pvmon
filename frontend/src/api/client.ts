@@ -18,6 +18,7 @@ import type {
   ReportResponse,
   SettingView,
   SiteModel,
+  RegisterStatus,
   StatusEvent,
   TokenInfo,
   UserInfo,
@@ -169,8 +170,16 @@ export interface StatusQuery {
 
 export function fetchStatus(q: StatusQuery, signal?: AbortSignal) {
   const params = new URLSearchParams({ start: q.start, end: q.end })
-  return getJSON<{ events: StatusEvent[] }>(
+  return getJSON<{ events: StatusEvent[]; truncated: boolean }>(
     `/api/v1/devices/${encodeURIComponent(q.id)}/status?${params.toString()}`,
+    signal,
+  )
+}
+
+export function fetchStatusDays(q: StatusQuery, signal?: AbortSignal) {
+  const params = new URLSearchParams({ start: q.start, end: q.end })
+  return getJSON<{ registers: RegisterStatus[] }>(
+    `/api/v1/devices/${encodeURIComponent(q.id)}/status/days?${params.toString()}`,
     signal,
   )
 }

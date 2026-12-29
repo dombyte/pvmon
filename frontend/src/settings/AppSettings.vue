@@ -103,7 +103,7 @@ const resultText = (r: Exclude<CheckResult, 'available'>) =>
       <button
         v-if="session.user"
         type="button"
-        class="flex min-h-11 items-center gap-1.5 rounded-full px-3 hover:bg-well"
+        class="flex min-h-11 items-center gap-1.5 rounded-control px-3 hover:bg-well"
         @click="logout"
       >
         <LogOut :size="16" aria-hidden="true" />
@@ -112,7 +112,7 @@ const resultText = (r: Exclude<CheckResult, 'available'>) =>
       <RouterLink
         v-else
         :to="{ name: 'login', query: { next: '/settings' } }"
-        class="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-accent hover:bg-well"
+        class="flex min-h-11 items-center gap-1.5 rounded-control px-3 text-accent hover:bg-well"
       >
         <LogIn :size="16" aria-hidden="true" />
         {{ t('login.title') }}

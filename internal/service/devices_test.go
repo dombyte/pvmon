@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/dombyte/pvmon/internal/service"
 	"github.com/dombyte/pvmon/internal/service/mocks"
 	"github.com/dombyte/pvmon/internal/storage"
+	utilmocks "github.com/dombyte/pvmon/internal/util/mocks"
 )
 
 func newDevices(t *testing.T) (*service.Devices, *mocks.MockStatusReader) {
@@ -28,7 +30,9 @@ func newDevices(t *testing.T) (*service.Devices, *mocks.MockStatusReader) {
 		},
 	}).Maybe()
 	st := mocks.NewMockStatusReader(t)
-	svc, err := service.NewDevices(devSite(t), snap, st, time.UTC)
+	clock := utilmocks.NewMockClock(t)
+	clock.EXPECT().Now().Return(time.Date(2026, 11, 4, 6, 0, 0, 0, time.UTC)).Maybe()
+	svc, err := service.NewDevices(devSite(t), snap, st, clock, time.UTC)
 	require.NoError(t, err)
 	return svc, st
 }
@@ -74,14 +78,15 @@ func TestDevicesStatus(t *testing.T) {
 	svc, st := newDevices(t)
 	ctx := context.Background()
 	from, to := time.UnixMilli(1000), time.UnixMilli(5000)
-	st.EXPECT().StatusEvents(mock.Anything, "wr1", int64(1000), int64(5000), 5000).Return(
+	st.EXPECT().StatusEvents(mock.Anything, "wr1", int64(1000), int64(5000), 5001).Return(
 		[]storage.StatusEvent{
 			{Device: "wr1", Register: "operating", At: 2000, Code: 0},
 			{Device: "wr1", Register: "operating", At: 900, Code: 3},
 			{Device: "wr1", Register: "gone", At: 800, Code: 1},
 			{Device: "wr1", Register: storage.ConnectionRegister, At: 700, Code: 1},
 		}, nil).Once()
-	ev, err := svc.Status(ctx, "wr1", from, to)
+	ev, truncated, err := svc.Status(ctx, "wr1", from, to)
+	assert.False(t, truncated)
 	require.NoError(t, err)
 	require.Len(t, ev, 4)
 	assert.Equal(t, "notice", ev[0].Level)
@@ -91,58 +96,156 @@ func TestDevicesStatus(t *testing.T) {
 	assert.Empty(t, ev[2].Texts, "removed register: no text")
 	assert.Equal(t, "offline", ev[3].Level)
 
-	_, err = svc.Status(ctx, "nope", from, to)
+	_, _, err = svc.Status(ctx, "nope", from, to)
 	require.ErrorIs(t, err, service.ErrNotFound)
-	_, err = svc.Status(ctx, "wr1", to, from)
+	_, _, err = svc.Status(ctx, "wr1", to, from)
 	require.ErrorIs(t, err, service.ErrInvalidRange)
 	st.EXPECT().StatusEvents(mock.Anything, "wr1", mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, errors.New("boom")).Once()
-	_, err = svc.Status(ctx, "wr1", from, to)
+	_, _, err = svc.Status(ctx, "wr1", from, to)
 	require.Error(t, err)
-	_, err = service.NewDevices(nil, nil, nil, nil)
+	_, err = service.NewDevices(nil, nil, nil, nil, nil)
 	require.Error(t, err)
+}
+
+// feed answers EachStatus with the changes, oldest first.
+func feed(st *mocks.MockStatusReader, id string, ev []storage.StatusEvent) {
+	st.EXPECT().EachStatus(mock.Anything, id, mock.Anything, mock.Anything, mock.Anything).
+		RunAndReturn(func(_ context.Context, _ string, _, _ int64,
+			f func(storage.StatusEvent),
+		) error {
+			for _, e := range ev {
+				f(e)
+			}
+			return nil
+		})
+}
+
+func at(day, hour int) int64 {
+	return time.Date(2026, 11, day, hour, 0, 0, 0, time.UTC).UnixMilli()
 }
 
 func TestDevicesOverview(t *testing.T) {
 	t.Parallel()
+	svc, st := newDevices(t) // now: 2026-11-04 06:00 UTC
+	ctx := context.Background()
+	conn := storage.ConnectionRegister
+	feed(st, "meter", nil)
+	feed(st, "warp", nil)
+	feed(st, "wr1", []storage.StatusEvent{
+		{Register: "operating", At: at(1, 1), Code: 3}, // before the range
+		{Register: conn, At: at(1, 2), Code: storage.ConnectionOnline},
+		{Register: "gone", At: at(2, 1), Code: 1}, // not in the profile any more
+		{Register: conn, At: at(2, 8), Code: storage.ConnectionOffline},
+		{Register: "operating", At: at(2, 12), Code: 0x1015},
+		{Register: conn, At: at(2, 12), Code: storage.ConnectionOnline},
+		{Register: "operating", At: at(3, 0), Code: 3}, // exactly at midnight
+	})
+	from := time.UnixMilli(at(2, 0))
+	devs, err := svc.Overview(ctx, from, from.Add(72*time.Hour+time.Hour))
+	require.NoError(t, err)
+	require.Len(t, devs, 3)
+	assert.Nil(t, devs[0].Last)
+	assert.Empty(t, devs[0].Days[0].Level)
+	wr1 := devs[2]
+	require.Len(t, wr1.Days, 4)
+	hour := time.Hour.Milliseconds()
+	assert.Equal(t, service.StatusDay{Date: "2026-11-02", Level: "fault", Spans: []service.StatusSpan{
+		{Level: "fault", MS: 12 * hour}, {Level: "ok", MS: 8 * hour}, {Level: "offline", MS: 4 * hour},
+	}}, wr1.Days[0])
+	assert.Equal(t, "fault", wr1.Days[1].Level, "a change at midnight keeps what held")
+	assert.Equal(t, []service.StatusSpan{{Level: "ok", MS: 24 * hour}}, wr1.Days[1].Spans)
+	assert.Equal(t, []service.StatusSpan{{Level: "ok", MS: 6 * hour}}, wr1.Days[2].Spans, "up to now")
+	assert.Equal(t, service.StatusDay{Date: "2026-11-05", Spans: []service.StatusSpan{}}, wr1.Days[3])
+	require.NotNil(t, wr1.Last)
+	assert.Equal(t, at(3, 0), wr1.Last.At.UnixMilli())
+
+	_, err = svc.Overview(ctx, from, from.Add(-time.Hour))
+	require.ErrorIs(t, err, service.ErrInvalidRange)
+	_, err = svc.Overview(ctx, from.AddDate(-2, 0, 0), from)
+	require.ErrorIs(t, err, service.ErrInvalidRange, "too many days")
+}
+
+func TestDevicesStatusDays(t *testing.T) {
+	t.Parallel()
 	svc, st := newDevices(t)
 	ctx := context.Background()
-	from, to := time.UnixMilli(1000), time.UnixMilli(9000)
-	conn := storage.ConnectionRegister
-	st.EXPECT().StatusEvents(mock.Anything, mock.Anything, int64(1000), int64(9000), 5000).
-		RunAndReturn(func(_ context.Context, id string, _, _ int64, _ int,
-		) ([]storage.StatusEvent, error) {
-			if id != "wr1" {
-				return nil, nil
-			}
-			return []storage.StatusEvent{ // newest first, then the state at from
-				{Register: conn, At: 8000, Code: storage.ConnectionStopped},
-				{Register: "operating", At: 6000, Code: 3},
-				{Register: conn, At: 5000, Code: storage.ConnectionOnline},
-				{Register: conn, At: 4000, Code: storage.ConnectionOffline},
-				{Register: "operating", At: 3000, Code: 0x1015},
-				{Register: conn, At: 3000, Code: storage.ConnectionOnline},
-				{Register: "operating", At: 500, Code: 3},
-			}, nil
-		})
-	devs, err := svc.Overview(ctx, from, to)
+	feed(st, "wr1", []storage.StatusEvent{
+		{Register: "operating", At: at(2, 0), Code: 0x1015},
+		{Register: "operating", At: at(2, 6), Code: 3},
+	})
+	from := time.UnixMilli(at(2, 0))
+	regs, err := svc.StatusDays(ctx, "wr1", from, from.Add(24*time.Hour))
 	require.NoError(t, err)
-	var wr1 service.DeviceStatus
-	for _, d := range devs {
-		if d.ID == "wr1" {
-			wr1 = d
-		} else {
-			assert.Empty(t, d.Changes, "no events: no changes")
+	require.Equal(t, storage.ConnectionRegister, regs[0].Register)
+	assert.Nil(t, regs[0].Last)
+	i := slices.IndexFunc(regs, func(r service.RegisterStatus) bool { return r.Register == "operating" })
+	require.Positive(t, i)
+	op := regs[i]
+	require.NotNil(t, op.Last)
+	assert.Equal(t, int64(3), op.Last.Code)
+	require.Len(t, op.Days, 1)
+	assert.Equal(t, "fault", op.Days[0].Level)
+	require.Len(t, op.Days[0].Spans, 2)
+	assert.Equal(t, 18*time.Hour.Milliseconds(), op.Days[0].Spans[0].MS)
+	assert.NotEmpty(t, op.Days[0].Spans[0].Texts)
+
+	_, err = svc.StatusDays(ctx, "nope", from, from)
+	require.ErrorIs(t, err, service.ErrNotFound)
+	_, err = svc.StatusDays(ctx, "wr1", from, from.Add(-time.Hour))
+	require.ErrorIs(t, err, service.ErrInvalidRange)
+	st.EXPECT().EachStatus(mock.Anything, "meter", mock.Anything, mock.Anything, mock.Anything).
+		Return(errors.New("boom"))
+	_, err = svc.StatusDays(ctx, "meter", from, from.Add(time.Hour))
+	require.ErrorContains(t, err, "boom")
+}
+
+func TestDevicesStatusTruncated(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		changes   int
+		truncated bool
+	}{{5000, false}, {5001, true}} {
+		svc, st := newDevices(t)
+		ev := make([]storage.StatusEvent, tc.changes, tc.changes+1)
+		for i := range ev {
+			ev[i] = storage.StatusEvent{Register: "operating", At: int64(10000 - i), Code: 3}
+		}
+		ev = append(ev, storage.StatusEvent{Register: "operating", At: -1, Code: 3})
+		st.EXPECT().StatusEvents(mock.Anything, "wr1", int64(0), int64(20000), 5001).Return(ev, nil)
+		got, truncated, err := svc.Status(context.Background(), "wr1", time.UnixMilli(0),
+			time.UnixMilli(20000))
+		require.NoError(t, err)
+		assert.Equal(t, tc.truncated, truncated)
+		want := 5001 // every change and the state at from
+		if tc.truncated {
+			want = 5000
+		}
+		assert.Len(t, got, want)
+	}
+}
+
+// A register with ever new codes must not grow a day without end.
+func TestDevicesStatusDaysManyStates(t *testing.T) {
+	t.Parallel()
+	svc, st := newDevices(t)
+	ev := make([]storage.StatusEvent, 100)
+	for i := range ev {
+		ev[i] = storage.StatusEvent{
+			Register: "operating", At: at(2, 0) + int64(i)*60_000, Code: int64(50000 + i),
 		}
 	}
-	levels := make([]string, len(wr1.Changes))
-	for i, c := range wr1.Changes {
-		levels[i] = c.Level
+	feed(st, "wr1", ev)
+	from := time.UnixMilli(at(2, 0))
+	regs, err := svc.StatusDays(context.Background(), "wr1", from, from.Add(time.Hour))
+	require.NoError(t, err)
+	i := slices.IndexFunc(regs, func(r service.RegisterStatus) bool { return r.Register == "operating" })
+	require.Positive(t, i)
+	spans := regs[i].Days[0].Spans
+	assert.Len(t, spans, 21, "20 states and one for the rest of their level")
+	var total int64
+	for _, s := range spans {
+		total += s.MS
 	}
-	assert.Equal(t, []string{"ok", "fault", "offline", "fault", "ok", "none"}, levels,
-		"one poll decides once; offline wins over the registers")
-	assert.Equal(t, int64(500), wr1.Changes[0].At.UnixMilli())
-
-	_, err = svc.Overview(ctx, to, from)
-	require.ErrorIs(t, err, service.ErrInvalidRange)
+	assert.Equal(t, 24*time.Hour.Milliseconds(), total)
 }

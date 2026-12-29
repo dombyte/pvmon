@@ -166,10 +166,32 @@ export type StatusLevel = 'ok' | 'notice' | 'fault' | 'offline' | 'none'
 /** The status register that holds the device connection. */
 export const connectionRegister = '@connection'
 
-/** One device of GET /api/v1/status: its generic level over time, oldest first. */
+/** How long a level with its messages held on a day. */
+export interface StatusSpan {
+  level: StatusLevel
+  texts?: Record<string, string>[]
+  ms: number
+}
+
+/** One local day of a status history; no level before the first known state. */
+export interface StatusDay {
+  date: string
+  level?: StatusLevel
+  spans: StatusSpan[]
+}
+
+/** One device of GET /api/v1/status: its generic level per day and the newest change. */
 export interface DeviceStatus {
   id: string
-  changes: { at: string; level: StatusLevel }[]
+  last: { at: string; level: StatusLevel } | null
+  days: StatusDay[]
+}
+
+/** One register of GET /api/v1/devices/{id}/status/days. */
+export interface RegisterStatus {
+  register: string
+  last: StatusEvent | null
+  days: StatusDay[]
 }
 
 /** One status change of GET /api/v1/devices/{id}/status. */

@@ -26,7 +26,7 @@ function click(event: MouseEvent): void {
 <template>
   <button
     type="button"
-    class="min-h-11 rounded-full px-3 text-sm font-medium disabled:opacity-60"
+    class="min-h-11 rounded-control px-3 text-sm font-medium disabled:opacity-60"
     :class="asking ? 'bg-fault font-semibold text-on-accent' : 'text-ink-2 hover:bg-well'"
     :disabled="disabled"
     @click="click"

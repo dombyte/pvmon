@@ -25,7 +25,8 @@ func TestRoutes(t *testing.T) {
 		Health: ok("health"), Version: ok("version"), Site: ok("site"), Energy: ok("energy"),
 		Gauge: ok("gauge"), Report: ok("report"), Quality: ok("quality"), WS: ok("ws"),
 		Devices: DeviceHandlers{
-			List: ok("list"), Get: ok("get"), Status: ok("status"), Overview: ok("overview"),
+			List: ok("list"), Get: ok("get"), Status: ok("status"), StatusDays: ok("statusdays"),
+			Overview: ok("overview"),
 		},
 		Auth: AuthHandlers{
 			Login: ok("login"), Logout: ok("logout"), Me: ok("me"), Setup: ok("setup"),
@@ -54,6 +55,7 @@ func TestRoutes(t *testing.T) {
 		{"GET", "/api/v1/devices", "R:list"},
 		{"GET", "/api/v1/devices/wr1", "R:get"},
 		{"GET", "/api/v1/devices/wr1/status", "R:status"},
+		{"GET", "/api/v1/devices/wr1/status/days", "R:statusdays"},
 		{"GET", "/api/v1/status", "R:overview"},
 		{"POST", "/api/v1/auth/login", "login"},
 		{"POST", "/api/v1/auth/logout", "logout"},

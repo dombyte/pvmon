@@ -138,9 +138,6 @@ foreignObject {
 .edge.out {
   animation: flow 0.9s linear infinite reverse;
 }
-.tint {
-  background: color-mix(in srgb, currentcolor 14%, transparent);
-}
 .node {
   transition:
     background-color 0.15s ease,

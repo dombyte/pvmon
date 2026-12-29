@@ -132,7 +132,7 @@ async function copy(): Promise<void> {
           </div>
           <button
             type="submit"
-            class="min-h-11 rounded-full bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
+            class="min-h-11 rounded-control bg-accent px-4 font-semibold text-on-accent disabled:opacity-60"
             :disabled="busy"
           >
             {{ t('settings.tokens.create') }}

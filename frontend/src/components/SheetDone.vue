@@ -6,7 +6,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <button type="button" class="press-flat min-h-11 w-full shrink-0 rounded-full bg-fill text-sm font-semibold">
+  <button type="button" class="press-flat min-h-11 w-full shrink-0 rounded-control bg-fill text-sm font-semibold">
     {{ t('common.done') }}
   </button>
 </template>

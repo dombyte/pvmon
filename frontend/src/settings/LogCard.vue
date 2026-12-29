@@ -116,7 +116,7 @@ function download(): void {
 <template>
   <Card :title="t('settings.syslog.title')">
     <div class="flex flex-wrap items-center gap-2">
-      <div class="seg wraps flex flex-wrap" role="group" :aria-label="t('settings.syslog.level')">
+      <div class="seg flex flex-wrap" role="group" :aria-label="t('settings.syslog.level')">
         <button
           v-for="l in levelFilters"
           :key="l"
@@ -144,13 +144,13 @@ function download(): void {
       <input
         v-model="filter.text"
         type="search"
-        class="min-h-11 min-w-40 flex-1 rounded-full bg-fill px-4 text-sm"
+        class="min-h-11 min-w-40 flex-1 rounded-control bg-fill px-4 text-sm"
         :placeholder="t('settings.syslog.search')"
         :aria-label="t('settings.syslog.search')"
       />
       <button
         type="button"
-        class="flex min-h-11 items-center gap-2 rounded-full bg-fill px-4 text-sm font-semibold"
+        class="flex min-h-11 items-center gap-2 rounded-control bg-fill px-4 text-sm font-semibold"
         :aria-pressed="!error && pausedAt === null"
         @click="error ? load() : pausedAt === null ? pause() : resume()"
       >
@@ -168,7 +168,7 @@ function download(): void {
       </button>
       <button
         type="button"
-        class="min-h-11 rounded-full px-4 text-sm"
+        class="min-h-11 rounded-control px-4 text-sm"
         :class="wrap ? 'toggle-on' : 'bg-fill'"
         :aria-pressed="wrap"
         @click="wrap = !wrap"
@@ -229,7 +229,7 @@ function download(): void {
       <button
         v-if="pausedAt !== null"
         type="button"
-        class="absolute right-3 bottom-3 flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent shadow-lg"
+        class="absolute right-3 bottom-3 flex min-h-10 items-center gap-1.5 rounded-control bg-accent px-4 text-sm font-semibold text-on-accent shadow-lg"
         @click="resume"
       >
         <ArrowDown :size="16" aria-hidden="true" />
@@ -242,7 +242,7 @@ function download(): void {
       </p>
       <button
         type="button"
-        class="flex min-h-11 items-center gap-2 rounded-full bg-fill px-4 text-sm font-semibold disabled:opacity-60"
+        class="flex min-h-11 items-center gap-2 rounded-control bg-fill px-4 text-sm font-semibold disabled:opacity-60"
         :disabled="!found.length"
         @click="download"
       >

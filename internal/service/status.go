@@ -1,13 +1,14 @@
 package service
 
 import (
-	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/profile"
+	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
 )
 
@@ -23,11 +24,19 @@ type LevelChange struct {
 	Level string    `json:"level"`
 }
 
-// DeviceStatus is one device of GET /api/v1/status: the generic level over time, oldest
-// first; the first change is the level active at the start of the range.
+// DeviceStatus is one device of GET /api/v1/status: its generic level per day and the
+// newest change of that level (nil when nothing is stored).
 type DeviceStatus struct {
-	ID      string        `json:"id"`
-	Changes []LevelChange `json:"changes"`
+	ID   string       `json:"id"`
+	Last *LevelChange `json:"last"`
+	Days []StatusDay  `json:"days"`
+}
+
+// RegisterStatus is one register of GET /api/v1/devices/{id}/status/days.
+type RegisterStatus struct {
+	Register string            `json:"register"`
+	Last     *StatusEventModel `json:"last"`
+	Days     []StatusDay       `json:"days"`
 }
 
 func statusRegisters(p *profile.Profile) []StatusRegister {
@@ -63,43 +72,102 @@ func connectionLevel(code int64) string {
 	}
 }
 
-// Overview returns the generic level of every device in [from, to), sorted by ID.
+// Overview returns the generic level per day of every device for the local days from
+// from up to to, sorted by ID.
 func (s *Devices) Overview(ctx context.Context, from, to time.Time) ([]DeviceStatus, error) {
+	bounds, err := s.dayBounds(from, to)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]DeviceStatus, 0, len(s.site.Devices))
 	for _, id := range slices.Sorted(maps.Keys(s.site.Devices)) {
-		d, ev, err := s.events(ctx, id, from, to, statusLimit)
+		d, err := s.deviceStatus(ctx, s.site.Devices[id], bounds)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, DeviceStatus{ID: id, Changes: s.levelChanges(d.Profile.Profile, ev)})
+		out = append(out, d)
 	}
 	return out, nil
 }
 
-// levelChanges replays the changes oldest first and keeps every change of the generic
-// level: the connection when it is not online, else the worst register level.
-func (s *Devices) levelChanges(p *profile.Profile, ev []storage.StatusEvent) []LevelChange {
-	// Registers the profile no longer has: nothing would ever clear their level.
-	ev = slices.DeleteFunc(ev, func(e storage.StatusEvent) bool {
-		_, known := p.Status[e.Register]
-		return !known && e.Register != storage.ConnectionRegister
-	})
-	slices.SortStableFunc(ev, func(a, b storage.StatusEvent) int {
-		return cmp.Compare(a.At, b.At) // not a.At-b.At: int has 32 bits on armv7
-	})
+// deviceStatus replays the changes and keeps every change of the generic level: the
+// connection when it is not online, else the worst register level.
+func (s *Devices) deviceStatus(ctx context.Context, d *site.Device, bounds []time.Time,
+) (DeviceStatus, error) {
+	out := DeviceStatus{ID: d.ID}
+	bars := newDayBars(bounds, s.clock.Now())
 	levels := map[string]string{}
-	out := []LevelChange{}
-	for i, e := range ev {
-		levels[e.Register], _ = describe(p, e)
-		if i+1 < len(ev) && ev[i+1].At == e.At {
-			continue // one poll: decide after all its changes
-		}
+	var at int64
+	decide := func() {
 		level := deviceLevel(levels)
-		if n := len(out); n == 0 || out[n-1].Level != level {
-			out = append(out, LevelChange{At: time.UnixMilli(e.At).In(s.loc), Level: level})
+		if len(levels) == 0 || out.Last != nil && out.Last.Level == level {
+			return
 		}
+		out.Last = &LevelChange{At: time.UnixMilli(at).In(s.loc), Level: level}
+		bars.add(at, level, nil)
 	}
-	return out
+	err := s.each(ctx, d, bounds, func(e storage.StatusEvent) {
+		if e.At != at {
+			decide() // one poll: decide after all its changes
+		}
+		at = e.At
+		levels[e.Register], _ = describe(d.Profile.Profile, e)
+	})
+	decide()
+	out.Days = bars.finish()
+	return out, err
+}
+
+// StatusDays returns, per register of a device, its level and messages per local day.
+func (s *Devices) StatusDays(ctx context.Context, id string, from, to time.Time,
+) ([]RegisterStatus, error) {
+	d, ok := s.site.Devices[id]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	bounds, err := s.dayBounds(from, to)
+	if err != nil {
+		return nil, err
+	}
+	names := append([]string{storage.ConnectionRegister},
+		slices.Sorted(maps.Keys(d.Profile.Status))...)
+	bars := map[string]*dayBars{}
+	last := map[string]*StatusEventModel{}
+	for _, name := range names {
+		bars[name] = newDayBars(bounds, s.clock.Now())
+	}
+	err = s.each(ctx, d, bounds, func(e storage.StatusEvent) {
+		m := s.model(d.Profile.Profile, e)
+		last[e.Register] = &m
+		bars[e.Register].add(e.At, m.Level, m.Texts)
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RegisterStatus, len(names))
+	for i, name := range names {
+		out[i] = RegisterStatus{Register: name, Last: last[name], Days: bars[name].finish()}
+	}
+	return out, nil
+}
+
+// each reads the changes of the days, whole days also when the range ends within one, of
+// the registers the profile still has: nothing would ever clear
+// the level of another one.
+func (s *Devices) each(ctx context.Context, d *site.Device, bounds []time.Time,
+	f func(storage.StatusEvent),
+) error {
+	err := s.status.EachStatus(ctx, d.ID, bounds[0].UnixMilli(), bounds[len(bounds)-1].UnixMilli(),
+		func(e storage.StatusEvent) {
+			if _, ok := d.Profile.Status[e.Register]; ok ||
+				e.Register == storage.ConnectionRegister {
+				f(e)
+			}
+		})
+	if err != nil {
+		return fmt.Errorf("service: status: %w", err)
+	}
+	return nil
 }
 
 // deviceLevel is the generic level from the current level of every register.

@@ -66,7 +66,7 @@ function cancel(): void {
       <h2 class="text-lg font-semibold">{{ t('wizard.devices.add') }}</h2>
       <button
         type="button"
-        class="min-h-11 rounded-full bg-fill px-4 text-sm"
+        class="min-h-11 rounded-control bg-fill px-4 text-sm"
         @click="cancel"
       >
         {{ t('wizard.cancel') }}
@@ -89,7 +89,7 @@ function cancel(): void {
       <ProfileStep v-model="choice" v-model:path="path" />
       <button
         type="button"
-        class="min-h-11 self-end rounded-full bg-accent px-5 text-sm font-semibold text-on-accent disabled:opacity-60"
+        class="min-h-11 self-end rounded-control bg-accent px-5 text-sm font-semibold text-on-accent disabled:opacity-60"
         :disabled="!profile"
         @click="toConnection"
       >
@@ -112,7 +112,7 @@ function cancel(): void {
       <SaveStep @saved="emit('saved')" />
       <button
         type="button"
-        class="min-h-11 self-start rounded-full bg-fill px-4 text-sm"
+        class="min-h-11 self-start rounded-control bg-fill px-4 text-sm"
         @click="another"
       >
         {{ t('wizard.add.another') }}
@@ -121,7 +121,7 @@ function cancel(): void {
     <div v-if="step > 1" class="flex justify-between gap-2 border-t border-line pt-3">
       <button
         type="button"
-        class="min-h-11 rounded-full bg-fill px-4 text-sm"
+        class="min-h-11 rounded-control bg-fill px-4 text-sm"
         @click="step--"
       >
         {{ t('wizard.back') }}
@@ -129,7 +129,7 @@ function cancel(): void {
       <button
         v-if="step === 2"
         type="button"
-        class="min-h-11 rounded-full bg-accent px-5 text-sm font-semibold text-on-accent"
+        class="min-h-11 rounded-control bg-accent px-5 text-sm font-semibold text-on-accent"
         @click="step = 3"
       >
         {{ t('wizard.next') }}

@@ -71,7 +71,7 @@ const selectedLabel = computed(() =>
       <RouterLink
         v-if="session.user"
         :to="{ name: 'wizard' }"
-        class="mt-3 inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-medium text-on-accent"
+        class="mt-3 inline-flex min-h-11 items-center rounded-control bg-accent px-4 text-sm font-medium text-on-accent"
       >
         {{ t('overview.empty.start') }}
       </RouterLink>

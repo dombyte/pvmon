@@ -164,7 +164,7 @@ const ofConsumption = computed(() => {
       </div>
       <RouterLink
         to="/day"
-        class="press-flat flex min-h-11 items-center justify-center gap-2 rounded-full bg-fill text-sm
+        class="press-flat flex min-h-11 items-center justify-center gap-2 rounded-control bg-fill text-sm
           font-semibold hover:bg-well"
       >
         <CalendarDays :size="16" aria-hidden="true" />{{ t('flow.openDay') }}

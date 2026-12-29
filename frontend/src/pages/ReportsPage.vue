@@ -119,7 +119,7 @@ const note = computed<QualityNote | undefined>(() => {
       <button
         v-if="phone"
         type="button"
-        class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-fill px-1.5 text-sm font-semibold whitespace-nowrap tabular-nums"
+        class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-control bg-fill px-1.5 text-sm font-semibold whitespace-nowrap tabular-nums"
         aria-haspopup="dialog"
         @click="periodSheet?.show()"
       >
@@ -172,7 +172,7 @@ const note = computed<QualityNote | undefined>(() => {
       <button
         v-if="phone"
         type="button"
-        class="flex min-h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent"
+        class="flex min-h-11 items-center gap-1.5 rounded-control bg-accent px-4 text-sm font-semibold text-on-accent"
         aria-haspopup="dialog"
         @click="exportSheet?.show()"
       >
@@ -186,7 +186,7 @@ const note = computed<QualityNote | undefined>(() => {
             v-for="f in ['pdf', 'csv'] as const"
             :key="f"
             type="button"
-            class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-fill px-4 text-sm font-semibold disabled:opacity-60"
+            class="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-control bg-fill px-4 text-sm font-semibold disabled:opacity-60"
             :disabled="downloading !== null || !report"
             @click="download(f)"
           >

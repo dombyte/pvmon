@@ -1,10 +1,12 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 )
 
@@ -305,7 +307,8 @@ func scanCarry(rows *sql.Rows, out map[int64]float64) error {
 }
 
 // StatusEvents returns the status changes of a device with from <= at < to (unix ms),
-// newest first and at most limit, plus per register the change active at from (spec 9.1).
+// newest first and at most limit; if fewer, plus per register the change active at from
+// (spec 9.1).
 func (r *readStore) StatusEvents(ctx context.Context, device string, from, to int64,
 	limit int,
 ) ([]StatusEvent, error) {
@@ -315,40 +318,66 @@ func (r *readStore) StatusEvents(ctx context.Context, device string, from, to in
 	if err != nil {
 		return nil, err
 	}
-	// Cut off at the limit: the state is then that of the oldest change kept, and the time
-	// before it is unknown.
-	cut := len(in) == limit && limit > 0
-	if cut {
-		from = in[limit-1].At
+	// Cut off at the limit: the state at from says nothing about the changes kept.
+	if len(in) == limit {
+		return in, nil
 	}
-	before, err := r.statusQuery(ctx, `SELECT device_id, register, max(at), code
-		FROM status_event WHERE device_id=? AND at<? GROUP BY register ORDER BY register`,
-		device, from)
+	before, err := r.statusBefore(ctx, device, from)
 	if err != nil {
 		return nil, err
-	}
-	for i := range before {
-		if cut {
-			before[i].At = from - 1 // replayed before the changes at from
-		}
 	}
 	return append(in, before...), nil
 }
 
+// The reads without a limit: none may sort, a test reads their query plans.
+const (
+	sqlStatusBefore = `SELECT device_id, register, max(at), code FROM status_event
+		WHERE device_id=? AND at<? GROUP BY register ORDER BY register`
+	sqlStatusSince = `SELECT device_id, register, at, code FROM status_event
+		WHERE device_id=? AND at>=? AND at<? ORDER BY at, register`
+)
+
+// statusBefore returns the newest change of each register before at, by register.
+func (r *readStore) statusBefore(ctx context.Context, device string, at int64,
+) ([]StatusEvent, error) {
+	return r.statusQuery(ctx, sqlStatusBefore, device, at)
+}
+
+// EachStatus implements ReadStore.
+func (r *readStore) EachStatus(ctx context.Context, device string, from, to int64,
+	f func(StatusEvent),
+) error {
+	before, err := r.statusBefore(ctx, device, from)
+	if err != nil {
+		return err
+	}
+	slices.SortStableFunc(before, func(a, b StatusEvent) int { return cmp.Compare(a.At, b.At) })
+	for _, e := range before {
+		f(e)
+	}
+	return r.eachStatusRow(ctx, f, sqlStatusSince, device, from, to)
+}
+
 func (r *readStore) statusQuery(ctx context.Context, q string, args ...any,
 ) ([]StatusEvent, error) {
+	var out []StatusEvent
+	err := r.eachStatusRow(ctx, func(e StatusEvent) { out = append(out, e) }, q, args...)
+	return out, err
+}
+
+func (r *readStore) eachStatusRow(ctx context.Context, f func(StatusEvent), q string, args ...any,
+) error {
 	rows, err := r.s.db.QueryContext(ctx, q, args...)
 	if err != nil {
-		return nil, fmt.Errorf("storage: status events: %w", err)
+		return fmt.Errorf("storage: status events: %w", err)
 	}
 	defer rows.Close()
-	var out []StatusEvent
 	for rows.Next() {
 		var e StatusEvent
 		if err := rows.Scan(&e.Device, &e.Register, &e.At, &e.Code); err != nil {
-			return nil, fmt.Errorf("storage: scan status: %w", err)
+			return fmt.Errorf("storage: scan status: %w", err)
 		}
-		out = append(out, e)
+		f(e)
 	}
-	return out, wrapRows(rows.Err())
+	return wrapRows(rows.Err())
 }
