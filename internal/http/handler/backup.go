@@ -62,7 +62,11 @@ func (h *Auth) sendBackup(w http.ResponseWriter, r *http.Request, src BackupSour
 	if err := rc.SetWriteDeadline(time.Now().Add(downloadTimeout)); err != nil {
 		h.log.Debug().Err(err).Msg("extend write deadline")
 	}
-	f, err := src.Copy(r.Context())
+	// The server sets no request timeout on this route: a large database takes longer to
+	// copy and check. The copy ends when the client leaves or pvmon stops.
+	ctx, cancel := context.WithTimeout(r.Context(), downloadTimeout)
+	defer cancel()
+	f, err := src.Copy(ctx)
 	if errors.Is(err, ErrBackupBusy) {
 		h.fail(w, apiError{http.StatusConflict, "backup_busy", "a download is running", nil})
 		return

@@ -2,15 +2,19 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/dombyte/pvmon/internal/http/router"
 )
 
 func TestServeAndShutdown(t *testing.T) {
@@ -69,4 +73,48 @@ func TestRequestDeadline(t *testing.T) {
 	req.Header.Set("Upgrade", "websocket")
 	h.ServeHTTP(httptest.NewRecorder(), req)
 	assert.False(t, bounded)
+}
+
+// The long route has no request timeout, and its context still ends when the client that
+// sent a JSON body leaves.
+func TestLongRouteEndsWithTheClient(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	started := make(chan bool, 1)
+	ended := make(chan error, 1)
+	s := New(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		var body map[string]string
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		_, limited := r.Context().Deadline()
+		started <- limited
+		<-r.Context().Done()
+		ended <- r.Context().Err()
+	}), time.Minute)
+	go func() { _ = s.Serve(ln) }()
+	t.Cleanup(func() { _ = s.Shutdown(context.Background()) })
+	ctx, cancel := context.WithCancel(context.Background())
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		"http://"+ln.Addr().String()+longRoute, strings.NewReader(`{"password":"pw"}`))
+	require.NoError(t, err)
+	go func() {
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+	}()
+	assert.False(t, <-started, "no deadline")
+	cancel()
+	select {
+	case err := <-ended:
+		require.ErrorIs(t, err, context.Canceled)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the context did not end")
+	}
+}
+
+// A renamed route would get the request timeout back without any other test failing.
+func TestLongRouteExists(t *testing.T) {
+	t.Parallel()
+	assert.Contains(t, router.Patterns(), "POST "+longRoute)
 }

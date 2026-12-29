@@ -23,7 +23,7 @@ location. Without it, you must enter the device passwords again.
 
 You can also download a copy of the database: **Settings** → **Data and backup** →
 **Download the database**. pvmon asks for your password again. An API token cannot do this.
-pvmon must make the copy within `app.request_timeout` (default 30 s).
+The copy of a large database can take some minutes. It ends when you close the page.
 
 ## Restore a backup
 

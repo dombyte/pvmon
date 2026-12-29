@@ -1,6 +1,7 @@
 package handler_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -101,4 +102,23 @@ func TestBackupEndsAStalledDownloadOnStop(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the download did not end")
 	}
+}
+
+// A client that leaves must not keep the next download waiting for its copy.
+func TestBackupCopyEndsWithTheClient(t *testing.T) {
+	t.Parallel()
+	h, svc := authHandler(t, false)
+	svc.EXPECT().ConfirmBackup(mock.Anything, admin(), "pw", "").Return(nil)
+	src := mocks.NewMockBackupSource(t)
+	src.EXPECT().Copy(mock.Anything).RunAndReturn(
+		func(ctx context.Context) (handler.BackupFile, error) {
+			return handler.BackupFile{}, ctx.Err()
+		})
+	f := h.Backup(src)
+	rec := call(func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithCancel(r.Context())
+		cancel()
+		f(w, r.WithContext(ctx))
+	}, http.MethodPost, `{"password":"pw"}`, asAdmin)
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
 }
