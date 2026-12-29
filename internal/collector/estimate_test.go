@@ -126,7 +126,8 @@ func TestClockCorrectedForward(t *testing.T) {
 	assert.InDelta(t, 8200, tot.Wh, 500, "20 + 40 + 10 + 2 + 10 min at 6 kW")
 	// The correction is no time of the history recorded before the clock went wrong.
 	assert.Zero(t, r.slot(t, 0).Flags, "counter")
-	grid := r.e.total(t, "grid", "energy_in", moreStart, minutes(15))
+	// Not the first slot: the first poll of a run flags its own.
+	grid := r.e.total(t, "grid", "energy_in", minutes(15), minutes(30))
 	assert.Zero(t, grid.Flags&(storage.FlagGap|storage.FlagUnplaced), "power only")
 }
 

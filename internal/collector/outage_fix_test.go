@@ -1,6 +1,8 @@
 package collector_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -8,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/dombyte/pvmon/internal/collector"
+	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
 )
@@ -62,5 +65,76 @@ func TestPowerOnlyRestartLeavesAGap(t *testing.T) {
 	e.runStopped(t, e.build(t, s, srcs), moreStart.Add(2*time.Hour))
 	tot := e.total(t, "main", "energy_out", moreStart.Add(45*time.Minute),
 		moreStart.Add(time.Hour))
+	assert.NotZero(t, tot.Flags&storage.FlagGap)
+}
+
+// After a power cut no stop was stored, so nothing tells how long pvmon did not run: the
+// slot of the first poll must not look complete.
+func TestPowerOnlyCrashLeavesAGap(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	srcs := map[string]collector.Source{"d1": &fnSource{
+		clock: e.clock,
+		f:     func(time.Time) (map[int]uint16, error) { return map[int]uint16{100: 1}, nil },
+	}}
+	ctx, crash := context.WithCancel(context.Background())
+	require.NoError(t, e.build(t, s, srcs).Start(ctx))
+	e.runUntil(minutes(17), pollInterval)
+	crash() // no Stop: no last flush, no stop event
+	require.Eventually(t, func() bool { return e.clock.Waiters() == 0 }, time.Second,
+		time.Millisecond)
+	e.clock.Advance(10 * time.Minute)
+	e.runStopped(t, e.build(t, s, srcs), minutes(45))
+	crashed := e.total(t, "main", "energy_out", minutes(15), minutes(30))
+	assert.NotZero(t, crashed.Flags&storage.FlagGap)
+	after := e.total(t, "main", "energy_out", minutes(30), minutes(45))
+	assert.Zero(t, after.Flags&storage.FlagGap)
+}
+
+// backSource reads the wall clock 7 s behind from cut on. The poll timer is monotonic, so
+// a step back does not move it; the fake clock has no such reading.
+type backSource struct {
+	*fnSource
+	cut time.Time
+}
+
+func (s backSource) Fetch(ctx context.Context) (profile.Sample, error) {
+	smp, err := s.fnSource.Fetch(ctx)
+	if !smp.At.Before(s.cut) {
+		smp.At = smp.At.Add(-7 * time.Second)
+	}
+	return smp, err
+}
+
+// A small backward step of the clock misses no poll, so the day stays complete.
+func TestPowerOnlySmallStepBackLeavesNoGap(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return map[int]uint16{100: 1}, nil
+	}}
+	srcs := map[string]collector.Source{"d1": backSource{src, minutes(20)}}
+	e.runStopped(t, e.build(t, s, srcs), minutes(45))
+	tot := e.total(t, "main", "energy_out", minutes(15), minutes(30))
+	assert.Zero(t, tot.Flags&storage.FlagGap)
+	assert.InDelta(t, 250, tot.Wh, 5, "15 min at 1 kW")
+}
+
+// Polls that failed are missed, also when the clock then steps back behind the last one.
+func TestPowerOnlyFailedPollBeforeStepBackLeavesAGap(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	src := &fnSource{clock: e.clock, f: func(at time.Time) (map[int]uint16, error) {
+		if !at.Before(minutes(20).Add(-5*time.Second)) && at.Before(minutes(20)) {
+			return nil, errors.New("no answer")
+		}
+		return map[int]uint16{100: 1}, nil
+	}}
+	srcs := map[string]collector.Source{"d1": backSource{src, minutes(20)}}
+	e.runStopped(t, e.build(t, s, srcs), minutes(45))
+	tot := e.total(t, "main", "energy_out", minutes(15), minutes(30))
 	assert.NotZero(t, tot.Flags&storage.FlagGap)
 }

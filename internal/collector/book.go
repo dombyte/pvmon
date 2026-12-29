@@ -242,14 +242,15 @@ func shareWeights(vals decoded, shares []sharePlan) ([]float64, float64) {
 func (r *deviceRun) bookIntegrations(b *booking) {
 	for _, ip := range r.plan.integrates {
 		v, ok := b.vals.get(ip.power)
+		polled := r.integ[ip.power].prev != nil // before this poll replaces it
 		if !ok {
 			r.integ[ip.power].Reset()
-			r.markLost(b, ip)
+			r.markLost(b, ip, polled)
 			continue
 		}
 		wh, ok := r.integ[ip.power].Update(v.Num, b.at, b.gap)
 		if !ok {
-			r.markLost(b, ip)
+			r.markLost(b, ip, polled)
 			continue
 		}
 		key, other := ip.pos, ip.neg
@@ -271,9 +272,11 @@ func (r *deviceRun) bookIntegrations(b *booking) {
 
 // markLost flags the span since the last successful poll as a gap: a power-only meter
 // cannot tell its energy there, so those slots are missing, never complete (spec 5.3).
-// Before the first poll of a run there is no span to flag.
-func (r *deviceRun) markLost(b *booking, ip integratePlan) {
-	if r.lastOK.IsZero() {
+// The first poll of a run flags its own slot: after a crash nothing tells when the last one
+// was. polled says that this run has read the power before: then a small backward step of the
+// clock without a failed poll misses nothing (spec 5.2).
+func (r *deviceRun) markLost(b *booking, ip integratePlan, polled bool) {
+	if back := r.lastOK.Sub(b.at); polled && !r.failed && back > 0 && back <= r.limit() {
 		return
 	}
 	for _, s := range []*storage.SeriesKey{ip.pos, ip.neg} {
