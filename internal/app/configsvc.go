@@ -3,14 +3,12 @@ package app
 import (
 	"context"
 	"errors"
-	"os"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/config"
 	"github.com/dombyte/pvmon/internal/configstore"
 	"github.com/dombyte/pvmon/internal/http/handler"
 	"github.com/dombyte/pvmon/internal/http/router"
-	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/service"
 	"github.com/dombyte/pvmon/internal/site"
 )
@@ -23,11 +21,7 @@ func (r *runtime) collectorDeps() collector.Deps {
 }
 
 func (r *runtime) configHandlers(l *Loaded) router.ConfigHandlers {
-	loader, err := profile.NewLoader(l.builtin, os.ReadFile)
-	if err != nil { // the same profiles were loaded at start
-		r.log.Error().Err(err).Msg("profiles")
-	}
-	h := handler.NewConfig(r, service.NewProfiles(loader), r.log)
+	h := handler.NewConfig(r, service.NewProfiles(l.loader), r.log)
 	return router.ConfigHandlers{
 		Overview: h.Overview, Settings: h.Settings, PutSettings: h.PutSettings,
 		Export: h.Export, Object: h.Object, PutObject: h.PutObject,
@@ -171,11 +165,7 @@ func (r *runtime) putSettings(ctx context.Context, by string, set map[string]any
 
 // Export implements handler.ConfigService.
 func (r *runtime) Export(context.Context) ([]byte, error) {
-	out, err := config.Export(r.current().Result)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // config errors carry their prefix
-	}
-	return out, nil
+	return config.Export(r.current().Result) //nolint:wrapcheck // config errors carry their prefix
 }
 
 // commit validates next as a whole, stores it and applies it; the caller holds mu.
@@ -195,7 +185,10 @@ func (r *runtime) commit(ctx context.Context, next *configstore.Snapshot, by str
 	// every later save is a conflict.
 	snap, err := r.cs.Load(context.WithoutCancel(ctx))
 	if err != nil {
-		return err //nolint:wrapcheck // configstore errors carry their prefix
+		// next is what was stored: apply it, else the change stays without effect.
+		r.log.Warn().Err(err).Msg("read back the stored configuration")
+		next.Rev = rev
+		snap = next
 	}
 	r.snap = snap
 	l.Site.Rev = rev

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -79,14 +80,16 @@ func Serve(ctx context.Context, o ServeOptions) error {
 		log.Warn().Msg(w)
 	}
 	// An unknown zone silently means UTC: days and totals would be shifted.
-	if tz := os.Getenv("TZ"); tz != "" && o.Location.String() == "Local" {
+	// Go names the fallback "UTC", also for time.Local.
+	tz := strings.TrimPrefix(os.Getenv("TZ"), ":")
+	if tz != "" && tz != "UTC" && o.Location.String() == "UTC" {
 		log.Warn().Str("TZ", tz).Msg("unknown time zone, using UTC")
 	}
 	lock, err := lockServer(cfg.Storage.Path)
 	if err != nil {
 		return err
 	}
-	defer releaseLock(lock, log.Logger)
+	defer logClose(lock.Release, "release lock", log.Logger)
 	return run(ctx, o, log.Logger)
 }
 
@@ -138,9 +141,10 @@ func lockServer(dbPath string) (*maintenance.Lock, error) {
 	return lock, nil
 }
 
-func releaseLock(l *maintenance.Lock, log zerolog.Logger) {
-	if err := l.Release(); err != nil {
-		log.Warn().Err(err).Msg("release lock")
+// logClose closes what Serve opened; at the end a failure can only be logged.
+func logClose(closeIt func() error, msg string, log zerolog.Logger) {
+	if err := closeIt(); err != nil {
+		log.Warn().Err(err).Msg(msg)
 	}
 }
 
@@ -150,11 +154,7 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("app: %w", err)
 	}
-	defer func() {
-		if cerr := db.Close(); cerr != nil {
-			log.Warn().Err(cerr).Msg("close database")
-		}
-	}()
+	defer logClose(db.Close, "close database", log)
 	st, err := migrated(ctx, o, db)
 	if err != nil {
 		return err
@@ -166,14 +166,9 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	o.Loaded = loaded
 	root, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
-	sup, err := health.NewSupervisor(o.Clock, sweepInterval, cancel, log)
-	if err != nil {
-		return fmt.Errorf("app: %w", err)
-	}
-	d, err := newLiveDeps(o, st)
-	if err != nil {
-		return err
-	}
+	//nolint:errcheck // deps set
+	sup, _ := health.NewSupervisor(o.Clock, sweepInterval, cancel, log)
+	d := newLiveDeps(o, st)
 	rt := newRuntime(runtimeDeps{o: o, sup: sup, d: d, cs: cs, snap: snap}, log)
 	rt.register()
 	rt.download.clean(log)
@@ -221,13 +216,10 @@ type liveDeps struct {
 	hub   *util.Slot[*ws.Hub] // current WebSocket hub, replaced on restart
 }
 
-func newLiveDeps(o ServeOptions, st *storage.Storage) (liveDeps, error) {
+func newLiveDeps(o ServeOptions, st *storage.Storage) liveDeps {
 	bus := eventbus.New()
-	cache, err := livecache.New(bus, o.Clock)
-	if err != nil {
-		return liveDeps{}, fmt.Errorf("app: %w", err)
-	}
-	return liveDeps{st: st, bus: bus, cache: cache, hub: &util.Slot[*ws.Hub]{}}, nil
+	cache, _ := livecache.New(bus, o.Clock) //nolint:errcheck // deps set
+	return liveDeps{st: st, bus: bus, cache: cache, hub: &util.Slot[*ws.Hub]{}}
 }
 
 // collectorFactory builds the collector of a connection and records its transport, so the
@@ -280,7 +272,7 @@ func runServer(root context.Context, o ServeOptions, rt *runtime, log zerolog.Lo
 	go func() { supDone <- sup.Run(root) }()
 	log.Info().Str("addr", ln.Addr().String()).Msg("listening")
 	<-root.Done()
-	return shutdown(root, srv, supDone, log)
+	return shutdown(root, srv, supDone, ShutdownDeadline, log)
 }
 
 func handlers(o ServeOptions, sup *health.Supervisor, d liveDeps, ah router.AuthHandlers,
@@ -352,11 +344,11 @@ func deviceHandlers(o ServeOptions, st service.StatusReader, sup service.Snapsho
 	}
 }
 
-// shutdown runs the single-phase shutdown within ShutdownDeadline.
+// shutdown runs the single-phase shutdown within deadline (ShutdownDeadline).
 func shutdown(root context.Context, srv *server.Server, supDone <-chan error,
-	log zerolog.Logger,
+	deadline time.Duration, log zerolog.Logger,
 ) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(root), ShutdownDeadline)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(root), deadline)
 	defer cancel()
 	log.Info().Msg("shutting down")
 	err := srv.Shutdown(ctx)
