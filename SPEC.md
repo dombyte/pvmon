@@ -82,7 +82,7 @@ The core separation is **device** (what pvmon polls) versus **meter** (what pvmo
 | `battery` | discharging | `energy_in` (charged), `energy_out` (discharged); `soc` in % | yes |
 | `consumer` | consumption | `energy_in` | yes; has `category` |
 | `backup` | consumption on the backup output | `energy_in` | yes |
-| `inverter` | AC output of an inverter (diagnostic only) | `energy_out`, `energy_in` | yes |
+| `inverter` | AC output of an inverter (diagnostic only; for a grid block see below) | `energy_out`, `energy_in` | yes |
 
 **Consumer categories:** `wallbox`, `heatpump`, `heater`, `other`. The category controls the flow diagram (one node for each category) and the report sections.
 
@@ -106,7 +106,7 @@ A `pv` meter MAY name a top-level `pv` meter as `parent` (one level). This is a 
 | `site/self_consumption` | (PV − export) / PV, from summed energy |
 | `site/grid_net` | export − import. This is a debug value and is never in reports |
 
-A device can report grid values while a dedicated grid meter exists. In this case the grid channels of the device become `inverter` diagnostics.
+A device can report grid values while a dedicated grid meter exists. In this case the grid channels of the device become `inverter` diagnostics. They keep the grid direction: `power` > 0 is import and `energy_in` is import.
 
 **Only what is used.** A device polls only the channels of the blocks that its configured meters use. It also polls their dependencies and its status fields. The dependencies are:
 

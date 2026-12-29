@@ -327,3 +327,17 @@ func TestAddressesAndReservedIDs(t *testing.T) {
 		require.NoError(t, err, good)
 	}
 }
+
+// Setup R3: the grid values of an inverter stay grid values as its diagnostic meter.
+func TestFlowRole(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ role, block, want string }{
+		{"inverter", "grid", "grid"},
+		{"inverter", "inverter", "inverter"},
+		{"consumer", "grid", "consumer"},
+		{"grid", "grid", "grid"},
+	} {
+		m := Meter{Role: tc.role, Block: profile.Block{Role: tc.block}}
+		assert.Equal(t, tc.want, m.FlowRole(), "%s on a %s block", tc.role, tc.block)
+	}
+}

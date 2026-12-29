@@ -52,7 +52,7 @@ func NewSource(s *site.Site, d *site.Device, clock util.Clock, loc *time.Locatio
 	}
 	for _, id := range d.Meters {
 		m := s.Meters[id]
-		src.roles[m.Source], src.cats[m.Source] = m.Role, m.Category
+		src.roles[m.Source], src.cats[m.Source] = m.FlowRole(), m.Category
 		if m.Role == profile.RoleConsumer {
 			src.shares[m.Source] = 1 / float64(count(s.Meters, m.Role, m.Category, nil))
 		}

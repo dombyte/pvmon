@@ -332,3 +332,16 @@ func TestPlanWithoutPowerOrDirection(t *testing.T) {
 	planIntegration(pl, &site.Meter{Role: profile.RoleBattery, Source: "b"}, blk)
 	assert.Empty(t, pl.integrates, "nothing to integrate")
 }
+
+// The counters of a grid block used as inverter diagnostic are placed by the grid's power:
+// import feeds energy_in.
+func TestPowerSignOfADiagnosticGridBlock(t *testing.T) {
+	t.Parallel()
+	blk := profile.Block{Role: "grid", Channels: map[string]profile.Channel{"power": {}}}
+	d := &site.Device{Profile: &profile.Loaded{Profile: &profile.Profile{
+		Blocks: map[string]profile.Block{"grid": blk},
+	}}}
+	m := &site.Meter{Role: "inverter", Block: blk}
+	assert.InDelta(t, 1, powerSign(d, m, ref{"grid", "energy_in"}), 0)
+	assert.InDelta(t, -1, powerSign(d, m, ref{"grid", "energy_out"}), 0)
+}

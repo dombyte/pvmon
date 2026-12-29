@@ -119,3 +119,12 @@ type Meter struct {
 	Reversed   bool // Block reads the registers of the other direction
 	Block      profile.Block
 }
+
+// FlowRole is the role whose sign rule the meter's data follows (spec 2). A grid block used
+// as inverter diagnostic still measures the grid, not the output of the inverter.
+func (m *Meter) FlowRole() string {
+	if m.Role == profile.RoleInverter && m.Block.Role == profile.RoleGrid {
+		return profile.RoleGrid
+	}
+	return m.Role
+}

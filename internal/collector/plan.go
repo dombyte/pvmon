@@ -206,7 +206,7 @@ func powerSign(d *site.Device, m *site.Meter, r ref) float64 {
 	}
 	role := d.Profile.Blocks[r.block].Role
 	if m != nil {
-		role = m.Role
+		role = m.FlowRole()
 	}
 	switch pos, neg := site.IntegratedChannels(role); r.channel {
 	case pos:
@@ -260,7 +260,7 @@ func planIntegration(pl *devicePlan, m *site.Meter, blk profile.Block) {
 	if _, ok := blk.Channels["power"]; !ok {
 		return
 	}
-	pos, neg := site.IntegratedChannels(m.Role)
+	pos, neg := site.IntegratedChannels(m.FlowRole())
 	ip := integratePlan{power: ref{m.Source, "power"}}
 	if pos != "" {
 		ip.pos = &storage.SeriesKey{Meter: m.ID, Channel: pos}
