@@ -295,11 +295,14 @@ type AuditEntry struct {
 
 // LoginRecord is what a successful login writes in one transaction.
 type LoginRecord struct {
-	UserID  int64
-	At      int64  // unix ms
-	PwHash  string // upgraded hash; "" keeps the stored one
-	Session Session
-	Audit   AuditEntry
+	UserID int64
+	At     int64  // unix ms
+	PwHash string // upgraded hash; "" keeps the stored one
+	// Verified is the hash the password was checked against. The login fails with
+	// ErrNotFound when the stored one is another by now.
+	Verified string
+	Session  Session
+	Audit    AuditEntry
 }
 
 // AuthStore is the write interface of the auth service and the user/token CLI jobs. Every

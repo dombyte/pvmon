@@ -244,12 +244,15 @@ func (s *Service) startSession(ctx context.Context, u storage.User, hash, ip str
 	}
 	ms := now.UnixMilli()
 	err = s.d.Store.RecordLogin(ctx, storage.LoginRecord{
-		UserID: u.ID, At: ms, PwHash: hash,
+		UserID: u.ID, At: ms, PwHash: hash, Verified: u.PwHash,
 		Session: storage.Session{
 			TokenHash: hashToken(tok), UserID: u.ID, CreatedAt: ms, LastSeen: ms,
 		},
 		Audit: s.audit("user:"+u.Name, ActionLogin, map[string]any{"ip": ip}),
 	})
+	if errors.Is(err, storage.ErrNotFound) {
+		return Login{}, ErrBadCredential // the password changed while it was checked
+	}
 	if err != nil {
 		return Login{}, fmt.Errorf("auth: login: %w", err)
 	}
