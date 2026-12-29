@@ -884,6 +884,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 - The names are the visible gauge series of the meters, plus `site/pv` and `site/soc`.
 - `site/pv` is the sum of the top-level PV power. Its min and max are the sums of the extremes of the parts. This gives a band that contains the true one.
 - `site/soc` is weighted like the live SoC.
+- Before the first data of a meter that was added later, `site/pv` and `site/soc` leave that meter out (section 5.4).
 - A slot is listed only when every part has data.
 - `at` is the slot start in server time.
 - Site powers for the day view come from `GET /api/v1/energy?level=bucket` (avg power = Wh × 4). It already contains every site quantity.

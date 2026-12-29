@@ -37,7 +37,8 @@ func (s *Service) Quality(ctx context.Context, from, to time.Time) (Quality, err
 		From: Slot(util.Midnight(from, s.loc)),
 		To:   Slot(util.Day(y, m, d+1, s.loc)),
 	}
-	if span.To-span.From > MaxDays*slotsPerDay {
+	fy, fm, fd := from.In(s.loc).Date()
+	if span.To > Slot(util.Day(fy, fm, fd+MaxDays, s.loc)) {
 		return Quality{}, ErrRangeTooLong
 	}
 	first, err := s.firstSlot(ctx)
