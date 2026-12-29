@@ -275,33 +275,89 @@ func TestEnergyClosedYearCached(t *testing.T) {
 	assert.Len(t, got, 2)
 }
 
-func TestEnergySiteQuantities(t *testing.T) {
-	t.Parallel()
-	e := fill(t)
+// putGrid books in and out into every slot of a November day; the grid series start there.
+func (e *env) putGrid(t *testing.T, day int, in, out float64) {
+	t.Helper()
 	ctx := context.Background()
-	ids, err := e.st.Collector().EnsureSeries(ctx, 0, []storage.SeriesDef{
-		{SeriesKey: storage.SeriesKey{Meter: "grid", Channel: "energy_in"}, Kind: site.KindEnergy},
-		{SeriesKey: storage.SeriesKey{Meter: "grid", Channel: "energy_out"}, Kind: site.KindEnergy},
+	from := e.midnight(2026, 11, day)
+	kin := storage.SeriesKey{Meter: "grid", Channel: "energy_in"}
+	kout := storage.SeriesKey{Meter: "grid", Channel: "energy_out"}
+	ids, err := e.st.Collector().EnsureSeries(ctx, from, []storage.SeriesDef{
+		{SeriesKey: kin, Kind: site.KindEnergy}, {SeriesKey: kout, Kind: site.KindEnergy},
 	})
 	require.NoError(t, err)
-	gin := ids[storage.SeriesKey{Meter: "grid", Channel: "energy_in"}]
-	gout := ids[storage.SeriesKey{Meter: "grid", Channel: "energy_out"}]
-	d16 := e.midnight(2026, 11, 16)
 	var bs []storage.EnergyBucket
-	for s := d16; s < d16+96; s++ {
-		bs = append(bs, storage.EnergyBucket{SeriesID: gin, Slot: s, Wh: 1},
-			storage.EnergyBucket{SeriesID: gout, Slot: s, Wh: 0.5})
+	for s := from; s < from+96; s++ {
+		bs = append(bs, storage.EnergyBucket{SeriesID: ids[kin], Slot: s, Wh: in},
+			storage.EnergyBucket{SeriesID: ids[kout], Slot: s, Wh: out})
 	}
 	require.NoError(t, e.st.Collector().Flush(ctx, storage.Batch{
 		Energy:     bs,
 		TodayStart: Slot(util.Midnight(e.clock.Now(), e.loc)),
 	}))
+}
 
+func TestEnergySiteQuantities(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	e.putGrid(t, 16, 1, 0.5)
 	cons := e.day(t, site.QuantityConsumption, LevelDay, 16, 16)[0]
 	assert.InDelta(t, 96+96-48, *cons.Value.Value, 1e-9)
 	assert.True(t, cons.Complete)
 	ss := e.day(t, QuantitySelfSufficiency, LevelDay, 16, 16)[0]
 	assert.InDelta(t, 100*48.0/144, *ss.Value.Value, 1e-9)
+}
+
+// Regression: a PV series created while the clock was ahead was left out of the balance
+// until then, so the consumption was negative and complete.
+func TestConsumptionOfSeriesCreatedAhead(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	e.putGrid(t, 16, 0.25, 0.5)
+	_, err := e.db.ExecContext(context.Background(),
+		`UPDATE series SET active_from=? WHERE id=?`, e.midnight(2027, 11, 16), e.pv)
+	require.NoError(t, err)
+	cons := e.day(t, site.QuantityConsumption, LevelDay, 16, 16)[0]
+	assert.InDelta(t, 96+24-48, *cons.Value.Value, 1e-9)
+}
+
+// Without the grid meter the PV yield alone would pass as consumption.
+func TestNoConsumptionBeforeGridMeter(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	e.putGrid(t, 17, 1, 0.5)
+	days := e.day(t, site.QuantityConsumption, LevelDay, 16, 17)
+	assert.Nil(t, days[0].Value.Value)
+	assert.NotNil(t, days[1].Value.Value)
+}
+
+// purgingReader runs a purge between the buckets and the carry of the first lifetime.
+type purgingReader struct {
+	Reader
+	purge func()
+}
+
+func (r *purgingReader) Carry(ctx context.Context, ids []int64) (map[int64]float64, error) {
+	if r.purge != nil {
+		r.purge()
+		r.purge = nil
+	}
+	return r.Reader.Carry(ctx, ids)
+}
+
+// A purge moves energy from buckets to carry: a lifetime it overtakes counts it once.
+func TestTotalDuringPurge(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	rd := &purgingReader{Reader: e.st.Read(), purge: func() {
+		cut := time.Date(2026, 11, 17, 0, 0, 0, 0, e.loc)
+		_, err := e.st.Retention().Purge(context.Background(), cut)
+		require.NoError(t, err)
+	}}
+	var err error
+	e.svc, err = New(e.site, rd, e.st.Derive(), e.clock, e.loc)
+	require.NoError(t, err)
+	assert.InDelta(t, 240, *e.day(t, "pv/energy_out", LevelTotal, 19, 19)[0].Value.Value, 1e-9)
 }
 
 func TestUnknownSeries(t *testing.T) {

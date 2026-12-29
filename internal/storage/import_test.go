@@ -146,11 +146,31 @@ func TestActiveFrom(t *testing.T) {
 	ctx := context.Background()
 	s, _ := newStorage(t)
 	key := SeriesKey{"pv", "energy_out"}
-	ids, err := s.Collector().EnsureSeries(ctx, 77, []SeriesDef{{SeriesKey: key, Kind: 2}})
+	ids, err := s.Collector().EnsureSeries(ctx, minClockSlot+77, []SeriesDef{{SeriesKey: key, Kind: 2}})
 	require.NoError(t, err)
 	got, err := s.Read().ActiveFrom(ctx, []int64{ids[key]})
 	require.NoError(t, err)
-	assert.Equal(t, map[int64]int64{ids[key]: 77}, got)
+	assert.Equal(t, map[int64]int64{ids[key]: minClockSlot + 77}, got)
+	// Buckets written after the clock went back are older than active_from.
+	for _, b := range []Batch{
+		{Energy: []EnergyBucket{{SeriesID: ids[key], Slot: minClockSlot + 60, Wh: 1}}},
+		{Gauges: []GaugeBucket{{SeriesID: ids[key], Slot: minClockSlot + 40, Avg: 1, Cover: 1}}},
+	} {
+		require.NoError(t, s.Collector().Flush(ctx, b))
+		got, err = s.Read().ActiveFrom(ctx, []int64{ids[key]})
+		require.NoError(t, err)
+		want := int64(minClockSlot + 60)
+		if len(b.Gauges) > 0 {
+			want = minClockSlot + 40
+		}
+		assert.Equal(t, want, got[ids[key]])
+	}
+	// A bucket of a clock that was never set hides no history.
+	require.NoError(t, s.Collector().Flush(ctx,
+		Batch{Energy: []EnergyBucket{{SeriesID: ids[key], Slot: 5, Wh: 1}}}))
+	got, err = s.Read().ActiveFrom(ctx, []int64{ids[key]})
+	require.NoError(t, err)
+	assert.Equal(t, int64(minClockSlot+40), got[ids[key]])
 	_, err = s.Read().ActiveFrom(ctx, []int64{999})
 	require.Error(t, err)
 }
