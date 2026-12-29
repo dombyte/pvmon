@@ -20,7 +20,9 @@ type DevicesService interface {
 	List() []service.DeviceInfo
 	Get(id string) (service.DeviceDetail, error)
 	Status(ctx context.Context, id string, from, to time.Time,
-	) ([]service.StatusEventModel, error)
+	) ([]service.StatusEventModel, bool, error)
+	StatusDays(ctx context.Context, id string, from, to time.Time,
+	) ([]service.RegisterStatus, error)
 	Overview(ctx context.Context, from, to time.Time) ([]service.DeviceStatus, error)
 }
 
@@ -64,15 +66,29 @@ func (h *Devices) Status(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	ev, err := h.svc.Status(r.Context(), r.PathValue("id"), from, to)
+	ev, truncated, err := h.svc.Status(r.Context(), r.PathValue("id"), from, to)
 	if err != nil {
 		h.writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"events": ev}, h.log)
+	writeJSON(w, http.StatusOK, map[string]any{"events": ev, "truncated": truncated}, h.log)
 }
 
-// Overview writes the generic level of every device over time (GET /api/v1/status);
+// StatusDays writes the day bars of every register of a device; start/end as for Status.
+func (h *Devices) StatusDays(w http.ResponseWriter, r *http.Request) {
+	from, to, ok := h.queryRange(w, r)
+	if !ok {
+		return
+	}
+	regs, err := h.svc.StatusDays(r.Context(), r.PathValue("id"), from, to)
+	if err != nil {
+		h.writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"registers": regs}, h.log)
+}
+
+// Overview writes the generic level per day of every device (GET /api/v1/status);
 // start/end as for Status.
 func (h *Devices) Overview(w http.ResponseWriter, r *http.Request) {
 	from, to, ok := h.queryRange(w, r)
@@ -140,7 +156,8 @@ func (h *Devices) writeError(w http.ResponseWriter, err error) {
 		fail(w, apiError{http.StatusNotFound, "not_found", "unknown device", nil}, h.log)
 	case errors.Is(err, service.ErrInvalidRange):
 		fail(w, apiError{
-			http.StatusBadRequest, "invalid_range", "end must not be before start",
+			http.StatusBadRequest, "invalid_range",
+			"end must not be before start; at most 366 days",
 			nil,
 		}, h.log)
 	default:

@@ -344,10 +344,11 @@ func deviceHandlers(o ServeOptions, st service.StatusReader, sup service.Snapsho
 	log zerolog.Logger,
 ) router.DeviceHandlers {
 	//nolint:errcheck // deps set
-	ds, _ := service.NewDevices(o.Loaded.Site, sup, st, o.Location)
+	ds, _ := service.NewDevices(o.Loaded.Site, sup, st, o.Clock, o.Location)
 	dh, _ := handler.NewDevices(ds, o.Clock, o.Location, log) //nolint:errcheck // deps set
 	return router.DeviceHandlers{
-		List: dh.List, Get: dh.Get, Status: dh.Status, Overview: dh.Overview,
+		List: dh.List, Get: dh.Get, Status: dh.Status, StatusDays: dh.StatusDays,
+		Overview: dh.Overview,
 	}
 }
 

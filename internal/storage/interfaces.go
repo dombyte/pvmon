@@ -176,9 +176,13 @@ type ReadStore interface {
 	// Carry returns the carried energy (spec 7.4) per series ID; absent = 0.
 	Carry(ctx context.Context, ids []int64) (map[int64]float64, error)
 	// StatusEvents returns a device's status changes in [from, to) (unix ms), newest first
-	// and at most limit, followed by the change of each register active at from.
+	// and at most limit. Below the limit, the change of each register active at from follows.
 	StatusEvents(ctx context.Context, device string, from, to int64, limit int,
 	) ([]StatusEvent, error)
+	// EachStatus calls f, oldest first, for the change of each register active at from and
+	// then for every change in [from, to). It keeps no list, so it has no limit. f must not
+	// call the store.
+	EachStatus(ctx context.Context, device string, from, to int64, f func(StatusEvent)) error
 }
 
 // EnergySum is the grouped sum of one series over a slot range.

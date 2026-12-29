@@ -14,8 +14,8 @@ import { deviceLine } from '@/devices/line'
 import StateLine from '@/devices/StateLine.vue'
 import StatusBars from '@/devices/StatusBars.vue'
 import StatusLegend from '@/devices/StatusLegend.vue'
-import { dayLevels, daySpans, newest, type DaySpan } from '@/devices/status'
-import { statusChoices as choices, useStatusDays } from '@/devices/useStatusDays'
+import { dayBars, type DaySpan } from '@/devices/status'
+import { useStatusDays } from '@/devices/useStatusDays'
 import { formatNumber, formatPower, type Lang } from '@/format'
 import { useSubscription } from '@/live/useSubscription'
 import { directed } from '@/overview/power'
@@ -26,7 +26,7 @@ const { t, locale } = useI18n()
 const lang = computed(() => locale.value as Lang)
 const site = useSiteStore()
 const direction = useDirectionText()
-const { stored, n, today, days, desktop } = useStatusDays()
+const { n, today, days } = useStatusDays()
 
 /** Device states change with the health sweep; the day levels change slowly. */
 const refreshMs = 15_000
@@ -58,18 +58,10 @@ function meters(d: DeviceInfo) {
 
 const rows = computed(() => {
   const all = (data.value?.devices ?? []).map((d) => {
-    const changes = status.data.value?.devices.find((s) => s.id === d.id)?.changes ?? []
-    const last = newest(changes)
-    const spans = site.model
-      ? daySpans(
-          changes.map((c) => ({ ...c, key: c.level })),
-          days.value,
-          site.model.tz,
-          Date.now(),
-        )
-      : undefined
+    const mine = status.data.value?.devices.find((s) => s.id === d.id)
+    const last = mine?.last ?? null
     const line = deviceLine(d.state, last)
-    return { d, last, line, spans, levels: dayLevels(changes, days.value) }
+    return { d, last, line, ...dayBars(mine?.days ?? [], days.value, (s) => s.level) }
   })
   return all.sort((a, b) => b.line.rank - a.line.rank || a.d.id.localeCompare(b.d.id))
 })
@@ -101,22 +93,7 @@ const dayLink = (id: string) => (day: string) => ({
     </p>
     <p v-if="data && !rows.length" class="text-sm text-ink-2">{{ t('sidebar.noDevices') }}</p>
     <template v-if="rows.length">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="font-semibold">{{ summary }}</p>
-        <div v-if="desktop" class="seg flex" role="group" :aria-label="t('status.range')">
-          <button
-            v-for="c in choices"
-            :key="c"
-            type="button"
-            class="min-h-10 px-4 text-sm"
-            :class="stored === c ? 'toggle-on' : 'text-ink-2'"
-            :aria-pressed="stored === c"
-            @click="stored = c"
-          >
-            {{ t('status.days', { n: c }) }}
-          </button>
-        </div>
-      </div>
+      <p class="font-semibold">{{ summary }}</p>
       <StatusLegend />
       <p v-if="!connected && Object.keys(values).length" class="text-sm text-ink-2" role="status">
         {{ t('devices.disconnected') }}

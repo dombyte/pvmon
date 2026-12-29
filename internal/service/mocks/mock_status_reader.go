@@ -47,6 +47,81 @@ func (_m *MockStatusReader) EXPECT() *MockStatusReader_Expecter {
 	return &MockStatusReader_Expecter{mock: &_m.Mock}
 }
 
+// EachStatus provides a mock function for the type MockStatusReader
+func (_mock *MockStatusReader) EachStatus(ctx context.Context, device string, from int64, to int64, f func(storage.StatusEvent)) error {
+	ret := _mock.Called(ctx, device, from, to, f)
+
+	if len(ret) == 0 {
+		panic("no return value specified for EachStatus")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, int64, int64, func(storage.StatusEvent)) error); ok {
+		r0 = returnFunc(ctx, device, from, to, f)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockStatusReader_EachStatus_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'EachStatus'
+type MockStatusReader_EachStatus_Call struct {
+	*mock.Call
+}
+
+// EachStatus is a helper method to define mock.On call
+//   - ctx context.Context
+//   - device string
+//   - from int64
+//   - to int64
+//   - f func(storage.StatusEvent)
+func (_e *MockStatusReader_Expecter) EachStatus(ctx any, device any, from any, to any, f any) *MockStatusReader_EachStatus_Call {
+	return &MockStatusReader_EachStatus_Call{Call: _e.mock.On("EachStatus", ctx, device, from, to, f)}
+}
+
+func (_c *MockStatusReader_EachStatus_Call) Run(run func(ctx context.Context, device string, from int64, to int64, f func(storage.StatusEvent))) *MockStatusReader_EachStatus_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 int64
+		if args[2] != nil {
+			arg2 = args[2].(int64)
+		}
+		var arg3 int64
+		if args[3] != nil {
+			arg3 = args[3].(int64)
+		}
+		var arg4 func(storage.StatusEvent)
+		if args[4] != nil {
+			arg4 = args[4].(func(storage.StatusEvent))
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+			arg4,
+		)
+	})
+	return _c
+}
+
+func (_c *MockStatusReader_EachStatus_Call) Return(err error) *MockStatusReader_EachStatus_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockStatusReader_EachStatus_Call) RunAndReturn(run func(ctx context.Context, device string, from int64, to int64, f func(storage.StatusEvent)) error) *MockStatusReader_EachStatus_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // StatusEvents provides a mock function for the type MockStatusReader
 func (_mock *MockStatusReader) StatusEvents(ctx context.Context, device string, from int64, to int64, limit int) ([]storage.StatusEvent, error) {
 	ret := _mock.Called(ctx, device, from, to, limit)

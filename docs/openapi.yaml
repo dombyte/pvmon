@@ -220,9 +220,10 @@ paths:
       operationId: getDeviceStatus
       summary: Status changes of a device (read)
       description: >-
-        The list starts with the newest change and contains at most 5000 changes. Then it
-        gives the change of each register that was active at `start`. The default range is
-        the last 90 days. The register `@connection` shows the connection.
+        The list starts with the newest change and contains at most 5000 changes of the range.
+        Then it gives the change of each register that was active at `start`. When
+        `truncated` is true, the list has only the newest changes and no such entries. The
+        default range is the last 90 days. The register `@connection` shows the connection.
       security: [{}, { session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/deviceID" }
@@ -235,25 +236,61 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [events]
+                required: [events, truncated]
                 properties:
                   events: { type: array, items: { $ref: "#/components/schemas/StatusEvent" } }
+                  truncated: { type: boolean }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/devices/{id}/status/days:
+    get:
+      tags: [Devices]
+      operationId: getDeviceStatusDays
+      summary: Status of a device per day and register (read)
+      description: >-
+        One entry for `@connection` and one for each status register of the profile. The
+        range can have at most 366 days.
+      security: [{}, { session: [] }, { token: [] }]
+      parameters:
+        - { $ref: "#/components/parameters/deviceID" }
+        - { $ref: "#/components/parameters/start" }
+        - { $ref: "#/components/parameters/end" }
+      responses:
+        "200":
+          description: The days of each register.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [registers]
+                properties:
+                  registers:
+                    type: array
+                    items:
+                      type: object
+                      required: [register, last, days]
+                      properties:
+                        register: { type: string }
+                        last:
+                          oneOf:
+                            - { $ref: "#/components/schemas/StatusEvent" }
+                            - { type: "null" }
+                        days: { type: array, items: { $ref: "#/components/schemas/StatusDay" } }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/status:
     get:
       tags: [Devices]
       operationId: getStatus
-      summary: Status level of every device over time (read)
+      summary: Status level of every device per day (read)
       description: >-
-        The list starts with the oldest entry. It has an entry only where the level
-        changes. The first entry is the level that was active at `start`.
+        For each device one entry per local day, and the newest change of its level. The
+        range can have at most 366 days.
       security: [{}, { session: [] }, { token: [] }]
       parameters:
         - { $ref: "#/components/parameters/start" }
         - { $ref: "#/components/parameters/end" }
       responses:
         "200":
-          description: One list of changes for each device.
+          description: The days of each device.
           content:
             application/json:
               schema:
@@ -264,17 +301,16 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, changes]
+                      required: [id, last, days]
                       properties:
                         id: { type: string }
-                        changes:
-                          type: array
-                          items:
-                            type: object
-                            required: [at, level]
-                            properties:
-                              at: { type: string, format: date-time }
-                              level: { type: string, enum: [ok, notice, fault, offline, none] }
+                        last:
+                          type: [object, "null"]
+                          required: [at, level]
+                          properties:
+                            at: { type: string, format: date-time }
+                            level: { type: string, enum: [ok, notice, fault, offline, none] }
+                        days: { type: array, items: { $ref: "#/components/schemas/StatusDay" } }
         default: { $ref: "#/components/responses/Error" }
 
   /api/v1/auth/login:
@@ -1146,6 +1182,25 @@ components:
       description: Text by language code.
       additionalProperties: { type: string }
       example: { en: Generating, de: Einspeisung }
+    StatusDay:
+      type: object
+      required: [date, spans]
+      properties:
+        date: { type: string, format: date }
+        level:
+          description: Worst level of the day; absent before the first state and for days to come.
+          type: string
+          enum: [ok, notice, fault, offline, none]
+        spans:
+          description: How long each state held, the longest first.
+          type: array
+          items:
+            type: object
+            required: [level, ms]
+            properties:
+              level: { type: string, enum: [ok, notice, fault, offline, none] }
+              texts: { type: array, items: { type: object, additionalProperties: { type: string } } }
+              ms: { type: integer }
     StatusEvent:
       type: object
       required: [register, at, code, level]

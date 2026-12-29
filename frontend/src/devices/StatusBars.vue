@@ -20,6 +20,8 @@ const props = defineProps<{
   /** How long each state lasted per day (shown on hover), and how to name a state. */
   spans?: DaySpan[][]
   spanLabel?: (s: DaySpan) => string
+  /** No date labels: several strips share one axis. */
+  noAxis?: boolean
 }>()
 const emit = defineEmits<{ select: [day: string] }>()
 const { t, locale } = useI18n()
@@ -123,7 +125,7 @@ const first = computed(() =>
         >
           <p class="mb-1 font-semibold">{{ card.date }}</p>
           <p v-if="!card.rows.length" class="text-ink-2">{{ t('status.level.none') }}</p>
-          <p v-for="r in card.rows" :key="r.key" class="flex items-center gap-2">
+          <p v-for="(r, i) in card.rows" :key="i" class="flex items-center gap-2">
             <span class="size-2 shrink-0 rounded-full" :style="{ background: r.color }" />
             <span class="truncate">{{ r.label }}</span>
             <span class="ml-auto pl-3 font-semibold">{{ r.time }}</span>
@@ -161,7 +163,7 @@ const first = computed(() =>
         </li>
       </ul>
     </div>
-    <div class="mt-1 flex justify-between text-xs text-ink-2">
+    <div v-if="!noAxis" class="mt-1 flex justify-between text-xs text-ink-2">
       <span>{{ first }}</span>
       <span>{{ t('day.today') }}</span>
     </div>

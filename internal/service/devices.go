@@ -18,14 +18,16 @@ import (
 // ErrNotFound reports an unknown device.
 var ErrNotFound = errors.New("service: not found")
 
-// statusLimit bounds the status changes of one device and request (spec 9.1). The device
-// list and the device page share it: with two limits, the page lost days the list showed.
+// statusLimit bounds the status changes of one message list (spec 9.1). Day bars have no
+// limit: they are computed while the changes are read.
 const statusLimit = 5000
 
 // StatusReader reads stored status changes.
 type StatusReader interface {
 	StatusEvents(ctx context.Context, device string, from, to int64, limit int,
 	) ([]storage.StatusEvent, error)
+	EachStatus(ctx context.Context, device string, from, to int64,
+		f func(storage.StatusEvent)) error
 }
 
 // DeviceInfo is one device of GET /api/v1/devices; addresses and credentials are never
@@ -98,17 +100,19 @@ type Devices struct {
 	site   *site.Site
 	snap   SnapshotSource
 	status StatusReader
+	clock  util.Clock
 	loc    *time.Location
 }
 
 // NewDevices builds the service.
-func NewDevices(s *site.Site, snap SnapshotSource, status StatusReader, loc *time.Location,
+func NewDevices(s *site.Site, snap SnapshotSource, status StatusReader,
+	clock util.Clock, loc *time.Location,
 ) (*Devices, error) {
 	if err := util.RequireAll("service", util.D("site", s), util.D("snapshot", snap),
-		util.D("status", status), util.D("location", loc)); err != nil {
+		util.D("status", status), util.D("clock", clock), util.D("location", loc)); err != nil {
 		return nil, err
 	}
-	return &Devices{site: s, snap: snap, status: status, loc: loc}, nil
+	return &Devices{site: s, snap: snap, status: status, clock: clock, loc: loc}, nil
 }
 
 // List returns every device, sorted by ID.
@@ -176,37 +180,37 @@ func deviceBlock(m *site.Meter) DeviceBlock {
 
 // Status returns the status changes of a device in [from, to), newest first, followed by
 // the change of each register active at from. Levels and texts come from the profile; the
-// connection register has the levels ok, offline and none.
+// connection register has the levels ok, offline and none. truncated reports that the list
+// holds only the newest changes of the range.
 func (s *Devices) Status(ctx context.Context, id string, from, to time.Time,
-) ([]StatusEventModel, error) {
-	d, ev, err := s.events(ctx, id, from, to, statusLimit)
+) (events []StatusEventModel, truncated bool, err error) {
+	d, ok := s.site.Devices[id]
+	if !ok {
+		return nil, false, ErrNotFound
+	}
+	if to.Before(from) {
+		return nil, false, ErrInvalidRange
+	}
+	ev, err := s.status.StatusEvents(ctx, id, from.UnixMilli(), to.UnixMilli(), statusLimit+1)
 	if err != nil {
-		return nil, err
+		return nil, false, fmt.Errorf("service: status: %w", err)
+	}
+	// Cut off: what follows the range changes is no longer the state at from.
+	if len(ev) > statusLimit && ev[statusLimit].At >= from.UnixMilli() {
+		ev, truncated = ev[:statusLimit], true
 	}
 	out := make([]StatusEventModel, len(ev))
 	for i, e := range ev {
-		level, texts := describe(d.Profile.Profile, e)
-		out[i] = StatusEventModel{
-			Register: e.Register, At: time.UnixMilli(e.At).In(s.loc), Code: e.Code,
-			Level: level, Texts: texts,
-		}
+		out[i] = s.model(d.Profile.Profile, e)
 	}
-	return out, nil
+	return out, truncated, nil
 }
 
-// events reads the stored changes of a device.
-func (s *Devices) events(ctx context.Context, id string, from, to time.Time, limit int,
-) (*site.Device, []storage.StatusEvent, error) {
-	d, ok := s.site.Devices[id]
-	if !ok {
-		return nil, nil, ErrNotFound
+// model is a stored change with its level and texts.
+func (s *Devices) model(p *profile.Profile, e storage.StatusEvent) StatusEventModel {
+	level, texts := describe(p, e)
+	return StatusEventModel{
+		Register: e.Register, At: time.UnixMilli(e.At).In(s.loc), Code: e.Code,
+		Level: level, Texts: texts,
 	}
-	if to.Before(from) {
-		return nil, nil, ErrInvalidRange
-	}
-	ev, err := s.status.StatusEvents(ctx, id, from.UnixMilli(), to.UnixMilli(), limit)
-	if err != nil {
-		return nil, nil, fmt.Errorf("service: status: %w", err)
-	}
-	return d, ev, nil
 }

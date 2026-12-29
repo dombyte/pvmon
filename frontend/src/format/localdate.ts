@@ -77,30 +77,3 @@ export function todayIn(timeZone: string, now: Date = new Date()): LocalDate {
   }).format(now)
   return parts
 }
-
-/** Offset of a timezone from UTC at an instant, in ms (wall clock − UTC). */
-function offsetAt(timeZone: string, ms: number): number {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      second: 'numeric',
-    })
-      .formatToParts(new Date(ms))
-      .map((x) => [x.type, Number(x.value)]),
-  ) as Record<string, number>
-  const wall = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!)
-  return wall - Math.floor(ms / 1000) * 1000
-}
-
-/** The instant (ms) of local midnight starting a date in a timezone, DST included. */
-export function midnightIn(date: LocalDate, timeZone: string): number {
-  const wall = toUTC(date).getTime()
-  const guess = wall - offsetAt(timeZone, wall)
-  return wall - offsetAt(timeZone, guess)
-}

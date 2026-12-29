@@ -159,6 +159,11 @@ body {
   color: var(--accent-ink);
   font-weight: 600;
 }
+/* A round icon mark in a tint of its own colour. */
+.tint {
+  background: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
 /* A segmented control: a filled track, the chosen segment raised. */
 .seg {
   background: var(--fill);

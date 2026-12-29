@@ -229,7 +229,7 @@ func (_c *MockDevicesService_Overview_Call) RunAndReturn(run func(ctx context.Co
 }
 
 // Status provides a mock function for the type MockDevicesService
-func (_mock *MockDevicesService) Status(ctx context.Context, id string, from time.Time, to time.Time) ([]service.StatusEventModel, error) {
+func (_mock *MockDevicesService) Status(ctx context.Context, id string, from time.Time, to time.Time) ([]service.StatusEventModel, bool, error) {
 	ret := _mock.Called(ctx, id, from, to)
 
 	if len(ret) == 0 {
@@ -237,8 +237,9 @@ func (_mock *MockDevicesService) Status(ctx context.Context, id string, from tim
 	}
 
 	var r0 []service.StatusEventModel
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time) ([]service.StatusEventModel, error)); ok {
+	var r1 bool
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time) ([]service.StatusEventModel, bool, error)); ok {
 		return returnFunc(ctx, id, from, to)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time) []service.StatusEventModel); ok {
@@ -248,12 +249,17 @@ func (_mock *MockDevicesService) Status(ctx context.Context, id string, from tim
 			r0 = ret.Get(0).([]service.StatusEventModel)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time, time.Time) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time, time.Time) bool); ok {
 		r1 = returnFunc(ctx, id, from, to)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(bool)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, time.Time, time.Time) error); ok {
+		r2 = returnFunc(ctx, id, from, to)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
 // MockDevicesService_Status_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Status'
@@ -298,12 +304,92 @@ func (_c *MockDevicesService_Status_Call) Run(run func(ctx context.Context, id s
 	return _c
 }
 
-func (_c *MockDevicesService_Status_Call) Return(statusEventModels []service.StatusEventModel, err error) *MockDevicesService_Status_Call {
-	_c.Call.Return(statusEventModels, err)
+func (_c *MockDevicesService_Status_Call) Return(statusEventModels []service.StatusEventModel, b bool, err error) *MockDevicesService_Status_Call {
+	_c.Call.Return(statusEventModels, b, err)
 	return _c
 }
 
-func (_c *MockDevicesService_Status_Call) RunAndReturn(run func(ctx context.Context, id string, from time.Time, to time.Time) ([]service.StatusEventModel, error)) *MockDevicesService_Status_Call {
+func (_c *MockDevicesService_Status_Call) RunAndReturn(run func(ctx context.Context, id string, from time.Time, to time.Time) ([]service.StatusEventModel, bool, error)) *MockDevicesService_Status_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// StatusDays provides a mock function for the type MockDevicesService
+func (_mock *MockDevicesService) StatusDays(ctx context.Context, id string, from time.Time, to time.Time) ([]service.RegisterStatus, error) {
+	ret := _mock.Called(ctx, id, from, to)
+
+	if len(ret) == 0 {
+		panic("no return value specified for StatusDays")
+	}
+
+	var r0 []service.RegisterStatus
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time) ([]service.RegisterStatus, error)); ok {
+		return returnFunc(ctx, id, from, to)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, time.Time, time.Time) []service.RegisterStatus); ok {
+		r0 = returnFunc(ctx, id, from, to)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]service.RegisterStatus)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, time.Time, time.Time) error); ok {
+		r1 = returnFunc(ctx, id, from, to)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockDevicesService_StatusDays_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'StatusDays'
+type MockDevicesService_StatusDays_Call struct {
+	*mock.Call
+}
+
+// StatusDays is a helper method to define mock.On call
+//   - ctx context.Context
+//   - id string
+//   - from time.Time
+//   - to time.Time
+func (_e *MockDevicesService_Expecter) StatusDays(ctx any, id any, from any, to any) *MockDevicesService_StatusDays_Call {
+	return &MockDevicesService_StatusDays_Call{Call: _e.mock.On("StatusDays", ctx, id, from, to)}
+}
+
+func (_c *MockDevicesService_StatusDays_Call) Run(run func(ctx context.Context, id string, from time.Time, to time.Time)) *MockDevicesService_StatusDays_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 time.Time
+		if args[2] != nil {
+			arg2 = args[2].(time.Time)
+		}
+		var arg3 time.Time
+		if args[3] != nil {
+			arg3 = args[3].(time.Time)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockDevicesService_StatusDays_Call) Return(registerStatuss []service.RegisterStatus, err error) *MockDevicesService_StatusDays_Call {
+	_c.Call.Return(registerStatuss, err)
+	return _c
+}
+
+func (_c *MockDevicesService_StatusDays_Call) RunAndReturn(run func(ctx context.Context, id string, from time.Time, to time.Time) ([]service.RegisterStatus, error)) *MockDevicesService_StatusDays_Call {
 	_c.Call.Return(run)
 	return _c
 }

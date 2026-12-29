@@ -230,7 +230,6 @@
     "transport": "Connection",
     "interval": "Polling",
     "netting": "Netting",
-    "noStatus": "No status messages yet.",
     "state": {
       "online": "Online",
       "stale": "Stale",
@@ -261,7 +260,21 @@
     "countWarnings": "{n} with a warning",
     "disconnected": "No connection to the server: the values are not current.",
     "countFaults": "{n} with a fault",
-    "lastPollFailed": "Last poll failed after {ms} ms"
+    "lastPollFailed": "Last poll failed after {ms} ms",
+    "energyIn": "{v} in",
+    "energyOut": "{v} out",
+    "produced": "{v} produced",
+    "details": "Details",
+    "hideDetails": "Hide details",
+    "chargerState": {
+      "not_connected": "not connected",
+      "idle": "idle",
+      "waiting": "waiting",
+      "ready": "ready",
+      "charging": "charging",
+      "complete": "complete",
+      "error": "error"
+    }
   },
   "status": {
     "subtitle": "Worst state per device and day, last {n} days. A day opens the messages of the device.",
@@ -280,14 +293,19 @@
     "connection": "Connection",
     "online": "Online",
     "stopped": "pvmon stopped",
-    "device": "Status",
-    "deviceHint": "Device state per day and the messages of the status registers. A day shows its messages.",
-    "registers": "Shown registers",
-    "dayLog": "Messages on {day}",
-    "allLog": "Latest messages",
+    "deviceHint": "Worst state per day. Select a day to see its messages.",
     "clearDay": "All messages",
-    "noneDay": "No changes on this day.",
-    "hiddenTrouble": "Messages in hidden registers: {names}"
+    "historyTitle": "Status history",
+    "showOnly": "Show only",
+    "all": "All",
+    "messages": "Messages",
+    "messageRange": "Time of the messages",
+    "changes": "Changes: {n}",
+    "truncated": "Only the newest 5,000 changes are shown.",
+    "carried": "Still active from before",
+    "noneRange": "No changes in this time.",
+    "more": "Show older",
+    "shorter": "Choose a shorter time."
   },
   "reports": {
     "period": "Period",

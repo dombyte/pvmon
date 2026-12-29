@@ -163,6 +163,16 @@ function energy(url: URL): { series: EnergySeries[] } {
   return { series }
 }
 
+const channelUnits: Record<string, string> = { power: 'W', energy_in: 'kWh', energy_out: 'kWh', voltage: 'V', soc: '%' }
+const extraValues: Record<string, number | string> = { voltage: 356.2, soc: 64, energy_in: 5.1, energy_out: 3.2, state: 'charging' }
+
+/** Channels that only the device page reads. */
+function extraChannels(m: SiteModel['meters'][number]): string[] {
+  if (m.role === 'battery') return ['soc', 'energy_in', 'energy_out']
+  if (m.category === 'wallbox') return ['state']
+  return m.label === 'Roof' ? ['voltage'] : []
+}
+
 /** Live values of a site: the house rest is what its loadpoints leave of consumption. */
 function liveOf(site: SiteModel): Record<string, number> {
   let rest = live['site/consumption.power'] ?? 0
@@ -207,7 +217,9 @@ function devicesOf(site: SiteModel) {
         label: m.label,
         role: m.role,
         block: m.id,
-        channels: m.series.map((k) => ({ name: k.split('/')[1], key: k, unit: k.endsWith('power') ? 'W' : undefined })),
+        channels: [
+          ...new Set([...m.series.map((k) => k.split('/')[1]!), ...extraChannels(m)]),
+        ].map((name) => ({ name, key: `${m.id}/${name}`, unit: channelUnits[name] })),
       })),
   })
   const events = (id: string) =>
@@ -247,6 +259,39 @@ function devicesOf(site: SiteModel) {
           ...(id === 'warp' ? [{ at: '2026-11-18T22:10:00+01:00', level: 'offline' }] : []),
         ]
   return { ids, info, detail, events, overview }
+}
+
+/** The day bars the server computes, for the dates from start to end (all in +01:00). */
+function dayBars(changes: { at: string; level: string; texts?: unknown }[], url: URL) {
+  const rank = ['', 'none', 'ok', 'notice', 'offline', 'fault']
+  const worse = (a: string, b: string) => (rank.indexOf(b) > rank.indexOf(a) ? b : a)
+  const sorted = [...changes].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+  const first = Date.parse(`${url.searchParams.get('start')}T00:00:00+01:00`)
+  const last = Date.parse(`${url.searchParams.get('end')}T00:00:00+01:00`)
+  const dayMs = 86_400_000
+  const out = []
+  for (let start = first; start <= last; start += dayMs) {
+    const end = Math.min(start + dayMs, now.getTime())
+    let state = sorted.filter((c) => Date.parse(c.at) <= start).at(-1)
+    let level = state?.level ?? ''
+    let from = start
+    const spans: { level: string; texts?: unknown; ms: number }[] = []
+    const book = (to: number) => {
+      if (state && to > from) spans.push({ level: state.level, texts: state.texts ?? undefined, ms: to - from })
+      from = to
+    }
+    for (const c of sorted) {
+      const at = Date.parse(c.at)
+      if (at <= start || at >= start + dayMs) continue
+      book(at)
+      state = c
+      level = worse(level, c.level)
+    }
+    book(end)
+    const date = new Date(start + 3_600_000).toISOString().slice(0, 10)
+    out.push({ date, level: level || undefined, spans })
+  }
+  return out
 }
 
 /** The test's built UI version; /api/v1/version answers it unless `version` is given. */
@@ -320,13 +365,33 @@ export async function mockServer(
     if (parts.length === 0) return r.fulfill(json({ devices: dev.ids.map(dev.info) }))
     const id = parts[0] ?? ''
     if (!dev.ids.includes(id)) return r.fulfill({ status: 404, ...json({ code: 'not_found' }) })
-    return r.fulfill(json(parts[1] === 'status' ? { events: dev.events(id) } : dev.detail(id)))
+    if (parts[1] !== 'status') return r.fulfill(json(dev.detail(id)))
+    const events = dev.events(id)
+    if (parts[2] !== 'days') return r.fulfill(json({ events, truncated: false }))
+    const url = new URL(r.request().url())
+    const names = ['@connection', ...dev.detail(id).status.map((s) => s.name)]
+    const registers = names.map((register) => {
+      const mine = events.filter((e) => e.register === register)
+      const newest = [...mine].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0]
+      return { register, last: newest ?? null, days: dayBars(mine, url) }
+    })
+    return r.fulfill(json({ registers }))
   })
   await target.route(
     (u) => u.pathname === '/api/v1/status',
-    (r) => r.fulfill(json({ devices: dev.ids.map((id) => ({ id, changes: dev.overview(id) })) })),
+    (r) => {
+      const url = new URL(r.request().url())
+      const devices = dev.ids.map((id) => {
+        const changes = dev.overview(id)
+        return { id, last: changes.at(-1) ?? null, days: dayBars(changes, url) }
+      })
+      return r.fulfill(json({ devices }))
+    },
   )
-  const values = liveOf(site)
+  const values: Record<string, number | string> = { ...liveOf(site) }
+  for (const m of site.meters) {
+    for (const name of extraChannels(m)) values[`${m.id}/${name}`] = extraValues[name]!
+  }
   await page.routeWebSocket(/\/ws$/, (ws) => {
     ws.onMessage((msg) => {
       const frame = JSON.parse(String(msg)) as { type: string; keys?: string[] }

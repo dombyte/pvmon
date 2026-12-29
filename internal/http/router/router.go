@@ -26,7 +26,7 @@ type Handlers struct {
 
 // DeviceHandlers serve the device endpoints.
 type DeviceHandlers struct {
-	List, Get, Status, Overview http.HandlerFunc
+	List, Get, Status, StatusDays, Overview http.HandlerFunc
 }
 
 // AuthHandlers serve sessions, setup, users, tokens and the audit log.
@@ -115,6 +115,7 @@ func read(h Handlers) []route {
 		{"GET /api/v1/devices", accessRead, h.Devices.List},
 		{"GET /api/v1/devices/{id}", accessRead, h.Devices.Get},
 		{"GET /api/v1/devices/{id}/status", accessRead, h.Devices.Status},
+		{"GET /api/v1/devices/{id}/status/days", accessRead, h.Devices.StatusDays},
 		{"GET /api/v1/status", accessRead, h.Devices.Overview},
 		{"GET /ws", accessRead, h.WS},
 	}
