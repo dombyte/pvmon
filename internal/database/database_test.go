@@ -315,3 +315,83 @@ func TestListTakesADirectoryNameLiterally(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{path}, list)
 }
+
+// Regression: a crash during a backup left a file of the database's size for good.
+func TestBackupRemovesUnfinishedOnes(t *testing.T) {
+	t.Parallel()
+	db, path := openTemp(t)
+	require.NoError(t, Migrate(context.Background(), db, noBackup, t0))
+	dir := filepath.Join(filepath.Dir(path), "backups")
+	require.NoError(t, os.Mkdir(dir, 0o750))
+	crashed := filepath.Join(dir, "pvmon-20260101-000000.000.db.part")
+	foreign := filepath.Join(dir, "notes.db.part")
+	for _, p := range []string{crashed, crashed + "-journal", foreign} {
+		require.NoError(t, os.WriteFile(p, []byte("half"), 0o600))
+	}
+	got, err := Backup(context.Background(), db, BackupSettings{Dir: dir}, t0)
+	require.NoError(t, err)
+	assert.FileExists(t, got)
+	assert.NoFileExists(t, crashed)
+	assert.NoFileExists(t, crashed+"-journal")
+	assert.FileExists(t, foreign)
+}
+
+func TestBackupOfABrokenDatabaseIsDiscarded(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, path := openTemp(t)
+	_, err := db.ExecContext(ctx, `CREATE TABLE t (v INTEGER CHECK (v > 0));
+		PRAGMA ignore_check_constraints=1; INSERT INTO t VALUES (-1)`)
+	require.NoError(t, err)
+	dir := filepath.Join(filepath.Dir(path), "backups")
+	_, err = Backup(ctx, db, BackupSettings{Dir: dir}, t0)
+	require.ErrorIs(t, err, ErrBackupInvalid)
+	assert.ErrorContains(t, err, "CHECK constraint failed")
+	left, err := os.ReadDir(dir)
+	require.NoError(t, err)
+	assert.Empty(t, left)
+}
+
+func TestBackupFileErrors(t *testing.T) {
+	t.Parallel()
+	db, _ := openTemp(t)
+	dir := t.TempDir()
+	full := filepath.Join(dir, "pvmon-20260101-000000.000.db.part")
+	require.NoError(t, os.MkdirAll(filepath.Join(full, "x"), 0o750))
+	_, err := Backup(context.Background(), db, BackupSettings{Dir: dir}, t0)
+	require.ErrorContains(t, err, "remove backup")
+
+	file := filepath.Join(t.TempDir(), "file")
+	require.NoError(t, os.WriteFile(file, nil, 0o600))
+	require.ErrorContains(t, removeUnfinished(file), "backup dir")
+	_, err = Newest(file, t0)
+	require.ErrorContains(t, err, "list backups")
+}
+
+func TestMetaErrors(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, _ := openTemp(t)
+	err := migrate(ctx, db, []migration{{1, "SELECT 1"}}, noBackup, t0)
+	require.ErrorContains(t, err, "migration 1 meta", "no migration made the meta table")
+	_, err = db.ExecContext(ctx, `CREATE TABLE meta (key TEXT)`)
+	require.NoError(t, err)
+	_, err = Version(ctx, db)
+	require.ErrorContains(t, err, "read schema_version")
+}
+
+// Regression: the scratch image has no directory for temporary files, so a large data
+// swap, sort or index build failed there.
+func TestTemporaryFilesStayInMemory(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	db, path := openTemp(t)
+	ro, err := OpenReadOnly(ctx, path)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = ro.Close() })
+	for _, d := range []*sql.DB{db, ro} {
+		var store int
+		require.NoError(t, d.QueryRowContext(ctx, `PRAGMA temp_store`).Scan(&store))
+		assert.Equal(t, 2, store, "memory")
+	}
+}

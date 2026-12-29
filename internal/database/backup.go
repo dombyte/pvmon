@@ -43,6 +43,9 @@ func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (s
 	if err := os.MkdirAll(s.Dir, dirMode); err != nil {
 		return "", fmt.Errorf("database: backup dir: %w", err)
 	}
+	if err := removeUnfinished(s.Dir); err != nil {
+		return "", err
+	}
 	path := filepath.Join(s.Dir, backupPrefix+now.UTC().Format(stampLayout)+backupExt)
 	if err := vacuumInto(ctx, db, path); err != nil {
 		return "", err
@@ -53,6 +56,23 @@ func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (s
 	return path, Prune(s.Dir, s.MaxBackups, path)
 }
 
+// removeUnfinished deletes what a crash during a backup left behind: a file of the size of
+// the database each time. Backups of one directory never run at the same time.
+func removeUnfinished(dir string) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("database: backup dir: %w", err)
+	}
+	var errs []error
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, backupPrefix) && strings.Contains(name, backupExt+partExt) {
+			errs = append(errs, removeBackup(filepath.Join(dir, name)))
+		}
+	}
+	return errors.Join(errs...)
+}
+
 // vacuumInto writes and verifies path under a temporary name, so that an interrupted or
 // failed backup never looks like a backup (to Newest and Prune).
 func vacuumInto(ctx context.Context, db *sql.DB, path string) error {
@@ -60,9 +80,6 @@ func vacuumInto(ctx context.Context, db *sql.DB, path string) error {
 		return fmt.Errorf("database: vacuum into %s: %w", path, os.ErrExist)
 	}
 	tmp := path + partExt
-	if err := removeBackup(tmp); err != nil {
-		return err
-	}
 	if _, err := db.ExecContext(ctx, `VACUUM INTO ?`, tmp); err != nil {
 		return errors.Join(fmt.Errorf("database: vacuum into %s: %w", path, err),
 			removeBackup(tmp))
@@ -70,10 +87,7 @@ func vacuumInto(ctx context.Context, db *sql.DB, path string) error {
 	if err := Verify(ctx, tmp); err != nil {
 		return errors.Join(err, removeBackup(tmp))
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		return fmt.Errorf("database: backup: %w", err)
-	}
-	return nil
+	return wrap("backup", os.Rename(tmp, path))
 }
 
 // Verify runs PRAGMA integrity_check on a database file.
@@ -84,11 +98,12 @@ func Verify(ctx context.Context, path string) error {
 	}
 	defer db.Close()
 	var res string
-	if err := db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&res); err != nil {
-		return fmt.Errorf("%w: %w", ErrBackupInvalid, err)
+	err = db.QueryRowContext(ctx, `PRAGMA integrity_check`).Scan(&res)
+	if err == nil && res != "ok" {
+		err = errors.New(res)
 	}
-	if res != "ok" {
-		return fmt.Errorf("%w: %s", ErrBackupInvalid, res)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrBackupInvalid, err)
 	}
 	return nil
 }
