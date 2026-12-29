@@ -44,3 +44,16 @@ func TestCache(t *testing.T) {
 	_, err = livecache.New(nil, clock)
 	require.Error(t, err)
 }
+
+// A value from a clock that was ahead expires too.
+func TestValueFromFutureIsMissing(t *testing.T) {
+	t.Parallel()
+	pub := mocks.NewMockPublisher(t)
+	pub.EXPECT().Publish(mock.Anything).Once()
+	clock := clocktest.New(time.Date(2026, 6, 1, 8, 0, 0, 0, time.UTC))
+	c, err := livecache.New(pub, clock)
+	require.NoError(t, err)
+	c.Set("a/power", livecache.Value{Num: 1, At: clock.Now().Add(time.Hour)}, time.Second)
+	_, ok := c.Get("a/power")
+	assert.False(t, ok)
+}

@@ -67,7 +67,9 @@ func (c *Cache) Get(key string) (Value, bool) {
 	c.mu.RLock()
 	e, ok := c.values[key]
 	c.mu.RUnlock()
-	if !ok || c.clock.Now().Sub(e.v.At) > e.maxAge {
+	// Abs: after a clock step back, a dead device's value must not stay until the clock
+	// catches up.
+	if !ok || c.clock.Now().Sub(e.v.At).Abs() > e.maxAge {
 		return Value{}, false
 	}
 	return e.v, true

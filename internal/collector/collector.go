@@ -239,11 +239,16 @@ func (c *Collector) LastBeat() time.Time { return c.beat.Last() }
 
 func (c *Collector) run(ctx context.Context) {
 	defer c.wg.Done()
-	var last time.Time
+	var (
+		last   time.Time
+		lastUp time.Duration
+	)
 	for {
-		now := c.d.Clock.Now()
-		c.logClockStep(last, now)
-		last = now
+		now, up := c.d.Clock.Now(), c.d.Clock.Uptime()
+		if !last.IsZero() {
+			c.logClockStep(now.Round(0).Sub(last.Round(0)) - (up - lastUp))
+		}
+		last, lastUp = now, up
 		c.beat.Set(now)
 		r := c.nextDevice()
 		wake := minTime(r.next, c.nextFlush)
@@ -254,12 +259,9 @@ func (c *Collector) run(ctx context.Context) {
 	}
 }
 
-// logClockStep reports a jump of the wall clock against the monotonic clock (spec 5.2).
-func (c *Collector) logClockStep(last, now time.Time) {
-	if last.IsZero() {
-		return
-	}
-	if step := now.Round(0).Sub(last.Round(0)) - now.Sub(last); step.Abs() > GapAfter {
+// logClockStep reports a jump of the wall clock against the uptime (spec 5.2).
+func (c *Collector) logClockStep(step time.Duration) {
+	if step.Abs() > GapAfter {
 		c.d.Log.Warn().Dur("step", step).Msg("system clock jumped")
 	}
 }
