@@ -190,7 +190,8 @@ func TestBackup(t *testing.T) {
 	}
 	list, err := List(dir)
 	require.NoError(t, err)
-	require.Len(t, list, 2, "pruned to max_backups")
+	require.Len(t, list, 3, "pruned to max_backups and the first of the month")
+	assert.Contains(t, list[2], "20261119-120000")
 	assert.Contains(t, list[0], "20261119-150000")
 	assert.NoFileExists(t, oldCopy, "pruned with its backup")
 	newest, err := Newest(dir, t0.Add(100*24*time.Hour))
@@ -400,4 +401,32 @@ func TestTemporaryFilesStayInMemory(t *testing.T) {
 		require.NoError(t, d.QueryRowContext(ctx, `PRAGMA temp_store`).Scan(&store))
 		assert.Equal(t, 2, store, "memory")
 	}
+}
+
+func TestPruneKeepsTheFirstBackupOfEachMonth(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	var written string
+	for _, stamp := range []string{
+		"20260701-000000", "20260801-000000", "20260815-000000", "20260901-000000",
+		"20261001-000000", "20261002-000000", "20261003-000000", "20270101-000000",
+	} {
+		path := filepath.Join(dir, "pvmon-"+stamp+".000.db")
+		require.NoError(t, os.WriteFile(path, nil, 0o600))
+		if stamp == "20261003-000000" {
+			written = path
+		}
+	}
+	require.NoError(t, Prune(dir, 2, written))
+
+	list, err := List(dir)
+	require.NoError(t, err)
+	var got []string
+	for _, p := range list {
+		got = append(got, filepath.Base(p)[6:14])
+	}
+	// The written one and the one before, then the first of October, September and August.
+	// The future-dated one is the first of its month: a wrong clock removes no month.
+	want := []string{"20270101", "20261003", "20261002", "20261001", "20260901", "20260801"}
+	assert.Equal(t, want, got)
 }

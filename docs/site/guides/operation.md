@@ -14,7 +14,8 @@ The data directory contains the database file of `storage.path`. The default is 
 
 pvmon makes a backup at the interval `storage.backup_interval` (default 24 h). It does a
 check of each backup. It keeps the newest backups, as set in `storage.max_backups`
-(default 3).
+(default 3). It also keeps the first backup of each of the last 3 months. With a correct
+clock, at most 6 backups stay with 3, and at most 10 with 7.
 
 Copy the backups to a second storage device.
 

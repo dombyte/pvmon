@@ -18,7 +18,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `storage.path` | `./data/pvmon.db` | | Database file |
 | `storage.retention` | `10y` | yes | Retention time. pvmon deletes older data |
 | `storage.backup_interval` | `24h` | yes | Interval of the backups |
-| `storage.max_backups` | `3` | yes | Number of backups that pvmon keeps |
+| `storage.max_backups` | `3` | yes | Number of backups that pvmon keeps, plus one for each of the last 3 months |
 | `status.offline_after` | `15m` | yes | When a meter with `critical: true` is offline for longer than this time, `/health` answers 503 |
 
 ## Log file

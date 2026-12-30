@@ -158,7 +158,7 @@ Frequently used settings:
 | `storage.path` | `./data/pvmon.db` | Database file |
 | `storage.retention` | `10y` | How long pvmon keeps data |
 | `storage.backup_interval` | `24h` | Interval of the online backups |
-| `storage.max_backups` | `3` | Number of backups that pvmon keeps |
+| `storage.max_backups` | `3` | Number of backups that pvmon keeps, plus one for each of the last 3 months |
 | `status.offline_after` | `15m` | Offline time during the day that counts as a fault |
 | `log.file` | empty | Log file in addition to stdout |
 
