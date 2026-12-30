@@ -65,6 +65,11 @@ const (
 	minLogAge     = 24 * time.Hour // the rotation counts whole days
 )
 
+// MinRetention is the shortest time that pvmon keeps data, so that a typo such as 10d does
+// not delete years. The UI refuses less; a shorter value of the file or of an older
+// release counts as this.
+const MinRetention = 365 * 24 * time.Hour
+
 // Validate runs the structural checks and every rule and reports all problems at once.
 func Validate(cfg *Config, rules ...Rule) error {
 	var ps Problems

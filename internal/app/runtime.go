@@ -254,7 +254,8 @@ func (r *runtime) setBackup(l *Loaded) {
 // newDailyJob reads the configuration at every run, so a change needs no rebuild.
 func (r *runtime) newDailyJob() (health.Component, error) {
 	return &dailyJob{
-		hourly: hourly{clock: r.o.Clock}, current: r.current, st: r.d.st, loc: r.o.Location,
+		minKeep: config.MinRetention,
+		hourly:  hourly{clock: r.o.Clock}, current: r.current, st: r.d.st, loc: r.o.Location,
 		backup: r.backupNow, log: r.log.With().Str("component", "daily").Logger(),
 	}, nil
 }

@@ -25,6 +25,7 @@ type dailyJob struct {
 	loc     *time.Location
 	backup  func(ctx context.Context) error
 	log     zerolog.Logger
+	minKeep time.Duration // config.MinRetention
 }
 
 func (j *dailyJob) Start(ctx context.Context) error {
@@ -48,7 +49,12 @@ func (j *dailyJob) tick(ctx context.Context) {
 // purge applies storage.retention, one month per transaction so that the only database
 // connection is never held for long.
 func (j *dailyJob) purge(ctx context.Context, l *Loaded, now time.Time) error {
-	cut := util.Midnight(now.Add(-l.Result.Config.Storage.Retention.D()), j.loc)
+	keep := l.Result.Config.Storage.Retention.D()
+	if keep < j.minKeep {
+		j.log.Warn().Dur("retention", keep).Msg("storage.retention is too short, keeping 1y")
+		keep = j.minKeep
+	}
+	cut := util.Midnight(now.Add(-keep), j.loc)
 	first, ok, err := j.oldest(ctx, now)
 	if err != nil || !ok {
 		return err

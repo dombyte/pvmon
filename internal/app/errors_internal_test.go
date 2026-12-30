@@ -397,3 +397,16 @@ func TestMigratedNeedsALocation(t *testing.T) {
 	_, err = migrated(context.Background(), o, db)
 	require.ErrorContains(t, err, "app: ")
 }
+
+// Saving refuses a retention that would delete years after a typo.
+func TestSaveRefusesShortRetention(t *testing.T) {
+	t.Parallel()
+	r := newUIEnv(t).rt
+	ctx := context.Background()
+	_, err := r.PutSettings(ctx, "cli", map[string]any{"storage.retention": "10d"})
+	var ve *configstore.ValidationError
+	require.ErrorAs(t, err, &ve)
+	assert.Equal(t, "storage.retention", ve.Problems[0].Path)
+	_, err = r.PutSettings(ctx, "cli", map[string]any{"storage.retention": "2y"})
+	require.NoError(t, err)
+}

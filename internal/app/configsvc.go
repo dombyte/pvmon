@@ -156,11 +156,30 @@ func (r *runtime) putSettings(ctx context.Context, by string, set map[string]any
 			return configstore.ErrLocked
 		}
 	}
+	if err := checkRetention(set); err != nil {
+		return err
+	}
 	next, err := r.cs.WithSettings(r.snap, set)
 	if err != nil {
 		return err
 	}
 	return r.commit(ctx, next, by)
+}
+
+// checkRetention refuses a new retention below config.MinRetention. A value that does not
+// parse is reported by the validation of the whole configuration.
+func checkRetention(set map[string]any) error {
+	const key = "storage.retention"
+	v, ok := set[key].(string)
+	if !ok {
+		return nil
+	}
+	if d, err := config.ParseDuration(v); err != nil || d.D() >= config.MinRetention {
+		return nil
+	}
+	return &configstore.ValidationError{Problems: []configstore.Problem{{
+		Path: key, Message: "must be >= 1y",
+	}}}
 }
 
 // Export implements handler.ConfigService.

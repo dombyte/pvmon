@@ -143,7 +143,7 @@ Configuration has two layers with one schema. The first layer is `config.yaml` (
 | `auth.public_read` | `true` | read access (UI, REST, WS) without login |
 | `auth.session_idle` / `auth.session_max` | `7d` / `30d` | session lifetime |
 | `storage.path` | `./data/pvmon.db` | database file |
-| `storage.retention` | `10y` | the single retention for all time-dependent data |
+| `storage.retention` | `10y` | the single retention for all time-dependent data, at least `1y`. The UI refuses less. A shorter value of the file or of an older release counts as `1y` and is logged |
 | `storage.backup_interval` / `storage.max_backups` | `24h` / `3` | online backups |
 | `status.offline_after` | `15m` | offline time of a `critical` meter before `/health` answers 503 |
 

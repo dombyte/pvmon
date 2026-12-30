@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -229,4 +230,25 @@ func TestBackupBeforePurgeOncePerDay(t *testing.T) {
 	list, err := database.List(jobBackupSettings(l).Dir)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
+}
+
+// A stored or file value below the minimum does not delete more than the minimum.
+func TestRetentionKeepsAtLeastTheMinimum(t *testing.T) {
+	t.Parallel()
+	e := newRetentionEnv(t)
+	e.job.minKeep = config.MinRetention
+	old := slotAt(e.now.AddDate(0, 0, -100))
+	grid := e.id("grid", "energy_in")
+	e.flush(t, storage.Batch{Energy: []storage.EnergyBucket{
+		{SeriesID: grid, Slot: old, Wh: 1},
+		{SeriesID: grid, Slot: slotAt(e.now.AddDate(0, 0, -1)), Wh: 1},
+	}})
+	e.job.tick(context.Background())
+	assert.Equal(t, 1, e.rows(fmt.Sprintf(
+		"SELECT count(*) FROM b15_energy WHERE slot=%d", old)))
+
+	for value, ok := range map[string]bool{"10d": false, "1y": true, "x": true} {
+		err := checkRetention(map[string]any{"storage.retention": value})
+		assert.Equal(t, ok, err == nil, value)
+	}
 }
