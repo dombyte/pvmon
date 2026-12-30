@@ -69,7 +69,7 @@ func Load(src Source, rules ...Rule) (*Result, error) {
 		return nil, err
 	}
 	res := &Result{
-		FileKeys: keys.file, EnvKeys: keys.env, Layers: layers.Raw(),
+		FileKeys: keys.file, EnvKeys: keys.env, Layers: knownLayers(layers),
 		Warnings: unknownKeys(layers), Dir: configDir(src.File),
 	}
 	full := withDefaults(layers)
@@ -197,6 +197,21 @@ func dropEmpty(k *koanf.Koanf) {
 func envKey(k, v string) (string, any) {
 	k = strings.TrimPrefix(k, EnvPrefix)
 	return strings.ReplaceAll(strings.ToLower(k), "__", delim), v
+}
+
+// knownLayers is layers without unknown keys, for what the API shows: a PVMON_ variable that
+// a reference reads, or a misspelled secret key, holds a secret that no mask would find.
+func knownLayers(layers *koanf.Koanf) map[string]any {
+	known := KnownKeys()
+	out := map[string]any{}
+	// Copy the known keys instead of deleting the others: a key given both dotted and
+	// nested is one path, and Delete removes only one of the two values.
+	for _, key := range layers.Keys() {
+		if matchesAny(known, key) {
+			out[key] = layers.Get(key)
+		}
+	}
+	return fromMap(out).Raw()
 }
 
 // unknownKeys lists keys that match no Config field.
