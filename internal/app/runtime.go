@@ -51,7 +51,8 @@ type runtime struct {
 	auth *auth.Service
 
 	download *dbDownload
-	buses    busRegistry // transports of the running collectors, for the setup probe
+	buses    busRegistry   // transports of the running collectors, for the setup probe
+	backups  chan struct{} // one backup of the directory at a time
 	probeMu  sync.Mutex
 }
 
@@ -114,7 +115,8 @@ type runtimeDeps struct {
 
 func newRuntime(rd runtimeDeps, log zerolog.Logger) *runtime {
 	r := &runtime{
-		o: rd.o, sup: rd.sup, d: rd.d, cs: rd.cs, snap: rd.snap, log: log,
+		backups: make(chan struct{}, 1),
+		o:       rd.o, sup: rd.sup, d: rd.d, cs: rd.cs, snap: rd.snap, log: log,
 		download: &dbDownload{dbPath: rd.o.Loaded.Result.Config.Storage.Path, clock: rd.o.Clock},
 	}
 	r.cur.Store(rd.o.Loaded)
@@ -241,6 +243,7 @@ func (r *runtime) setSitecalc(l *Loaded) {
 func (r *runtime) setBackup(l *Loaded) {
 	r.sup.Set("backup", func() (health.Component, error) {
 		return &backupJob{
+			slot:   r.backups,
 			hourly: hourly{clock: r.o.Clock}, dbPath: l.Result.Config.Storage.Path,
 			s: backupSettings(l), interval: l.Result.Config.Storage.BackupInterval.D(),
 			log: r.log.With().Str("component", "backup").Logger(),
@@ -271,7 +274,7 @@ func (r *runtime) backupNow(ctx context.Context) error {
 	if newest, err := database.Newest(s.Dir, now); err == nil && now.Sub(newest) < recentBackup {
 		return nil
 	}
-	b := &backupJob{dbPath: l.Result.Config.Storage.Path, s: s}
+	b := &backupJob{slot: r.backups, dbPath: l.Result.Config.Storage.Path, s: s}
 	_, err := b.backup(ctx, now)
 	return err
 }

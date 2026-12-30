@@ -4,12 +4,34 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/dombyte/pvmon/internal/database"
 )
+
+// Regression: config.yaml is read again for every change, and a new storage.path in it
+// made the backups copy another database than the open one.
+func TestBackupsKeepTheOpenDatabase(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newUIEnv(t)
+	other := filepath.Join(e.dir, "other")
+	require.NoError(t, os.WriteFile(filepath.Join(e.dir, "config.yaml"),
+		[]byte(uiYAML+"storage: { path: "+filepath.Join(other, "pvmon.db")+" }\n"), 0o600))
+	_, err := e.rt.PutSettings(ctx, "cli", map[string]any{"site.name": "X"})
+	require.NoError(t, err)
+	require.NoError(t, e.rt.backupNow(ctx))
+	list, err := database.List(filepath.Join(e.dir, "backups"))
+	require.NoError(t, err)
+	assert.Len(t, list, 1)
+	assert.NoDirExists(t, other)
+}
 
 // A client that uses all of its slots waits on every route with large answers.
 func TestLargeAnswersAreLimited(t *testing.T) {

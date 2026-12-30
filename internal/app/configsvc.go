@@ -209,6 +209,8 @@ func (r *runtime) validated(next *configstore.Snapshot, cs []configstore.Change,
 	} else if err != nil {
 		return nil, err
 	} else {
+		// The database stays open until a restart: backups must copy that one.
+		l.Result.Config.Storage.Path = r.o.Loaded.Result.Config.Storage.Path
 		probs = append(probs, movedSecrets(r.current().Site, l, cs)...)
 	}
 	if len(probs) > 0 {
