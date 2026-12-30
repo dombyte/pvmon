@@ -2,6 +2,7 @@ package collector_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sync"
@@ -130,6 +131,7 @@ func oneDevice(t *testing.T, yaml string, dev site.DeviceSpec, meters ...string)
 }
 
 type env struct {
+	db    *sql.DB
 	clock *clocktest.Clock
 	store *storage.Storage
 	cache *livecache.Cache
@@ -147,7 +149,7 @@ func newEnv(t *testing.T, start time.Time) *env {
 	clock := clocktest.New(start)
 	cache, err := livecache.New(eventbus.New(), clock)
 	require.NoError(t, err)
-	return &env{clock: clock, store: st, cache: cache}
+	return &env{db: db, clock: clock, store: st, cache: cache}
 }
 
 func quietReporter(t *testing.T) *healthmocks.MockReporter {

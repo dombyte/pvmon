@@ -142,9 +142,6 @@ func NewSecret(v string) Secret { return Secret{value: v} }
 // Value returns the plain secret for the component that needs it.
 func (s Secret) Value() string { return s.value }
 
-// IsSet reports whether the secret has a value.
-func (s Secret) IsSet() bool { return s.value != "" }
-
 // String masks the secret.
 func (s Secret) String() string {
 	if s.value == "" {

@@ -54,6 +54,7 @@ func (i *Integrator) raise(floor time.Time) { i.prev = raised(floor, i.prev) }
 
 func (g *guard) raise(floor time.Time) {
 	g.base, g.held = raised(floor, g.base), raised(floor, g.held)
+	g.recheck = raised(floor, g.recheck)
 	raise(floor, &g.seen)
 	g.restored = true // the time since the base is unknown, as after a restart
 }

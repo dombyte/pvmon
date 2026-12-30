@@ -39,6 +39,7 @@ type deviceRun struct {
 	integ    map[ref]*Integrator  // per integrated power channel
 	netInt   Integrator
 	netHeld  float64   // Wh of method 1 net below nettingDeadband, not booked yet
+	netPend  float64   // Wh of power measured while a counter was held
 	netAt    time.Time // last netted poll; restored from the last read of the import counter
 	netMode  string
 	drift    drift
@@ -80,11 +81,18 @@ func (c *counter) seenAt(at time.Time) time.Time {
 	if c.life != nil {
 		return c.life.seen
 	}
+	if c.daily.stale && c.daily.recheck != nil {
+		return c.daily.seen // a restart must still know of the silence
+	}
 	return at
 }
 
 // settle ends the spans that the booking of d at at closed.
 func (c *counter) settle(d Delta, baseAt, at time.Time) {
+	if !d.To.IsZero() {
+		c.rebase(d.To) // the base moved to an earlier reading
+		return
+	}
 	if d.ResetSeen {
 		// The booking covered any outage, also when the base stays before this poll.
 		c.gapFrom = time.Time{}
@@ -285,7 +293,7 @@ func (r *deviceRun) deltas(vals decoded, at time.Time, gap bool) map[ref]Delta {
 	vals = r.pairNetted(vals, at)
 	for _, c := range r.counters {
 		if v, ok := vals.get(c.ref); ok && c.life != nil {
-			out[c.ref] = c.life.Update(v.Num, at, gap)
+			out[c.ref] = c.life.Update(v.Num, at)
 		}
 	}
 	for _, gr := range r.groups {
@@ -342,7 +350,7 @@ func (r *deviceRun) holds(x ref, v float64, at time.Time) bool {
 		return false
 	}
 	dry := *c.life
-	return dry.Update(v, at, false).Held
+	return dry.Update(v, at).Held
 }
 
 // decoded holds the channel values of every block of a poll.
@@ -378,6 +386,9 @@ func flagsOf(d Delta) int {
 	f := 0
 	if d.ResetSeen {
 		f |= storage.FlagResetSeen
+	}
+	if d.Lost {
+		f |= storage.FlagGap
 	}
 	return f
 }

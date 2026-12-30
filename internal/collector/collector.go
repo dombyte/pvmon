@@ -309,12 +309,12 @@ func (c *Collector) afterPoll(ctx context.Context, r *deviceRun, res pollResult,
 	if e, ok := c.reportDevice(r, now, err); ok {
 		events = append(events, e)
 	}
-	c.storeStatus(ctx, r, events, log)
+	c.storeStatus(ctx, r, events)
 }
 
 // storeStatus stores status changes and publishes those of profile registers.
 func (c *Collector) storeStatus(ctx context.Context, r *deviceRun,
-	events []storage.StatusEvent, log zerolog.Logger,
+	events []storage.StatusEvent,
 ) {
 	c.saveStatus(ctx, events)
 	for _, e := range events {

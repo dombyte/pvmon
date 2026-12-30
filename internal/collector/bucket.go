@@ -70,11 +70,17 @@ type Energy struct {
 	Counter  *float64
 }
 
+// unsetClock reports a time of a clock that was never set (before pvmon existed), also the
+// zero time. Spreading from there would write decades of slots and exhaust memory.
+func unsetClock(t time.Time) bool {
+	const firstRealYear = 2020
+	return t.UTC().Year() < firstRealYear
+}
+
 // AddEnergy books e proportionally to the time each slot overlaps (From, To]; From == To
 // books everything into the slot of To.
 func (a *Accumulator) AddEnergy(series int64, e Energy) {
-	// A zero From would spread over every slot since year 1 and exhaust memory.
-	if e.From.IsZero() || !e.To.After(e.From) {
+	if unsetClock(e.From) || !e.To.After(e.From) {
 		a.add(slotKey{series, Slot(e.To)}, e.Wh, e.Flags, e.Counter)
 		return
 	}
@@ -88,7 +94,7 @@ func (a *Accumulator) AddEnergy(series int64, e Energy) {
 // caller books their rows. A span of one slot is exact and goes into its bucket.
 func (a *Accumulator) AddSpan(series int64, e Energy) {
 	first, last := Slot(e.From), Slot(e.To.Add(-time.Nanosecond))
-	if e.From.IsZero() || first >= last {
+	if unsetClock(e.From) || first >= last {
 		a.add(slotKey{series, last}, e.Wh, e.Flags, nil)
 		return
 	}
@@ -108,7 +114,7 @@ func (a *Accumulator) AddShaped(series int64, e Energy, w map[int64]float64) {
 			total += x
 		}
 	}
-	if total <= 0 || e.From.IsZero() || !e.To.After(e.From) {
+	if total <= 0 || unsetClock(e.From) || !e.To.After(e.From) {
 		a.AddEnergy(series, e)
 		return
 	}

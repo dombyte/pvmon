@@ -251,7 +251,9 @@ func counterConfig(d *site.Device, c profile.Channel) CounterConfig {
 	cfg := CounterConfig{
 		Resolution: c.Resolution * factor, MaxPower: d.Profile.MaxPower,
 		Float32: c.Type == "f32", UnitFactor: factor,
+		Refresh: refresh(d.Profile.Profile, c.Endpoint),
 	}
+	cfg.Outage = max(GapAfter, gapIntervals*d.Interval) + cfg.Refresh
 	if isInteger(c.Type) {
 		cfg.Step = c.ScaleOr1() * factor
 	}
@@ -259,6 +261,18 @@ func counterConfig(d *site.Device, c profile.Channel) CounterConfig {
 		cfg.Wrap = (math.MaxUint32 + 1) * c.ScaleOr1() * factor
 	}
 	return cfg
+}
+
+// refresh is the fetch interval of a slow HTTP endpoint, 0 for one fetched every poll.
+func refresh(p *profile.Profile, endpoint string) time.Duration {
+	if p.HTTP != nil {
+		for _, e := range p.HTTP.Endpoints {
+			if e.ID == endpoint {
+				return time.Duration(e.Interval)
+			}
+		}
+	}
+	return 0
 }
 
 // planIntegration integrates power for meters whose block has no energy channel.

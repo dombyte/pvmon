@@ -27,14 +27,14 @@ func sec(n int) time.Time { return t0.Add(time.Duration(n) * time.Second) }
 func TestLifetimeKeepsBaseWhileUnchanged(t *testing.T) {
 	t.Parallel()
 	l := NewLifetime(CounterConfig{Resolution: 1, MaxPower: 10000}, nil, time.Time{})
-	l.Update(1000, sec(0), false)
-	assert.Equal(t, Delta{Held: true}, l.Update(900000, sec(5), false))
-	assert.Equal(t, Delta{}, l.Update(1000, sec(10), false), "the glitch is gone")
+	l.Update(1000, sec(0))
+	assert.Equal(t, Delta{Held: true}, l.Update(900000, sec(5)))
+	assert.Equal(t, Delta{}, l.Update(1000, sec(10)), "the glitch is gone")
 	_, at := l.Base()
 	assert.Equal(t, sec(0), at, "an unchanged reading keeps the base time")
-	assert.Equal(t, Delta{Held: true}, l.Update(900000, sec(15), false),
+	assert.Equal(t, Delta{Held: true}, l.Update(900000, sec(15)),
 		"a new glitch is held again, not confirmed by the old one")
-	assert.Equal(t, Delta{Wh: 5}, l.Update(1005, sec(20), false))
+	assert.Equal(t, Delta{Wh: 5}, l.Update(1005, sec(20)))
 	_, at = l.Base()
 	assert.Equal(t, sec(20), at)
 }
@@ -47,10 +47,10 @@ func TestGlitchGuardCountsFromLastRead(t *testing.T) {
 	l := NewLifetime(cfg, nil, time.Time{})
 	d := NewDaily(cfg, nil, time.Time{})
 	for at := 0; at <= 3600; at += 5 {
-		l.Update(1000, sec(at), false)
+		l.Update(1000, sec(at))
 		d.update(1000, sec(at), false, false, false)
 	}
-	assert.Equal(t, Delta{Held: true}, l.Update(2000, sec(3605), false))
+	assert.Equal(t, Delta{Held: true}, l.Update(2000, sec(3605)))
 	assert.Equal(t, Delta{Held: true}, d.update(2000, sec(3605), false, false, false))
 }
 
@@ -102,7 +102,7 @@ func TestLifetime(t *testing.T) {
 		"jump": {
 			{1000, 0, false, Delta{}},
 			{900000, 5, false, Delta{Held: true}},
-			{900010, 10, false, Delta{Event: EventJump}},
+			{900010, 10, false, Delta{Event: EventJump, Lost: true}},
 			{900020, 15, false, Delta{Wh: 10}},
 		},
 		"jumpdown": {
@@ -116,7 +116,7 @@ func TestLifetime(t *testing.T) {
 			t.Parallel()
 			l := NewLifetime(cfg, nil, time.Time{})
 			for i, s := range steps {
-				assert.Equal(t, s.want, l.Update(s.v, sec(s.at), s.gap), "step %d", i)
+				assert.Equal(t, s.want, l.Update(s.v, sec(s.at)), "step %d", i)
 			}
 		})
 	}
@@ -128,10 +128,10 @@ func TestLifetime(t *testing.T) {
 func TestLifetimeStepLag(t *testing.T) {
 	t.Parallel()
 	l := NewLifetime(CounterConfig{Step: 10, MaxPower: 20000}, nil, time.Time{})
-	assert.Equal(t, Delta{}, l.Update(1000, sec(0), false))
-	assert.Equal(t, Delta{Held: true}, l.Update(1060, sec(5), false), "37.8 Wh limit")
-	assert.Equal(t, Delta{Wh: 60}, l.Update(1060, sec(10), false), "65.6 Wh limit")
-	assert.Equal(t, Delta{Wh: 30}, l.Update(1090, sec(15), false), "37.8 Wh limit")
+	assert.Equal(t, Delta{}, l.Update(1000, sec(0)))
+	assert.Equal(t, Delta{Held: true}, l.Update(1060, sec(5)), "37.8 Wh limit")
+	assert.Equal(t, Delta{Wh: 60}, l.Update(1060, sec(10)), "65.6 Wh limit")
+	assert.Equal(t, Delta{Wh: 30}, l.Update(1090, sec(15)), "37.8 Wh limit")
 }
 
 func TestCounterConfigStep(t *testing.T) {
@@ -160,7 +160,7 @@ func TestLifetimeOverflowAndRestore(t *testing.T) {
 	got, at := l.Base()
 	require.NotNil(t, got)
 	assert.Equal(t, sec(0), at)
-	assert.Equal(t, Delta{Wh: 5, Event: EventOverflow}, l.Update(2, sec(5), false))
+	assert.Equal(t, Delta{Wh: 5, Event: EventOverflow}, l.Update(2, sec(5)))
 	v, _ := NewLifetime(CounterConfig{}, nil, time.Time{}).Base()
 	assert.Nil(t, v)
 }
@@ -203,7 +203,7 @@ func TestClockStepBack(t *testing.T) {
 	cfg := CounterConfig{Resolution: 1, MaxPower: 10000}
 	base := 1000.0
 	l := NewLifetime(cfg, &base, sec(3600))
-	assert.Equal(t, Delta{Wh: 4000}, l.Update(5000, sec(0), true))
+	assert.Equal(t, Delta{Wh: 4000}, l.Update(5000, sec(0)))
 	d := NewDaily(cfg, &base, sec(3600))
 	assert.Equal(t, Delta{Wh: 4000}, d.update(5000, sec(0), true, false, false))
 }
@@ -216,20 +216,20 @@ func TestClockAheadAfterRestart(t *testing.T) {
 	cfg := CounterConfig{Resolution: 1, MaxPower: 10000}
 	base := 1000.0
 	l := NewLifetime(cfg, &base, sec(0))
-	assert.Equal(t, Delta{Held: true}, l.Update(5000, sec(60), true))
-	assert.Equal(t, Delta{Wh: 4010}, l.Update(5010, sec(70), false))
-	assert.Equal(t, Delta{Held: true}, l.Update(9000, sec(71), false), "only after a restart")
-	assert.Equal(t, Delta{Event: EventJump}, l.Update(9000, sec(72), false))
+	assert.Equal(t, Delta{Held: true}, l.Update(5000, sec(60)))
+	assert.Equal(t, Delta{Wh: 4010}, l.Update(5010, sec(70)))
+	assert.Equal(t, Delta{Held: true}, l.Update(9000, sec(71)), "only after a restart")
+	assert.Equal(t, Delta{Event: EventJump, Lost: true}, l.Update(9000, sec(72)))
 
 	d := NewDaily(cfg, &base, sec(0))
 	assert.Equal(t, Delta{Held: true}, d.update(5000, sec(60), true, false, false))
 	assert.Equal(t, Delta{Wh: 4000}, d.update(5000, sec(70), false, false, false))
 
 	garbled := NewLifetime(cfg, &base, sec(0))
-	assert.Equal(t, Delta{Held: true}, garbled.Update(6553500, sec(60), true))
-	assert.Equal(t, Delta{Wh: 1}, garbled.Update(1001, sec(70), false))
+	assert.Equal(t, Delta{Held: true}, garbled.Update(6553500, sec(60)))
+	assert.Equal(t, Delta{Wh: 1}, garbled.Update(1001, sec(70)))
 
 	tooMuch := NewLifetime(cfg, &base, sec(0))
-	assert.Equal(t, Delta{Held: true}, tooMuch.Update(6553500, sec(60), true))
-	assert.Equal(t, Delta{Event: EventJump}, tooMuch.Update(6553500, sec(70), false))
+	assert.Equal(t, Delta{Held: true}, tooMuch.Update(6553500, sec(60)))
+	assert.Equal(t, Delta{Event: EventJump, Lost: true}, tooMuch.Update(6553500, sec(70)))
 }

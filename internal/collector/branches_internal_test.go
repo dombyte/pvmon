@@ -178,7 +178,7 @@ func TestCatchUpDoesNotConfirmAPendingDrop(t *testing.T) {
 		groups: map[string]*groupRun{"daily": {g: g}},
 	}
 	update := func(at time.Time) (Delta, Delta) {
-		return life.life.Update(0, at, false), g.Update(at, false, []Reading{{0, true}})[0]
+		return life.life.Update(1, at), g.Update(at, false, []Reading{{0, true}})[0]
 	}
 	update(old.Add(time.Minute))
 	r.catchUp(branchStart, r.heard+time.Minute)

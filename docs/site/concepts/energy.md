@@ -16,10 +16,16 @@ total values from these intervals.
 
 ## Incorrect counter values
 
+- After an outage, pvmon books the next counter step only when the reading after it
+  confirms it.
 - If a counter increases faster than `max_power` permits, pvmon waits. It reads the value
-  again at the next poll.
-- If a `lifetime` counter decreases, pvmon assumes a new meter. It starts from the new
-  value and books no energy for this step.
+  again at the next poll. If the new value stays, pvmon starts from it. It books the step
+  if the device can produce it since the value last changed (at most 5 minutes, plus the
+  `interval` of a slowly fetched HTTP endpoint). If not, pvmon books no energy and marks
+  the slots as incomplete.
+- If a `lifetime` counter stays clearly lower for 15 minutes, pvmon assumes a new meter.
+  It starts from the new value. It books only the energy that the new meter counted since
+  its first reading.
 
 ## Missing and estimated data
 

@@ -166,3 +166,26 @@ func TestSuspendLosesNoEnergy(t *testing.T) {
 		})
 	}
 }
+
+// Both counters read 0 for hours and then return: the energy of that time is a span, not
+// the energy of the slot in which they came back.
+func TestNettingSpansCountersThatReturnFromZeros(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, nettingProfile(1), site.DeviceSpec{Unit: 1, Netting: "app"}, "grid")
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		if !now.Before(minutes(20)) && now.Before(minutes(200)) {
+			return gridWords(0, 0, 3000), nil
+		}
+		wh := now.Sub(moreStart).Hours() * 3000
+		return gridWords(uint32(wh)+500_000, 300_000, 3000), nil
+	}}
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}), minutes(210))
+	back := e.total(t, "grid", "energy_in", minutes(195), minutes(210))
+	assert.Less(t, back.Wh, 1000.0, "15 min at 3 kW")
+	spans := e.spans(t, "grid", "energy_in", moreStart, minutes(210))
+	require.Len(t, spans, 1)
+	assert.InDelta(t, 9000, spans[0].Wh, 100)
+	all := e.total(t, "grid", "energy_in", moreStart, minutes(210))
+	assert.InDelta(t, 10_500, all.Wh, 100)
+}
