@@ -150,10 +150,12 @@ func newDeviceRun(in runInput) *deviceRun {
 	return r
 }
 
-// ofDirection drops a state that was read before reverse changed: it belongs to the other
-// register. The reset time is that of the device and stays.
-func ofDirection(st storage.CounterState, reversed bool) storage.CounterState {
-	if st.Reversed != nil && *st.Reversed != reversed {
+// ofRegister drops a state that was read from another register: after reverse, the meter's
+// source or the profile's register or scale changed. The reset time is that of the device
+// and stays. A state of an older release does not name its register and is used.
+func ofRegister(st storage.CounterState, reversed bool, source string) storage.CounterState {
+	if (st.Reversed != nil && *st.Reversed != reversed) ||
+		(st.Source != "" && st.Source != source) {
 		return storage.CounterState{ResetAt: st.ResetAt}
 	}
 	return st
@@ -165,7 +167,7 @@ func (r *deviceRun) restoreCounter(cp counterPlan, st storage.CounterState,
 	loc *time.Location, rollover time.Duration,
 ) {
 	c := &counter{counterPlan: cp}
-	st = ofDirection(st, cp.reversed)
+	st = ofRegister(st, cp.reversed, cp.source)
 	rs := counterRestore{}
 	if st.Raw != nil {
 		rs.base, rs.at, rs.seen = st.Raw, time.UnixMilli(st.At), time.UnixMilli(st.Seen)

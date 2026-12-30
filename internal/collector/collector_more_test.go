@@ -391,7 +391,8 @@ func TestNettingCountersCancelsWithinPoll(t *testing.T) {
 	from, to := moreStart.Add(-time.Hour), moreStart.Add(2*time.Hour)
 	assert.InDelta(t, wantIn, e.total(t, "grid", "energy_in", from, to).Wh, 3)
 	assert.InDelta(t, wantOut, e.total(t, "grid", "energy_out", from, to).Wh, 3)
-	assert.InDelta(t, wantCancel, e.total(t, "grid", "grid_cancelled", from, to).Wh, 3)
+	assert.InDelta(t, wantIn+wantCancel, e.total(t, "grid", "grid_import_raw", from, to).Wh, 3)
+	assert.InDelta(t, wantOut+wantCancel, e.total(t, "grid", "grid_export_raw", from, to).Wh, 3)
 }
 
 func TestNettingPowerSkipsMissingPower(t *testing.T) {

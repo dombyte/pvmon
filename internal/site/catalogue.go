@@ -21,7 +21,6 @@ const (
 const (
 	ChannelGridImportRaw = "grid_import_raw"
 	ChannelGridExportRaw = "grid_export_raw"
-	ChannelGridCancelled = "grid_cancelled"
 )
 
 // SeriesInfo describes one stored series of a meter channel.
@@ -63,10 +62,7 @@ func (s *Site) meterSeries(m *Meter) []SeriesInfo {
 	}
 	out = append(out, integratedSeries(m)...)
 	if m.Role == profile.RoleGrid && dev.Netting == "app" {
-		for _, ch := range []string{
-			ChannelGridImportRaw, ChannelGridExportRaw,
-			ChannelGridCancelled,
-		} {
+		for _, ch := range []string{ChannelGridImportRaw, ChannelGridExportRaw} {
 			out = append(out, SeriesInfo{
 				Meter: m.ID, Channel: ch, Kind: KindEnergy, Origin: OriginMeasured,
 				Hidden: true, Unit: "Wh",

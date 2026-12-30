@@ -219,8 +219,8 @@ func TestReversedStateKeepsOnlyTheReset(t *testing.T) {
 	t.Parallel()
 	raw, reversed := 5000.0, true
 	st := storage.CounterState{Raw: &raw, At: 1, Seen: 2, ResetAt: 3, Reversed: &reversed}
-	assert.Equal(t, storage.CounterState{ResetAt: 3}, ofDirection(st, false))
-	assert.Equal(t, st, ofDirection(st, true))
+	assert.Equal(t, storage.CounterState{ResetAt: 3}, ofRegister(st, false, ""))
+	assert.Equal(t, st, ofRegister(st, true, ""))
 }
 
 // The poll after a skipped one nets from the counters, never from the power across it.

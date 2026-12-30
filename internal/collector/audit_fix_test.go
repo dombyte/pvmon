@@ -1,10 +1,12 @@
 package collector_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/site"
@@ -45,6 +47,45 @@ func TestDroppedJumpIsLost(t *testing.T) {
 	assert.Zero(t, d.Wh)
 }
 
+// Regression: a meter that reads another register than before booked the difference
+// between the two counters as energy.
+func TestAnotherRegisterBooksNoDifference(t *testing.T) {
+	t.Parallel()
+	other := nettingProfile(1)
+	for name, tc := range map[string]struct {
+		profile string
+		unit    int
+	}{
+		"scale corrected": {profile: scaled(other), unit: 1},
+		"other unit":      {profile: other, unit: 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t, moreStart)
+			src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+				return gridWords(500_000, 300_000, 0), nil
+			}}
+			build := func(profile string, unit int) *collector.Collector {
+				s := buildSite(t, inlineProfile(t, profile),
+					map[string]site.DeviceSpec{"d1": {Unit: unit, Netting: "meter"}},
+					map[string]site.MeterSpec{"grid": {Device: "d1", Source: "grid"}})
+				return e.build(t, s, map[string]collector.Source{"d1": src})
+			}
+			e.runStopped(t, build(other, 1), moreStart.Add(5*time.Minute))
+			e.runStopped(t, build(tc.profile, tc.unit), moreStart.Add(40*time.Minute))
+
+			from, to := moreStart.Add(-time.Hour), moreStart.Add(time.Hour)
+			assert.InDelta(t, 0, e.total(t, "grid", "energy_in", from, to).Wh, 0)
+			assert.InDelta(t, 0, e.total(t, "grid", "energy_out", from, to).Wh, 0)
+		})
+	}
+}
+
+// scaled reads the counters with another scale.
+func scaled(profile string) string {
+	return strings.ReplaceAll(profile, "unit: Wh, counter", "scale: 2, unit: Wh, counter")
+}
+
 // The same for a daily counter.
 func TestSlowlyRefreshedDailyCounterIsBooked(t *testing.T) {
 	t.Parallel()
@@ -61,6 +102,24 @@ func TestSlowlyRefreshedDailyCounterIsBooked(t *testing.T) {
 		booked += g.Update(at, false, []collector.Reading{{Value: v, Valid: true}})[0].Wh
 	}
 	assert.InDelta(t, v-base, booked, 0.001)
+}
+
+// Every change of what a series is read from is recorded, an unchanged one is not.
+func TestSeriesSourceIsRecorded(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return gridWords(1, 1, 0), nil
+	}}
+	for i, unit := range []int{1, 1, 2} {
+		s := oneDevice(t, nettingProfile(1), site.DeviceSpec{Unit: unit}, "grid")
+		c := e.build(t, s, map[string]collector.Source{"d1": src})
+		e.runStopped(t, c, moreStart.Add(time.Duration(i+1)*time.Hour))
+	}
+	var rows int
+	require.NoError(t, e.db.QueryRow(`SELECT count(*) FROM series_source s
+		JOIN series x ON x.id=s.series_id WHERE x.channel='energy_in'`).Scan(&rows))
+	assert.Equal(t, 2, rows)
 }
 
 // One bad reading of an idle counter is never energy, and no reset.

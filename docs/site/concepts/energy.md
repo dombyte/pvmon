@@ -23,6 +23,8 @@ total values from these intervals.
   if the device can produce it since the value last changed (at most 5 minutes, plus the
   `interval` of a slowly fetched HTTP endpoint). If not, pvmon books no energy and marks
   the slots as incomplete.
+- If you change the register, the scale or the device of a meter, pvmon starts from the new
+  value. It books no difference to the old value. The same applies when you rename a device.
 - If a `lifetime` counter stays clearly lower for 15 minutes, pvmon assumes a new meter.
   It starts from the new value. It books only the energy that the new meter counted since
   its first reading.

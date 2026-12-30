@@ -65,10 +65,9 @@ func TestNettingSwitchesToPowerWhenCountersCoarsen(t *testing.T) {
 	assert.InDelta(t, 2000, e.total(t, "grid", "energy_in", from, to).Wh, 15, "1 kW for 2 h")
 	assert.InDelta(t, 0, e.total(t, "grid", "energy_out", from, to).Wh, 1)
 	// 1 kWh to the switch at 1.3 kW: about 46 minutes of 300 W cancelled, nothing after.
-	cancelled := e.total(t, "grid", "grid_cancelled", from, to).Wh
-	assert.InDelta(t, 230, cancelled, 15)
-	late := e.total(t, "grid", "grid_cancelled", moreStart.Add(time.Hour), to).Wh
-	assert.InDelta(t, 0, late, 0, "method 2 cancels nothing")
+	// The raw counters keep what netting cancelled.
+	raw := e.total(t, "grid", "grid_import_raw", from, to).Wh
+	assert.Greater(t, raw, e.total(t, "grid", "energy_in", from, to).Wh+200)
 }
 
 // TestNettingAcrossOutageBooksCounterNet: with method 2 (coarse counters) only the net of

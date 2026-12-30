@@ -212,7 +212,7 @@ func (r *deviceRun) counterState(c *counter, base *float64, at, seen time.Time,
 ) storage.CounterState {
 	st := storage.CounterState{
 		SeriesID: r.ids[c.input], Raw: base, At: at.UnixMilli(), Seen: seen.UnixMilli(),
-		Reversed: &c.reversed,
+		Reversed: &c.reversed, Source: c.source,
 	}
 	if c.resets != nil && !c.resets.LastReset().IsZero() {
 		st.ResetAt = c.resets.LastReset().UnixMilli()
@@ -314,9 +314,6 @@ func (r *deviceRun) bookNetting(b *booking) {
 	}
 	method := r.nettingMethod(b, np)
 	net, ok := r.netAmount(b, np, method)
-	if method == nettingCounters && !b.gap {
-		r.bookCancelled(b, np, min(b.deltas[np.imp].Wh, b.deltas[np.exp].Wh))
-	}
 	r.drift.raw += b.deltas[np.imp].Wh - b.deltas[np.exp].Wh
 	if ok {
 		r.drift.booked += net
@@ -403,15 +400,6 @@ func nettable(b *booking, np *nettingPlan) bool {
 	_, readImp := b.deltas[np.imp]
 	_, readExp := b.deltas[np.exp]
 	return readImp && readExp && !b.from[np.imp].IsZero()
-}
-
-// bookCancelled stores import and export that cancelled out within one poll (method 1).
-func (r *deviceRun) bookCancelled(b *booking, np *nettingPlan, wh float64) {
-	if wh >= 0 {
-		// Cancelling happens within this poll, not since the last change of the counter.
-		from := maxTime(b.from[np.imp], r.netAt)
-		b.acc.AddEnergy(r.ids[np.cancelled], Energy{Wh: wh, From: from, To: b.at})
-	}
 }
 
 // netPower integrates the signed grid power (method 2).

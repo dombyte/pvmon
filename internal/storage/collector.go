@@ -16,13 +16,17 @@ const maxCover = SlotSeconds
 func (c *collectorStore) EnsureSeries(ctx context.Context, slot int64, defs []SeriesDef,
 ) (map[SeriesKey]int64, error) {
 	out := make(map[SeriesKey]int64, len(defs))
-	err := c.s.write(ctx, DomainCollector, []string{"series"}, func(tx *sql.Tx) error {
+	tables := []string{"series", "series_source"}
+	err := c.s.write(ctx, DomainCollector, tables, func(tx *sql.Tx) error {
 		for _, d := range defs {
 			id, err := ensureOne(ctx, tx, slot, d)
 			if err != nil {
 				return err
 			}
 			out[d.SeriesKey] = id
+			if err := noteSource(ctx, tx, id, slot, d); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -49,6 +53,22 @@ func ensureOne(ctx context.Context, tx *sql.Tx, slot int64, d SeriesDef) (int64,
 	return id, nil
 }
 
+// noteSource records the source of a series from slot on, when it differs from the newest.
+func noteSource(ctx context.Context, tx *sql.Tx, id, slot int64, d SeriesDef) error {
+	if d.Source == "" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO series_source(series_id, slot, source)
+		SELECT ?1, ?2, ?3 WHERE ?3 IS NOT (SELECT source FROM series_source
+			WHERE series_id=?1 AND slot<=?2 ORDER BY slot DESC LIMIT 1)
+		ON CONFLICT(series_id, slot) DO UPDATE SET source=excluded.source`,
+		id, slot, d.Source)
+	if err != nil {
+		return fmt.Errorf("storage: source of series %s/%s: %w", d.Meter, d.Channel, err)
+	}
+	return nil
+}
+
 func boolInt(b bool) int {
 	if b {
 		return 1
@@ -70,7 +90,8 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 	}
 	in := placeholders(len(ids))
 	//nolint:gosec // only "?" placeholders are concatenated; all values are bound
-	q := `SELECT series_id, raw, at, reset, seen, gap, resolution FROM counter_state
+	q := `SELECT series_id, raw, at, reset, seen, gap, resolution,
+		coalesce(source, '') FROM counter_state
 		WHERE series_id IN (` + in + `)`
 	rows, err := c.s.db.QueryContext(ctx, q, int64Args(ids)...)
 	if err != nil {
@@ -83,7 +104,7 @@ func (c *collectorStore) CounterStates(ctx context.Context, ids []int64,
 			dir *float64 // the column is named resolution (SPEC.md section 7.1)
 		)
 		if err := rows.Scan(&st.SeriesID, &st.Raw, &st.At, &st.ResetAt, &st.Seen,
-			&st.GapFrom, &dir); err != nil {
+			&st.GapFrom, &dir, &st.Source); err != nil {
 			return nil, fmt.Errorf("storage: scan counter state: %w", err)
 		}
 		st.Reversed = reversedOf(dir)
@@ -269,12 +290,12 @@ func directionValue(reversed *bool) any {
 func saveCounters(ctx context.Context, tx *sql.Tx, states []CounterState) error {
 	for _, st := range states {
 		_, err := tx.ExecContext(ctx, `INSERT INTO counter_state(series_id, raw, at, reset,
-			seen, gap, resolution) VALUES(?,?,?,?,?,?,?)
+			seen, gap, resolution, source) VALUES(?,?,?,?,?,?,?,?)
 			ON CONFLICT(series_id) DO UPDATE SET raw=excluded.raw, at=excluded.at,
 			reset=excluded.reset, seen=excluded.seen, gap=excluded.gap,
-			resolution=excluded.resolution`,
+			resolution=excluded.resolution, source=excluded.source`,
 			st.SeriesID, st.Raw, st.At, st.ResetAt, st.Seen, st.GapFrom,
-			directionValue(st.Reversed))
+			directionValue(st.Reversed), st.Source)
 		if err != nil {
 			return fmt.Errorf("storage: save counter %d: %w", st.SeriesID, err)
 		}

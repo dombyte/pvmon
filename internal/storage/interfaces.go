@@ -63,6 +63,7 @@ type SeriesDef struct {
 	Origin int
 	Hidden bool
 	Unit   string
+	Source string // what the series is read from and how; "" = not recorded
 }
 
 // CounterState is the persisted state of one counter input (spec 5.3).
@@ -74,6 +75,7 @@ type CounterState struct {
 	ResetAt  int64    // unix ms of the last confirmed daily reset of its group; 0 = none
 	GapFrom  int64    // unix ms of the first outage since Raw changed; 0 = none
 	Reversed *bool    // the meter was reversed when it was read; nil = not known
+	Source   string   // the register that was read and how; "" = not known
 }
 
 // GaugeBucket is a (partial) 15-minute gauge aggregate; partials of a slot are merged.

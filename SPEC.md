@@ -113,7 +113,7 @@ A device can report grid values while a dedicated grid meter exists. In this cas
 - the product inputs
 - for a share channel: the shared counter and the weight channel of every block that shares it
 
-Pvmon decodes and tracks only these channels. By default it stores only `power`, `soc` and energy counters of them. The key `history` adds more channels. A profile channel with `history: false` is never booked, also not as a netted or share channel. A dependency that is not a meter keeps only its hidden counter state.
+Pvmon decodes and tracks only these channels. By default it stores only `power`, `soc` and energy counters of them. The key `history` adds more channels. A profile channel with `history: false` is not booked, also not as a share channel, unless `devices.<id>.history` lists it. A dependency that is not a meter keeps only its hidden counter state.
 
 ## 3. Configuration
 
@@ -388,6 +388,7 @@ Pvmon keeps neither lifetime values nor daily values internally. It keeps **ener
 - the timestamp
 - the last confirmed reset of its group
 - the direction it was read with (`meters.<id>.reverse`). A state of the other direction is not used
+- the register that was read and how (`source`: device ID, unit, block and channel, address or path, type, scale, offset, unit, byte and word order). A state of another source is not used. The connection address is not part of it. A new device ID is another source. A state of an older release has no source and is used
 - the last poll that read the series (`seen`, the restart point of a pending reset and of the outage check after a restart). For a `lifetime` counter, a held reading does not count
 - the start of the first outage since the last raw value changed (`gap`, 0 = none), so a delta booked in a later run is still flagged
 
@@ -475,9 +476,9 @@ When the counters become too coarse, the device switches to method 2 and logs it
 
 The difference of the two counters stays the exact net over a long span. At the change of the local day, the app compares this difference with the net that it booked and logs the drift. These sums are only in memory, so a restart starts them again. An automatic correction will be built only if measurements show that it is necessary.
 
-**State.** With `app`, the device counters are inputs. They are the hidden series `grid_import_raw` and `grid_export_raw` (`series.hidden = 1`). They have their own `counter_state` and the counter rules of 5.3. They have no buckets. Pvmon commits them in the same transaction as the netted `energy_in` and `energy_out` buckets.
+**State.** With `app`, the device counters are inputs. They are the hidden series `grid_import_raw` and `grid_export_raw` (`series.hidden = 1`). They have their own `counter_state` and the counter rules of 5.3. Their buckets hold the energy of the device counters, so a netting error can be repaired later. No site quantity and no view uses them. Pvmon commits them in the same transaction as the netted `energy_in` and `energy_out` buckets. A data correction does not change them.
 
-Method 1 also stores the hidden series `grid_cancelled` = Σ min(Δimport, Δexport) for each poll. Pvmon uses it for the hint "would have been over-counted".
+The raw import minus the netted import is the energy that cancelled out.
 
 ```go
 dImp := track(rawImp, imp, at) // counter tracker of the hidden input series
@@ -518,7 +519,7 @@ A change of `netting` moves the counter to the other series. While a netted `lif
 | Cause | Typical size | Detectable | Handling |
 | --- | --- | --- | --- |
 | the meter does not net the phases | large | yes | `netting: app`; hint for Solis + SDM630MCT firmware CX0385 |
-| the total flow changes direction between polls | estimate ≤ 0.6 kWh/day for each direction (±50 W battery oscillation, 5 s polls; arithmetic) | yes | hint from `grid_cancelled` |
+| the total flow changes direction between polls | estimate ≤ 0.6 kWh/day for each direction (±50 W battery oscillation, 5 s polls; arithmetic) | yes | raw minus netted counters |
 | accuracy class (MID B ±1 %, CTs 1–3 %) | 1–3 % | only against readings | documented |
 | CT reversed | large | yes (a phase exports at night with PV = 0) | hint; fix the installation ([Solis](https://solis-service.solisinverters.com/en/support/solutions/articles/44002852865-smart-meter-phase-rotation-and-ct-polarity-verification)) |
 | CT and voltage on different phases | 10–150 % on that phase | yes (power factor far from 1) | hint; needs values for each phase in the profile |
@@ -538,7 +539,7 @@ SQLite (WAL, `synchronous=FULL`, one connection) stores only raw data in 15-minu
 | Class | Tables | Lost if deleted? |
 | --- | --- | --- |
 | Raw data | `b15_gauge`, `b15_energy`, `unplaced_energy`, `status_event` | yes |
-| Master data | `series`, `counter_state`, `config_*`, `user`, `session`, `api_token`, `audit_log`, `meta` | yes |
+| Master data | `series`, `series_source`, `counter_state`, `config_*`, `user`, `session`, `api_token`, `audit_log`, `meta` | yes |
 | Carry | `carry` (energy of purged time, for lifetime totals) | yes |
 | Cache | `derived_cache` | no, pvmon recomputes it |
 
@@ -590,8 +591,15 @@ CREATE TABLE counter_state (
   resolution REAL,                       -- -2 read with meters.<id>.reverse, -1 without, else unknown
   reset INTEGER NOT NULL DEFAULT 0,      -- unix ms of the last daily reset, 0 none
   seen INTEGER NOT NULL DEFAULT 0,       -- unix ms of the last poll that read it
-  gap INTEGER NOT NULL DEFAULT 0         -- unix ms of the first outage since raw changed, 0 none
+  gap INTEGER NOT NULL DEFAULT 0,        -- unix ms of the first outage since raw changed, 0 none
+  source TEXT                            -- register that was read and how (5.3), NULL unknown
 );
+
+CREATE TABLE series_source (             -- what a series is read from, a row per change
+  series_id INTEGER NOT NULL, slot INTEGER NOT NULL,
+  source TEXT NOT NULL,                  -- JSON: device, profile, version, netting, channel
+  PRIMARY KEY (series_id, slot)
+) WITHOUT ROWID;
 
 CREATE TABLE status_event (
   device_id TEXT NOT NULL, register TEXT NOT NULL, at INTEGER NOT NULL,
@@ -674,7 +682,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 | Writer | May write | Through |
 | --- | --- | --- |
-| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series) | collector store interface, `livecache` |
+| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series), `series_source` | collector store interface, `livecache` |
 | derive service | `derived_cache` | derive store interface |
 | retention job | purges of `b15_*`, `unplaced_energy`, `status_event`, `audit_log`, `derived_cache`; `carry`; `meta` | retention store interface |
 | config service | `config_*`, `audit_log` | config store interface |

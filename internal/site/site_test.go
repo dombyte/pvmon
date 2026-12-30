@@ -136,7 +136,7 @@ func TestSeriesNettingAndOrigins(t *testing.T) {
 		keys[si.Key()] = si
 	}
 	assert.True(t, keys["grid/grid_import_raw"].Hidden)
-	assert.Contains(t, keys, "grid/grid_cancelled")
+	assert.True(t, keys["grid/grid_export_raw"].Hidden)
 	assert.Equal(t, OriginShare, keys["pv1/energy_out"].Origin)
 	assert.Equal(t, OriginMeasured, keys["pv/energy_out"].Origin)
 	assert.Equal(t, "Wh", keys["pv1/energy_out"].Unit)

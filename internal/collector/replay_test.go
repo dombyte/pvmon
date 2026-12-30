@@ -333,7 +333,6 @@ func TestReplayNettingApp(t *testing.T) {
 	require.NoError(t, c.Stop())
 	gotNet := r.dayWh(t, "grid", "energy_in", day) - r.dayWh(t, "grid", "energy_out", day)
 	assert.InDelta(t, wantNet, gotNet, 50, "trapezoid vs model: one poll at the edges")
-	assert.InDelta(t, 0, r.dayWh(t, "grid", "grid_cancelled", day), 0, "method 2 has none")
 }
 
 // TestReplayResetSurvivesRestart checks that the learned reset instant is persisted with the
