@@ -80,9 +80,11 @@ func poll(ctx context.Context, src SampleSource) profile.Sample {
 	return s
 }
 
-// redact removes every MAC address and serial from the JSON bodies of all samples.
+// redact removes every MAC address and serial from the JSON bodies of all samples and MAC
+// addresses from errors, which name the URL (a Shelly host name ends in its MAC).
 func redact(fx *profile.Fixture) {
 	for i := range fx.Samples {
+		fx.Samples[i].Err = macAddress.ReplaceAllString(fx.Samples[i].Err, "000000000000")
 		for id, body := range fx.Samples[i].JSON {
 			fx.Samples[i].JSON[id] = jsonString.ReplaceAllFunc(body, func(v []byte) []byte {
 				return macAddress.ReplaceAll(v, []byte("000000000000"))
