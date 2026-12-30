@@ -77,13 +77,21 @@ func (r *readStore) SeriesID(ctx context.Context, key SeriesKey) (int64, error) 
 	return id, nil
 }
 
-// ActiveFrom returns the slot each series begins at.
+// minClockSlot is 2020-01-01: an older bucket comes from a clock that was never set.
+const minClockSlot = 1577836800 / SlotSeconds
+
+// ActiveFrom returns the slot each series begins at: active_from, or an older bucket, which
+// was written after the server clock went back.
 func (r *readStore) ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error) {
 	out := make(map[int64]int64, len(ids))
 	for _, id := range ids {
 		var slot int64
-		err := r.s.db.QueryRowContext(ctx, `SELECT active_from FROM series WHERE id=?`, id).
-			Scan(&slot)
+		err := r.s.db.QueryRowContext(ctx, `SELECT min(active_from,
+			ifnull((SELECT min(slot) FROM b15_energy WHERE series_id=s.id AND slot>=?1),
+				active_from),
+			ifnull((SELECT min(slot) FROM b15_gauge WHERE series_id=s.id AND slot>=?1),
+				active_from))
+			FROM series s WHERE id=?2`, minClockSlot, id).Scan(&slot)
 		if err != nil {
 			return nil, fmt.Errorf("storage: series %d active_from: %w", id, err)
 		}

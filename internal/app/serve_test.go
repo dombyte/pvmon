@@ -41,13 +41,13 @@ meters:
   grid: { device: meter, source: total, critical: true }
 `
 
-func loadServeConfig(t *testing.T) *app.Loaded {
+func loadServeConfig(t *testing.T, environ ...string) *app.Loaded {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 	yml := strings.ReplaceAll(serveYAML, "DATA", filepath.Join(dir, "data"))
 	require.NoError(t, os.WriteFile(path, []byte(yml), 0o600))
-	l, err := app.LoadConfig(config.Source{File: path}, profiles.FS())
+	l, err := app.LoadConfig(config.Source{File: path, Environ: environ}, profiles.FS())
 	require.NoError(t, err)
 	return l
 }

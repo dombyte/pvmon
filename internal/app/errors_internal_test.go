@@ -289,15 +289,17 @@ func TestProbeFailures(t *testing.T) {
 	_, err := r.Probe(ctx, "cli", nil, "meter")
 	require.ErrorIs(t, err, errBoom)
 
+	released := false
 	src := cmocks.NewMockSource(t)
 	src.EXPECT().Fetch(mock.Anything).Return(profile.Sample{}, errBoom)
 	r.o.Probe = func(*site.Site, *site.Device, collector.Transport, util.Clock, zerolog.Logger,
 	) (collector.Source, func(), error) {
-		return src, func() {}, nil
+		return src, func() { released = true }, nil
 	}
 	res, err := r.Probe(ctx, "cli", nil, "meter")
 	require.NoError(t, err)
 	assert.Equal(t, "boom", res.Error)
+	assert.True(t, released, "the connection of the probe is closed")
 	require.NotEmpty(t, res.Blocks)
 	assert.Nil(t, res.Blocks[0].Channels[0].Value)
 }

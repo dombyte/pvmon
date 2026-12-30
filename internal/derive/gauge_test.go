@@ -122,15 +122,3 @@ func TestGaugeCombineMeterAddedLater(t *testing.T) {
 		assert.InDelta(t, tc.both, got[1].Avg, 1e-9, tc.unit)
 	}
 }
-
-// Regression: buckets written before the clock went back to before active_from were hidden.
-func TestGaugeStartsIncludeOlderBuckets(t *testing.T) {
-	t.Parallel()
-	rd := mocks.NewMockReader(t)
-	rd.EXPECT().ActiveFrom(mock.Anything, []int64{7}).Return(map[int64]int64{7: 100}, nil)
-	s := &Service{read: rd}
-	got, err := s.gaugeStarts(context.Background(), map[string]int64{"a": 7},
-		map[string][]storage.GaugeBucket{"a": {{Slot: 120}, {Slot: 90}}})
-	require.NoError(t, err)
-	assert.Equal(t, map[string]int64{"a": 90}, got)
-}

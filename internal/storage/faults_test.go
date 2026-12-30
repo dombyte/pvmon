@@ -86,7 +86,9 @@ func third[A, B any](_ A, _ B, err error) error { return err }
 func TestAuthFaults(t *testing.T) {
 	t.Parallel()
 	entry := AuditEntry{At: 1, Action: "a"}
-	login := LoginRecord{UserID: 1, At: 2, Session: Session{TokenHash: []byte{2}, UserID: 1}}
+	login := LoginRecord{
+		UserID: 1, At: 2, Verified: "h", Session: Session{TokenHash: []byte{2}, UserID: 1},
+	}
 	count := func(ctx context.Context, s *Storage) error { return second(s.Auth().CountUsers(ctx)) }
 	create := func(ctx context.Context, s *Storage) error {
 		return second(s.Auth().CreateUser(ctx, User{Name: "c"}, false, entry))

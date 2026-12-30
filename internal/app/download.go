@@ -76,7 +76,10 @@ func (d *dbDownload) Copy(ctx context.Context) (handler.BackupFile, error) {
 
 // open makes the copy and removes its name at once: it is gone when the file is closed.
 func (d *dbDownload) open(ctx context.Context) (*os.File, int64, error) {
-	job := &backupJob{dbPath: d.dbPath, s: database.BackupSettings{Dir: d.dir()}}
+	job := &backupJob{
+		slot: make(chan struct{}, 1), dbPath: d.dbPath,
+		s: database.BackupSettings{Dir: d.dir()},
+	}
 	path, err := job.backup(ctx, d.clock.Now())
 	if err != nil {
 		return nil, 0, err

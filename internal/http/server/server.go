@@ -34,6 +34,13 @@ func New(h http.Handler, requestTimeout time.Duration) *Server {
 // its own limit and still sees the client leave.
 const longRoute = "/api/v1/backup"
 
+// reportRoute reads years of data, which takes long on a small board: it gets reportFactor
+// times app.request_timeout (spec 9.1).
+const (
+	reportRoute  = "/api/v1/report"
+	reportFactor = 4
+)
+
 // deadline ends the context of a request with app.request_timeout: the write timeout only
 // closes the connection, the queries would run on. The WebSocket handler detaches its own
 // context, so /ws stays open.
@@ -41,12 +48,23 @@ func deadline(h http.Handler, d time.Duration) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// By path: any client can send an Upgrade header.
 		if r.URL.Path != "/ws" && r.URL.Path != longRoute {
-			ctx, cancel := context.WithTimeout(r.Context(), d)
+			ctx, cancel := context.WithTimeout(r.Context(), limit(w, r.URL.Path, d))
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
 		h.ServeHTTP(w, r)
 	})
+}
+
+// limit is the time of a request on path; a longer one than d moves the write timeout too.
+func limit(w http.ResponseWriter, path string, d time.Duration) time.Duration {
+	if path != reportRoute {
+		return d
+	}
+	d *= reportFactor
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Now().Add(d)) //nolint:errcheck // unsupported writer: unchanged
+	return d
 }
 
 // Serve accepts connections on ln until Shutdown; it returns nil after a shutdown.

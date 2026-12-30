@@ -297,3 +297,16 @@ func TestTouchTokenFailureKeepsTheToken(t *testing.T) {
 	assert.Equal(t, "ci", p.Name)
 	assert.Contains(t, logs.String(), "touch token")
 }
+
+// Regression: a login that was checked before a password change stored its session after it.
+func TestLoginLosesAgainstAPasswordChange(t *testing.T) {
+	t.Parallel()
+	svc, st := newMocked(t, 1024, io.Discard)
+	u := storage.User{ID: 1, Name: "a", PwHash: hashOf(t, testPW)}
+	st.EXPECT().UserByName(mock.Anything, "a").Return(u, nil)
+	st.EXPECT().RecordLogin(mock.Anything, mock.MatchedBy(func(r storage.LoginRecord) bool {
+		return r.Verified == u.PwHash
+	})).Return(storage.ErrNotFound)
+	_, err := svc.Login(context.Background(), "a", testPW, "")
+	require.ErrorIs(t, err, auth.ErrBadCredential)
+}

@@ -547,6 +547,6 @@ Known limits. These are accepted:
 
 ### 12.3 Deviations
 
-None.
+- Section 9, no network, real clock or sleeps: `TestReportsGetMoreTime` in `internal/http/server` uses all three. The time limits of `net/http` take no injected clock.
 
 A MUST deviation in this file is valid only when this section lists it. When the code and this document disagree, fix one of them in the same change.

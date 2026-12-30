@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -173,6 +174,7 @@ func TestRegisterLimit(t *testing.T) {
 	var first *client
 	for i := range MaxClients {
 		c, _ := newTestClient()
+		c.addr = strconv.Itoa(i / MaxPerAddress)
 		if i == 0 {
 			first = c
 		}
@@ -181,7 +183,11 @@ func TestRegisterLimit(t *testing.T) {
 	extra, _ := newTestClient()
 	require.ErrorIs(t, e.hub.register(extra), errFull)
 	e.hub.unregister(first)
+	extra.addr = "0" // its address holds a place less than MaxPerAddress now
 	require.NoError(t, e.hub.register(extra))
+	e.hub.unregister(extra)
+	extra.addr = "1"
+	require.ErrorIs(t, e.hub.register(extra), errFull, "one address cannot take every place")
 }
 
 func TestValueChangedIsCoalescedAndPushed(t *testing.T) {

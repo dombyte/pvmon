@@ -57,7 +57,7 @@ func Backup(ctx context.Context, db *sql.DB, s BackupSettings, now time.Time) (s
 }
 
 // removeUnfinished deletes what a crash during a backup left behind: a file of the size of
-// the database each time. Backups of one directory never run at the same time.
+// the database each time. The callers never run two backups of one directory at once.
 func removeUnfinished(dir string) error {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -92,6 +92,10 @@ func vacuumInto(ctx context.Context, db *sql.DB, path string) error {
 
 // Verify runs PRAGMA integrity_check on a database file.
 func Verify(ctx context.Context, path string) error {
+	// Open would create a missing file and pass it.
+	if _, err := os.Stat(path); err != nil {
+		return fmt.Errorf("%w: %w", ErrBackupInvalid, err)
+	}
 	db, err := Open(ctx, path)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrBackupInvalid, err)

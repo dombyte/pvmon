@@ -73,6 +73,7 @@ func (h *hourly) LastBeat() time.Time { return h.beat.Last() }
 // backupJob makes a verified online backup every interval, counted from the newest
 // existing backup (spec 7.6). It is a supervised component.
 type backupJob struct {
+	slot chan struct{} // size 1, shared by all jobs of one directory
 	hourly
 	dbPath   string
 	s        database.BackupSettings
@@ -92,6 +93,9 @@ func (b *backupJob) maybeBackup(ctx context.Context) {
 		return
 	}
 	path, err := b.backup(ctx, now)
+	if err != nil && ctx.Err() != nil {
+		return // stopped meanwhile: nothing failed
+	}
 	b.failed.Store(err != nil)
 	if err != nil {
 		b.log.Error().Err(err).Msg("backup failed")
@@ -102,6 +106,14 @@ func (b *backupJob) maybeBackup(ctx context.Context) {
 
 // backup uses its own connection: on the shared one, every collector waits for the VACUUM.
 func (b *backupJob) backup(ctx context.Context, now time.Time) (string, error) {
+	// A backup removes unfinished files, also the one another job is writing.
+	// Not a mutex: a stopped job must not wait for the other one's backup.
+	select {
+	case b.slot <- struct{}{}:
+		defer func() { <-b.slot }()
+	case <-ctx.Done():
+		return "", fmt.Errorf("app: wait for the running backup: %w", ctx.Err())
+	}
 	db, err := database.Open(ctx, b.dbPath)
 	if err != nil {
 		return "", fmt.Errorf("app: %w", err)

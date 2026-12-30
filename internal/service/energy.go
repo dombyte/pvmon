@@ -24,6 +24,9 @@ const (
 	unitWh      = "Wh"
 	unitPercent = "%"
 	decimals    = 2
+	// maxValues bounds series × periods of one answer, which is held in memory until the
+	// client has read it (spec 9.1).
+	maxValues = 100_000
 )
 
 // EnergyDeriver is the part of derive.Service the energy service needs.
@@ -95,19 +98,28 @@ func (v EnergyValue) MarshalJSON() ([]byte, error) {
 }
 
 // Energy answers energy requests.
-type Energy struct{ d EnergyDeriver }
+type Energy struct {
+	d   EnergyDeriver
+	loc *time.Location
+}
 
-// NewEnergy builds the service.
-func NewEnergy(d EnergyDeriver) (*Energy, error) {
-	if err := util.RequireAll("service", util.D("deriver", d)); err != nil {
+// NewEnergy builds the service; loc is the site's location for local dates.
+func NewEnergy(d EnergyDeriver, loc *time.Location) (*Energy, error) {
+	err := util.RequireAll("service", util.D("deriver", d), util.D("location", loc))
+	if err != nil {
 		return nil, err
 	}
-	return &Energy{d: d}, nil
+	return &Energy{d: d, loc: loc}, nil
 }
 
 // Series returns the periods of level for the local days from..to.
 func (s *Energy) Series(ctx context.Context, names []string, level string, from, to time.Time,
 ) (EnergyModel, error) {
+	// Counted before anything is computed. A bad level or range is left to the deriver.
+	periods, err := derive.Periods(derive.Level(level), from, to, s.loc)
+	if err == nil && len(names)*len(periods) > maxValues {
+		return EnergyModel{}, ErrRangeTooLong
+	}
 	res, err := s.d.Energy(ctx, names, derive.Level(level), from, to)
 	if err != nil {
 		return EnergyModel{}, fmt.Errorf("service: energy: %w", err)

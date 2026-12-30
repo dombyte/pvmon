@@ -37,11 +37,12 @@ const collectorPrefix = "collector:"
 // the collectors, the site calculator, the backup job and the HTTP routes. It also
 // implements handler.ConfigService. Changes are serialised by mu.
 type runtime struct {
-	o   ServeOptions // Loaded is the configuration at start; cur is the current one
-	sup *health.Supervisor
-	d   liveDeps
-	cs  *configstore.Service
-	log zerolog.Logger
+	heavy *middleware.Limiter // one for all route builds
+	o     ServeOptions        // Loaded is the configuration at start; cur is the current one
+	sup   *health.Supervisor
+	d     liveDeps
+	cs    *configstore.Service
+	log   zerolog.Logger
 
 	mu   sync.Mutex
 	snap *configstore.Snapshot
@@ -50,7 +51,8 @@ type runtime struct {
 	auth *auth.Service
 
 	download *dbDownload
-	buses    busRegistry // transports of the running collectors, for the setup probe
+	buses    busRegistry   // transports of the running collectors, for the setup probe
+	backups  chan struct{} // one backup of the directory at a time
 	probeMu  sync.Mutex
 }
 
@@ -113,10 +115,13 @@ type runtimeDeps struct {
 
 func newRuntime(rd runtimeDeps, log zerolog.Logger) *runtime {
 	r := &runtime{
-		o: rd.o, sup: rd.sup, d: rd.d, cs: rd.cs, snap: rd.snap, log: log,
+		backups: make(chan struct{}, 1),
+		o:       rd.o, sup: rd.sup, d: rd.d, cs: rd.cs, snap: rd.snap, log: log,
 		download: &dbDownload{dbPath: rd.o.Loaded.Result.Config.Storage.Path, clock: rd.o.Clock},
 	}
 	r.cur.Store(rd.o.Loaded)
+	r.heavy = middleware.NewLimiter(
+		rd.o.Loaded.Result.Config.App.RequestTimeout.D()/slotWaitShare, log)
 	return r
 }
 
@@ -238,6 +243,7 @@ func (r *runtime) setSitecalc(l *Loaded) {
 func (r *runtime) setBackup(l *Loaded) {
 	r.sup.Set("backup", func() (health.Component, error) {
 		return &backupJob{
+			slot:   r.backups,
 			hourly: hourly{clock: r.o.Clock}, dbPath: l.Result.Config.Storage.Path,
 			s: backupSettings(l), interval: l.Result.Config.Storage.BackupInterval.D(),
 			log: r.log.With().Str("component", "backup").Logger(),
@@ -253,6 +259,9 @@ func (r *runtime) newDailyJob() (health.Component, error) {
 	}, nil
 }
 
+// slotWaitShare: a heavy request waits half of the write timeout for a slot at most.
+const slotWaitShare = 2
+
 // recentBackup is how old a backup may be to still stand for the data due for a purge.
 const recentBackup = 24 * time.Hour
 
@@ -265,7 +274,7 @@ func (r *runtime) backupNow(ctx context.Context) error {
 	if newest, err := database.Newest(s.Dir, now); err == nil && now.Sub(newest) < recentBackup {
 		return nil
 	}
-	b := &backupJob{dbPath: l.Result.Config.Storage.Path, s: s}
+	b := &backupJob{slot: r.backups, dbPath: l.Result.Config.Storage.Path, s: s}
 	_, err := b.backup(ctx, now)
 	return err
 }
@@ -279,6 +288,8 @@ func (r *runtime) routes(l *Loaded) http.Handler {
 	ah, _ := handler.NewAuth(r.auth, cfg.Auth.PublicRead, o.Clock, o.Location, r.log)
 	h := handlers(o, r.sup, r.d, authHandlers(ah, r.download), r.log)
 	h.Config = r.configHandlers(l)
+	h.Energy, h.Gauge = r.heavy.Wrap(h.Energy), r.heavy.Wrap(h.Gauge)
+	h.Report = r.heavy.Wrap(h.Report)
 	return router.New(h, router.Guards{
 		Read: middleware.Read(cfg.Auth.PublicRead, r.log), Admin: middleware.Admin(r.log),
 	})

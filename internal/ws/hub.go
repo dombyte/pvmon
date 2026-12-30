@@ -134,6 +134,15 @@ func (h *Hub) register(c *client) error {
 	if h.closed || len(h.clients) >= MaxClients {
 		return errFull
 	}
+	same := 0
+	for o := range h.clients {
+		if o.addr == c.addr {
+			same++
+		}
+	}
+	if same >= MaxPerAddress {
+		return errFull // one client must not take every place
+	}
 	h.clients[c] = true
 	return nil
 }

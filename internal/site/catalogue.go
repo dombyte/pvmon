@@ -103,7 +103,7 @@ func integratedSeries(m *Meter) []SeriesInfo {
 		}
 	}
 	var out []SeriesInfo
-	pos, neg := IntegratedChannels(m.Role)
+	pos, neg := IntegratedChannels(m.FlowRole())
 	for _, ch := range []string{pos, neg} {
 		if ch != "" {
 			out = append(out, SeriesInfo{

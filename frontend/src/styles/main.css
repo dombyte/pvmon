@@ -261,8 +261,10 @@ dialog {
   padding-top: var(--safe-top);
 }
 /* Compact pages start a little below the status bar, which blurs what scrolls under it.
-   No scroll bar: phones show their own while scrolling. */
+   No scroll bar: phones show their own while scrolling. Never sideways: a swipe must not
+   move the page, whatever sticks out for a moment. */
 .compact-main {
+  overflow-x: hidden;
   padding-top: 0.75rem;
   padding-bottom: calc(5.5rem + var(--safe-bottom));
   scrollbar-width: none;

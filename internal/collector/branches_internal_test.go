@@ -120,6 +120,118 @@ func TestLargeBatchFlush(t *testing.T) {
 	assert.Equal(t, branchStart.Add(time.Minute), c.beat.Last())
 }
 
+// A busy database must block neither the loop nor a stop for long.
+func TestBlockingCallsAreBounded(t *testing.T) {
+	t.Parallel()
+	store := storagemocks.NewMockCollectorStore(t)
+	store.EXPECT().AddStatus(mock.Anything, mock.Anything).RunAndReturn(
+		func(ctx context.Context, _ []storage.StatusEvent) error {
+			deadline, ok := ctx.Deadline()
+			assert.True(t, ok)
+			assert.LessOrEqual(t, time.Until(deadline), flushTimeout)
+			return nil
+		})
+	c := &Collector{d: Deps{Store: store}}
+	c.saveStatus(context.Background(), []storage.StatusEvent{{Device: "d"}})
+	assert.Less(t, flushTimeout+modbus.MaxTimeout, health.StopTimeout)
+}
+
+// A clock that was behind is corrected: every instant taken with it moves up to the last
+// poll, so the correction is no time that passed.
+func TestCatchUpRaisesEveryInstant(t *testing.T) {
+	t.Parallel()
+	const poll = 5 * time.Second
+	old, floor := branchStart.AddDate(0, 0, -3), branchStart.Add(-poll)
+	was := func() *reading { return &reading{at: old} }
+	daily := &Daily{guard: guard{base: was()}, last: *was(), low: *was()}
+	g := &Group{last: old, start: old, members: []*Daily{daily}}
+	life := &counter{life: &Lifetime{guard: guard{base: was()}, drop: was()}}
+	life.still = stillCounter{since: old}
+	integ := &Integrator{prev: was()}
+	r := &deviceRun{
+		dev: &site.Device{Interval: poll}, lastOK: old, netAt: old, heard: time.Hour,
+		counters: []*counter{life, {daily: daily}},
+		groups:   map[string]*groupRun{"daily": {g: g}},
+		integ:    map[ref]*Integrator{{"g", "power"}: integ},
+	}
+	r.catchUp(branchStart, r.heard+poll)
+	for name, got := range map[string]time.Time{
+		"last poll": r.lastOK, "netting": r.netAt, "integrator": integ.prev.at,
+		"group": g.last, "reset start": g.start, "lifetime drop": life.life.drop.at,
+		"daily change": daily.last.at, "daily low": daily.low.at,
+	} {
+		assert.Equal(t, floor, got, name)
+	}
+	assert.Zero(t, life.still, "the watch for a frozen counter starts again")
+}
+
+// A drop that is pending when the clock is corrected still waits its 15 min.
+func TestCatchUpDoesNotConfirmAPendingDrop(t *testing.T) {
+	t.Parallel()
+	base, old := 5000.0, branchStart.AddDate(0, 0, -3)
+	life := &counter{life: NewLifetime(CounterConfig{}, &base, old)}
+	daily := &counter{daily: NewDaily(CounterConfig{}, &base, old)}
+	g := NewGroup([]*Daily{daily.daily}, 0, time.UTC, old, time.Time{})
+	r := &deviceRun{
+		dev: &site.Device{Interval: time.Minute}, lastOK: old.Add(time.Minute),
+		heard: time.Hour, counters: []*counter{life, daily},
+		groups: map[string]*groupRun{"daily": {g: g}},
+	}
+	update := func(at time.Time) (Delta, Delta) {
+		return life.life.Update(0, at, false), g.Update(at, false, []Reading{{0, true}})[0]
+	}
+	update(old.Add(time.Minute))
+	r.catchUp(branchStart, r.heard+time.Minute)
+	l, d := update(branchStart)
+	assert.True(t, l.Held, "lifetime")
+	assert.True(t, d.Held, "daily")
+	l, d = update(branchStart.Add(ResetConfirm))
+	assert.Equal(t, EventReplaced, l.Event)
+	assert.True(t, d.ResetSeen)
+}
+
+func TestLimitCoversTwoSlowIntervals(t *testing.T) {
+	t.Parallel()
+	for interval, want := range map[time.Duration]time.Duration{
+		5 * time.Second: GapAfter, 10 * time.Minute: 20 * time.Minute,
+	} {
+		r := &deviceRun{dev: &site.Device{Interval: interval}}
+		assert.Equal(t, want, r.limit())
+	}
+}
+
+// An idle counter did not change for hours but was read until the stop.
+func TestRestoreCountsFromTheLastRead(t *testing.T) {
+	t.Parallel()
+	raw, read := 5000.0, branchStart.Add(-time.Minute)
+	key := storage.SeriesKey{Meter: "m", Channel: "energy_in"}
+	r := newDeviceRun(runInput{
+		dev: &site.Device{}, loc: time.UTC, ids: map[storage.SeriesKey]int64{key: 1},
+		plan: &devicePlan{counters: []counterPlan{{kind: profile.CounterLifetime, input: key}}},
+		states: map[int64]storage.CounterState{1: {
+			Raw: &raw, At: read.Add(-9 * time.Hour).UnixMilli(), Seen: read.UnixMilli(),
+		}},
+	})
+	assert.True(t, read.Equal(r.lastOK))
+}
+
+func TestReversedStateKeepsOnlyTheReset(t *testing.T) {
+	t.Parallel()
+	raw, reversed := 5000.0, true
+	st := storage.CounterState{Raw: &raw, At: 1, Seen: 2, ResetAt: 3, Reversed: &reversed}
+	assert.Equal(t, storage.CounterState{ResetAt: 3}, ofDirection(st, false))
+	assert.Equal(t, st, ofDirection(st, true))
+}
+
+// The poll after a skipped one nets from the counters, never from the power across it.
+func TestSkippedNettingForgetsThePower(t *testing.T) {
+	t.Parallel()
+	r := &deviceRun{netInt: Integrator{prev: &reading{v: 1000, at: branchStart}}}
+	r.skipNetting(&booking{at: branchStart.Add(time.Minute)}, &nettingPlan{})
+	_, ok := r.netInt.Update(1000, branchStart.Add(2*time.Minute), false)
+	assert.False(t, ok)
+}
+
 func TestCatchUpRaisesPendingReset(t *testing.T) {
 	t.Parallel()
 	g := newGroup(1, 0)
@@ -219,4 +331,17 @@ func TestPlanWithoutPowerOrDirection(t *testing.T) {
 	pl := &devicePlan{}
 	planIntegration(pl, &site.Meter{Role: profile.RoleBattery, Source: "b"}, blk)
 	assert.Empty(t, pl.integrates, "nothing to integrate")
+}
+
+// The counters of a grid block used as inverter diagnostic are placed by the grid's power:
+// import feeds energy_in.
+func TestPowerSignOfADiagnosticGridBlock(t *testing.T) {
+	t.Parallel()
+	blk := profile.Block{Role: "grid", Channels: map[string]profile.Channel{"power": {}}}
+	d := &site.Device{Profile: &profile.Loaded{Profile: &profile.Profile{
+		Blocks: map[string]profile.Block{"grid": blk},
+	}}}
+	m := &site.Meter{Role: "inverter", Block: blk}
+	assert.InDelta(t, 1, powerSign(d, m, ref{"grid", "energy_in"}), 0)
+	assert.InDelta(t, -1, powerSign(d, m, ref{"grid", "energy_out"}), 0)
 }

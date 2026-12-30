@@ -206,7 +206,7 @@ func TestBackupBeforePurgeOncePerDay(t *testing.T) {
 		profiles.FS())
 	require.NoError(t, err)
 	clock := clocktest.New(time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC))
-	r := &runtime{o: ServeOptions{Clock: clock}}
+	r := &runtime{o: ServeOptions{Clock: clock}, backups: make(chan struct{}, 1)}
 	r.cur.Store(l)
 	for range 3 {
 		require.NoError(t, r.backupNow(ctx))

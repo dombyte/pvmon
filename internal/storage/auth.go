@@ -163,10 +163,15 @@ func (a *authStore) SetPassword(ctx context.Context, id int64, hash string, e Au
 // RecordLogin stores the new session, last_login, an upgraded hash and the audit entry.
 func (a *authStore) RecordLogin(ctx context.Context, r LoginRecord) error {
 	return a.write(ctx, []string{"user", "session", "audit_log"}, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE user SET last_login=?,
-			pw_hash=COALESCE(NULLIF(?,''), pw_hash) WHERE id=?`, r.At, r.PwHash, r.UserID)
+		res, err := tx.ExecContext(ctx, `UPDATE user SET last_login=?,
+			pw_hash=COALESCE(NULLIF(?,''), pw_hash) WHERE id=? AND pw_hash=?`,
+			r.At, r.PwHash, r.UserID, r.Verified)
 		if err != nil {
 			return fmt.Errorf("storage: record login: %w", err)
+		}
+		n, _ := res.RowsAffected() //nolint:errcheck // never fails with SQLite
+		if n == 0 {
+			return ErrNotFound
 		}
 		s := r.Session
 		_, err = tx.ExecContext(ctx, `INSERT INTO session(token_hash, user_id, created_at,

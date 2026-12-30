@@ -49,6 +49,9 @@ func TestMigrateFresh(t *testing.T) {
 	var mode string
 	require.NoError(t, db.QueryRowContext(ctx, `PRAGMA journal_mode`).Scan(&mode))
 	assert.Equal(t, "wal", mode)
+	var sync int
+	require.NoError(t, db.QueryRowContext(ctx, `PRAGMA synchronous`).Scan(&sync))
+	assert.Equal(t, 2, sync, "full: a power cut loses no commit")
 }
 
 // Migration 4 turns REAL bucket values into milli-unit integers and drops the cache.
@@ -239,6 +242,9 @@ func TestVerify(t *testing.T) {
 	require.ErrorIs(t, Verify(context.Background(), bad), ErrBackupInvalid)
 	require.ErrorIs(t, Verify(context.Background(), filepath.Join(t.TempDir(), "x", "y.db")),
 		ErrBackupInvalid)
+	missing := filepath.Join(t.TempDir(), "missing.db")
+	require.ErrorIs(t, Verify(context.Background(), missing), ErrBackupInvalid)
+	assert.NoFileExists(t, missing, "a check creates nothing")
 	require.NoError(t, removeBackup(filepath.Join(t.TempDir(), "gone")))
 	require.Error(t, Prune(bad, 1, ""), "not a directory")
 }

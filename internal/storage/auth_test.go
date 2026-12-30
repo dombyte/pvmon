@@ -83,7 +83,7 @@ func TestAuthDeleteUser(t *testing.T) {
 	two := mustUser(t, a, "two")
 	require.ErrorIs(t, a.DeleteUser(ctx, 999, audit("user_delete", 20)), ErrNotFound)
 	require.NoError(t, a.RecordLogin(ctx, LoginRecord{
-		UserID: two, At: 30,
+		UserID: two, At: 30, Verified: "h-two",
 		Session: Session{TokenHash: []byte("s1"), UserID: two, CreatedAt: 30, LastSeen: 30},
 		Audit:   audit("login", 30),
 	}))
@@ -104,8 +104,10 @@ func TestAuthPasswordAndLogin(t *testing.T) {
 	a := s.Auth()
 	id := mustUser(t, a, "alice")
 	login := func(hash string, hs string, at int64) {
+		u, err := a.UserByID(ctx, id)
+		require.NoError(t, err)
 		require.NoError(t, a.RecordLogin(ctx, LoginRecord{
-			UserID: id, At: at, PwHash: hash,
+			UserID: id, At: at, PwHash: hash, Verified: u.PwHash,
 			Session: Session{TokenHash: []byte(hs), UserID: id, CreatedAt: at, LastSeen: at},
 			Audit:   audit("login", at),
 		}))
@@ -129,6 +131,12 @@ func TestAuthPasswordAndLogin(t *testing.T) {
 	u, err = a.UserByID(ctx, id)
 	require.NoError(t, err)
 	assert.Equal(t, "new", u.PwHash)
+	// A login that checked the old password while it was changed stores nothing.
+	require.ErrorIs(t, a.RecordLogin(ctx, LoginRecord{
+		UserID: id, At: 400, PwHash: "stale", Verified: "upgraded",
+		Session: Session{TokenHash: []byte("s3"), UserID: id}, Audit: audit("login", 400),
+	}), ErrNotFound)
+	assert.Zero(t, countRows(t, db, "session"))
 	require.ErrorIs(t, a.SetPassword(ctx, 999, "x", audit("user_password", 1)), ErrNotFound)
 }
 
@@ -141,7 +149,7 @@ func TestAuthSessions(t *testing.T) {
 	for i, h := range []string{"old", "idle", "fresh"} {
 		at := int64(100 * (i + 1))
 		require.NoError(t, a.RecordLogin(ctx, LoginRecord{
-			UserID: id, At: at,
+			UserID: id, At: at, Verified: "h-alice",
 			Session: Session{TokenHash: []byte(h), UserID: id, CreatedAt: at, LastSeen: at},
 			Audit:   audit("login", at),
 		}))

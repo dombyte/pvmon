@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -62,13 +63,24 @@ func New(s Settings, clock util.Clock, opener Opener, log zerolog.Logger) (*Conn
 	if err != nil {
 		return nil, err
 	}
+	log = log.With().Str("component", "modbus").Str("address", s.Address).Logger()
+	if limit := maxTimeout(s.Address); s.Timeout > limit {
+		log.Warn().Dur("timeout", s.Timeout).Dur("used", limit).Msg("timeout too long")
+		s.Timeout = limit
+	}
 	return &Conn{
 		settings: s, clock: clock, opener: opener,
-		log:   log.With().Str("component", "modbus").Str("address", s.Address).Logger(),
-		queue: make(chan *request, queueSize), done: make(chan struct{}),
+		log: log, queue: make(chan *request, queueSize), done: make(chan struct{}),
 		backoff: util.Backoff{Min: BackoffMin, Max: BackoffMax},
 		units:   map[uint8]*util.Backoff{},
 	}, nil
+}
+
+func maxTimeout(address string) time.Duration {
+	if strings.HasPrefix(address, "rtu://") {
+		return MaxSerialTimeout
+	}
+	return MaxTimeout
 }
 
 // Start runs the worker until Stop. Calling it again has no effect.

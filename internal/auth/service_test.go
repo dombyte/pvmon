@@ -540,3 +540,19 @@ func TestConfirmBackup(t *testing.T) {
 	assert.Contains(t, e.actions(t), auth.ActionBackupDownload)
 	assert.Contains(t, e.actions(t), auth.ActionBackupRefused)
 }
+
+// A good login forgets the failures before it.
+func TestLoginResetsTheFailures(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newEnv(t, defaults())
+	e.setup(t, "alice")
+	for range 2 {
+		for range 4 {
+			_, err := e.svc.Login(ctx, "alice", "wrong password!", "2.2.2.2")
+			require.ErrorIs(t, err, auth.ErrBadCredential)
+		}
+		_, err := e.svc.Login(ctx, "alice", testPW, "2.2.2.2")
+		require.NoError(t, err)
+	}
+}

@@ -70,13 +70,22 @@ func validateCounter(path string, c Channel, ps *problems) {
 
 func validateUnits(path, name string, c Channel, ps *problems) {
 	validateCounter(path, c, ps)
-	ps.addf(strings.HasPrefix(name, "energy_") && energyUnits()[c.Unit] == 0 &&
-		c.Derive == "", path+".unit", "energy channels need an energy unit")
+	validateEnergy(path, name, c, ps)
 	ps.addf(name == "power" && c.Unit != "" && powerUnits()[c.Unit] == 0, path+".unit",
 		"power needs W or kW")
 	ps.addf(c.Scale != nil && *c.Scale == 0, path+".scale", "must not be 0")
 	ps.addf(c.Resolution < 0, path+".resolution", "must be >= 0")
 	ps.addf(c.Type == "enum" && len(c.Values) == 0, path+".values", "required for enum")
+}
+
+// validateEnergy checks an energy_ channel, which needs a counter unless it is derived.
+func validateEnergy(path, name string, c Channel, ps *problems) {
+	if !strings.HasPrefix(name, "energy_") || c.Derive != "" {
+		return
+	}
+	ps.addf(energyUnits()[c.Unit] == 0, path+".unit", "energy channels need an energy unit")
+	ps.addf(c.Counter == CounterNone, path+".counter",
+		"energy channels need lifetime or daily_reset")
 }
 
 func validateProduct(p *Profile, path string, c Channel, ps *problems) {

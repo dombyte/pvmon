@@ -33,7 +33,7 @@ func TestEnergySeries(t *testing.T) {
 				{Period: "2026-11-19"},
 			}},
 		}, nil)
-	svc, err := service.NewEnergy(d)
+	svc, err := service.NewEnergy(d, time.UTC)
 	require.NoError(t, err)
 	m, err := svc.Series(context.Background(), []string{"site/pv", "site/self"}, "day", day, day)
 	require.NoError(t, err)
@@ -54,13 +54,29 @@ func TestEnergySeries(t *testing.T) {
 
 func TestEnergyErrorsAndDeps(t *testing.T) {
 	t.Parallel()
-	_, err := service.NewEnergy(nil)
+	_, err := service.NewEnergy(nil, time.UTC)
 	require.Error(t, err)
 	d := mocks.NewMockEnergyDeriver(t)
 	d.EXPECT().Energy(mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 		Return(nil, derive.ErrRangeTooLong)
-	svc, err := service.NewEnergy(d)
+	svc, err := service.NewEnergy(d, time.UTC)
 	require.NoError(t, err)
 	_, err = svc.Series(context.Background(), []string{"a"}, "day", time.Time{}, time.Time{})
 	assert.True(t, errors.Is(err, service.ErrRangeTooLong))
+}
+
+// A request above the limit is refused before anything is computed.
+func TestEnergyValueLimit(t *testing.T) {
+	t.Parallel()
+	for names, want := range map[int]error{100_000: nil, 100_001: service.ErrRangeTooLong} {
+		d := mocks.NewMockEnergyDeriver(t)
+		if want == nil {
+			d.EXPECT().Energy(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
+				mock.Anything).Return(nil, nil)
+		}
+		svc, err := service.NewEnergy(d, time.UTC)
+		require.NoError(t, err)
+		_, err = svc.Series(t.Context(), make([]string, names), "total", time.Time{}, time.Time{})
+		require.ErrorIs(t, err, want, "%d series of one period", names)
+	}
 }

@@ -209,3 +209,76 @@ func TestDeadUnitDoesNotBlockItsNeighbours(t *testing.T) {
 	_, err = read(c)
 	require.ErrorContains(t, err, "backoff", "unit 1 still waits")
 }
+
+// A read ignores a stop, so a long timeout would make pvmon exit when a collector stops.
+func TestTimeoutIsCapped(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		address   string
+		set, want time.Duration
+	}{
+		{"tcp://x:502", 15 * time.Second, modbus.MaxTimeout},
+		{"tcp://x:502", 3 * time.Second, 3 * time.Second},
+		{"rtu:///dev/ttyUSB0", 3 * time.Second, modbus.MaxSerialTimeout},
+	} {
+		opener := mocks.NewMockOpener(t)
+		var used time.Duration
+		opener.EXPECT().Open(mock.Anything, mock.Anything).RunAndReturn(
+			func(_ context.Context, s modbus.Settings) (modbus.Client, error) {
+				used = s.Timeout
+				return nil, errors.New("refused")
+			}).Once()
+		c, err := modbus.New(modbus.Settings{Address: tc.address, Timeout: tc.set}, clocktest.New(t0), opener,
+			zerolog.Nop())
+		require.NoError(t, err)
+		c.Start()
+		t.Cleanup(c.Stop)
+		_, err = read(c)
+		require.ErrorContains(t, err, "refused")
+		assert.Equal(t, tc.want, used)
+	}
+}
+
+// A success ends the backoff: the next failure waits the shortest time again.
+func TestSuccessResetsTheBackoff(t *testing.T) {
+	t.Parallel()
+	down := errors.New("down")
+	for name, openFails := range map[string]bool{"address": true, "unit": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			opener, client := mocks.NewMockOpener(t), mocks.NewMockClient(t)
+			client.EXPECT().Close().Return(nil).Maybe()
+			var err error // what the device answers now
+			opener.EXPECT().Open(mock.Anything, mock.Anything).RunAndReturn(
+				func(context.Context, modbus.Settings) (modbus.Client, error) {
+					if openFails && err != nil {
+						return nil, err
+					}
+					return client, nil
+				})
+			client.EXPECT().ReadRegisters(mock.Anything, mock.Anything, mock.Anything,
+				mock.Anything, mock.Anything).RunAndReturn(
+				func(context.Context, uint8, modbus.Function, uint16, uint16) ([]byte, error) {
+					return []byte{0, 1, 0, 2}, err
+				})
+			c, clock := newConn(t, opener)
+			fails := func() {
+				t.Helper()
+				_, got := read(c)
+				require.ErrorIs(t, got, down)
+			}
+			err = down
+			fails()
+			clock.Advance(modbus.BackoffMin)
+			fails() // waits 2 s now
+			clock.Advance(2 * modbus.BackoffMin)
+			err = nil
+			_, got := read(c)
+			require.NoError(t, got)
+			err = down
+			fails()
+			clock.Advance(modbus.BackoffMin)
+			fails()
+		})
+	}
+}

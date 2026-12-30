@@ -82,7 +82,7 @@ The core separation is **device** (what pvmon polls) versus **meter** (what pvmo
 | `battery` | discharging | `energy_in` (charged), `energy_out` (discharged); `soc` in % | yes |
 | `consumer` | consumption | `energy_in` | yes; has `category` |
 | `backup` | consumption on the backup output | `energy_in` | yes |
-| `inverter` | AC output of an inverter (diagnostic only) | `energy_out`, `energy_in` | yes |
+| `inverter` | AC output of an inverter (diagnostic only; for a grid block see below) | `energy_out`, `energy_in` | yes |
 
 **Consumer categories:** `wallbox`, `heatpump`, `heater`, `other`. The category controls the flow diagram (one node for each category) and the report sections.
 
@@ -106,7 +106,7 @@ A `pv` meter MAY name a top-level `pv` meter as `parent` (one level). This is a 
 | `site/self_consumption` | (PV − export) / PV, from summed energy |
 | `site/grid_net` | export − import. This is a debug value and is never in reports |
 
-A device can report grid values while a dedicated grid meter exists. In this case the grid channels of the device become `inverter` diagnostics.
+A device can report grid values while a dedicated grid meter exists. In this case the grid channels of the device become `inverter` diagnostics. They keep the grid direction: `power` > 0 is import and `energy_in` is import.
 
 **Only what is used.** A device polls only the channels of the blocks that its configured meters use. It also polls their dependencies and its status fields. The dependencies are:
 
@@ -139,7 +139,7 @@ Configuration has two layers with one schema. The first layer is `config.yaml` (
 | --- | --- | --- |
 | `app.port` | 8080 | HTTP port |
 | `app.log_level` | `info` | `debug`, `info`, `warn`, `error` |
-| `app.request_timeout` | `30s` | HTTP and storage read timeout (≥ 1s) |
+| `app.request_timeout` | `30s` | HTTP and storage read timeout (≥ 1s). A report gets 4 times this |
 | `auth.public_read` | `true` | read access (UI, REST, WS) without login |
 | `auth.session_idle` / `auth.session_max` | `7d` / `30d` | session lifetime |
 | `storage.path` | `./data/pvmon.db` | database file |
@@ -191,7 +191,7 @@ meters:
 - `site.interval` (default 5s, ≥ 1s) is the poll interval of every device.
 - The per-device options are:
   - `interval`: overrides `site.interval` (≥ 1s).
-  - `timeout`: the request timeout.
+  - `timeout`: the request timeout. A Modbus TCP connection uses at most 4 s, a serial one at most 2 s.
   - `read`: `range` or `direct` (see 4.3).
   - `rollover`: only for `daily_reset` counters. It uses strict `HH:MM` and defaults to `00:00`. It is the local time at which the device is expected to reset its daily counters. It only limits booking before the first observed reset (see 5.3).
   - `netting`: for grid meters (section 6).
@@ -263,7 +263,7 @@ Register addresses are 0..65535. Only a `bitfield` can have a list of addresses,
 
 **Transforms:** `scale`, `offset`, `invert`, `sign_from`, `sum: [paths]`, `derive`.
 
-**Counter kinds:** `lifetime`, `daily_reset`, `none` (section 5.3).
+**Counter kinds:** `lifetime`, `daily_reset`, `none` (section 5.3). A profile writes `none` as no `counter` key. An `energy_` channel needs a counter or `derive`.
 
 **Further schema elements:**
 
@@ -415,7 +415,7 @@ Every slot of the time gets a row, also with 0 Wh.
 
 The time can start after the base, for example at a daily reset. Pvmon then counts only the part of the first slot's power that is after the start. At a daily reset the start is the poll before the first drop, and pvmon remembers the power up to that poll, so the part is exact. Without that value (the reset is placed in an outage or an earlier run, or after a restart), pvmon takes the part in proportion to the time. The power before the start belongs to the previous period.
 
-**Estimates.** For `lifetime` and `daily_reset`, only the slots from the start of an outage to the poll that books its delta are flagged `estimated`. A delta that falls into one slot is exact and is not flagged. The total is exact: a day that holds the whole time stays complete and shows ≈ (5.4 for spans over midnight). For `none`, the gap stays a gap: pvmon flags the slots from the last successful poll to the current poll `gap`, so the affected days are incomplete.
+**Estimates.** For `lifetime` and `daily_reset`, only the slots from the start of an outage to the poll that books its delta are flagged `estimated`. A delta that falls into one slot is exact and is not flagged. The total is exact: a day that holds the whole time stays complete and shows ≈ (5.4 for spans over midnight). For `none`, the gap stays a gap: pvmon flags the slots from the last successful poll to the current poll `gap`, so the affected days are incomplete. The first reading after a start also flags its own slot when pvmon does not know the last reading, for example after a power cut. A backward clock step within the bridged time flags nothing when no poll failed and pvmon read the power since its start (5.2).
 
 ### 5.4 Completeness and estimates
 
@@ -968,6 +968,8 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 
 Quantities that the site does not have are null. `format=csv` returns the buckets as the download `pvmon-report-<from>_<to>.csv`. `format=pdf` returns the A4 report in `lang` (de or en, default en) as `pvmon-report-<from>_<to>.pdf`.
 
+An `energy` answer holds at most 100 000 values (series × periods), else the error is `range_too_long`. At most 6 requests of `energy`, `gauge` and `report` run at once, 3 for each client address. Further requests wait. If no place is free in half of `app.request_timeout`, the answer is 429 `rate_limited`. A `report` request can take 4 times `app.request_timeout`.
+
 ### 9.2 Errors
 
 All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "message": "to must not be before from", "details": […] }`. The `code` values are stable and machine-readable. The client translates them. These codes exist:
@@ -1011,7 +1013,7 @@ All errors have one shape: `{ "error": "Bad Request", "code": "invalid_range", "
 - The server disconnects a client that cannot keep up with its frames.
 - The client sends a ping every 20 s and on tab focus. It reconnects if no frame arrives within 5 s.
 - Same-origin check: the Origin host must equal the Host header. With `public_read: false` the upgrade needs a session cookie or `?token=`. Switching `public_read` off closes every open connection.
-- Limits: 256 clients (the server closes the 257th with 1013), 256 keys per frame, 1 MiB per message.
+- Limits: 256 clients, 64 for each client address (the server closes a further one with 1013), 256 keys per frame, 1 MiB per message.
 
 ## 10. Authentication and security
 

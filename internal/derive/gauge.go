@@ -44,7 +44,7 @@ func (s *Service) Gauge(ctx context.Context, names []string, from, to time.Time,
 	if err != nil {
 		return nil, err
 	}
-	starts, err := s.gaugeStarts(ctx, ids, buckets)
+	starts, err := s.gaugeStarts(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -74,10 +74,8 @@ func (s *Service) gaugeFormulas(names []string) ([]GaugeFormula, error) {
 	return out, nil
 }
 
-// gaugeStarts is the first slot of each stored series: active_from, or an older bucket of
-// buckets, written before the server clock went back.
+// gaugeStarts is the first slot of each stored series.
 func (s *Service) gaugeStarts(ctx context.Context, ids map[string]int64,
-	buckets map[string][]storage.GaugeBucket,
 ) (map[string]int64, error) {
 	from, err := s.read.ActiveFrom(ctx, slices.Collect(maps.Values(ids)))
 	if err != nil {
@@ -86,9 +84,6 @@ func (s *Service) gaugeStarts(ctx context.Context, ids map[string]int64,
 	out := make(map[string]int64, len(ids))
 	for name, id := range ids {
 		out[name] = from[id]
-		for _, b := range buckets[name] {
-			out[name] = min(out[name], b.Slot)
-		}
 	}
 	return out, nil
 }

@@ -349,7 +349,7 @@ func TestIntegratesBatteryBothWaysWithMissingPower(t *testing.T) {
 		return e.total(t, "main", "energy_out", moreStart.Add(a), moreStart.Add(b)).Flags &
 			storage.FlagGap
 	}
-	assert.Zero(t, gap(0, 15*time.Minute), "the first poll of a run has no span to flag")
+	assert.NotZero(t, gap(0, 15*time.Minute), "nothing tells what came before the first poll")
 	assert.NotZero(t, gap(30*time.Minute, 45*time.Minute), "the span without power is missing")
 	assert.Zero(t, gap(45*time.Minute, time.Hour), "integration resumes complete")
 }
