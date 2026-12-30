@@ -282,3 +282,38 @@ func TestSuccessResetsTheBackoff(t *testing.T) {
 		})
 	}
 }
+
+// A poll budget at or below the request timeout leaves no time for the retry. The dead unit
+// then always met the connection its neighbour left open and never backed off.
+func TestDeadUnitBacksOffWhenTheCallerGivesUp(t *testing.T) {
+	t.Parallel()
+	client := mocks.NewMockClient(t)
+	opener := mocks.NewMockOpener(t)
+	opener.EXPECT().Open(mock.Anything, mock.Anything).Return(client, nil)
+	client.EXPECT().Close().Return(nil)
+	c, _ := newConn(t, opener)
+	client.EXPECT().ReadRegisters(mock.Anything, uint8(1), mock.Anything, mock.Anything,
+		mock.Anything).Return([]byte{0, 1, 0, 2}, nil)
+	var cancel context.CancelFunc
+	client.EXPECT().ReadRegisters(mock.Anything, uint8(2), mock.Anything, mock.Anything,
+		mock.Anything).RunAndReturn(func(context.Context, uint8, modbus.Function, uint16,
+		uint16,
+	) ([]byte, error) {
+		cancel() // the poll budget ends during the read
+		return nil, errors.New("i/o timeout")
+	})
+
+	for range 2 {
+		_, err := read(c)
+		require.NoError(t, err)
+		var ctx context.Context
+		ctx, cancel = context.WithCancel(context.Background())
+		_, err = c.Read(ctx, 2, modbus.FuncInput, 100, 2)
+		require.Error(t, err)
+		cancel()
+	}
+	_, err := read(c) // the worker is done with unit 2
+	require.NoError(t, err)
+	_, err = c.Read(context.Background(), 2, modbus.FuncInput, 100, 2)
+	require.ErrorContains(t, err, "backoff")
+}

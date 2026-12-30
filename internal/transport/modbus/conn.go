@@ -35,6 +35,9 @@ type Conn struct {
 	// units back off alone after a failed read on a fresh connection: a dead unit must
 	// not block its neighbours on the bus.
 	units map[uint8]*util.Backoff
+	// expired marks a unit whose caller gave up on a reused connection, so no retry on a
+	// fresh one could tell the connection from the unit.
+	expired map[uint8]bool
 }
 
 type request struct {
@@ -73,6 +76,7 @@ func New(s Settings, clock util.Clock, opener Opener, log zerolog.Logger) (*Conn
 		log: log, queue: make(chan *request, queueSize), done: make(chan struct{}),
 		backoff: util.Backoff{Min: BackoffMin, Max: BackoffMax},
 		units:   map[uint8]*util.Backoff{},
+		expired: map[uint8]bool{},
 	}, nil
 }
 
@@ -142,18 +146,32 @@ func (c *Conn) run() {
 // (a gateway dropping one request, a half-open socket after a quiet period) gets one
 // immediate retry on a fresh connection: most hiccups recover inside the same poll instead
 // of failing it and waiting out a backoff. Only a fresh connection that fails backs off:
-// the address when it cannot be opened, else the unit that did not answer.
+// the address when it cannot be opened, else the unit that did not answer. When the caller's
+// time ends before the retry, the unit backs off from the second such failure without a
+// success in between: else a dead unit on a shared connection never would.
 func (c *Conn) serve(req *request) ([]uint16, error) {
 	if next, waiting := c.inBackoff(req.unit); waiting {
 		return nil, fmt.Errorf("%w: backoff until %s", ErrUnavailable,
 			next.Format(time.TimeOnly))
 	}
 	words, retry, err := c.attempt(req)
-	if retry && req.ctx.Err() == nil {
+	switch {
+	case !retry:
+	case req.ctx.Err() == nil:
 		c.log.Debug().Err(err).Msg("request failed on an open connection, reconnecting")
 		words, _, err = c.attempt(req)
+	default:
+		c.expire(req.unit)
 	}
 	return words, err
+}
+
+// expire records that unit used up its caller's time on a reused connection.
+func (c *Conn) expire(unit uint8) {
+	if c.expired[unit] {
+		c.failUnit(unit)
+	}
+	c.expired[unit] = true
 }
 
 // attempt runs the request once; retry reports a transport error on a reused connection.
@@ -175,6 +193,7 @@ func (c *Conn) attempt(req *request) ([]uint16, bool, error) {
 			req.count)
 	}
 	delete(c.units, req.unit)
+	delete(c.expired, req.unit)
 	return toWords(b), false, nil
 }
 
