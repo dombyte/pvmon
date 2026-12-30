@@ -76,7 +76,7 @@ func (j *dailyJob) oldest(ctx context.Context, now time.Time) (time.Time, bool, 
 	if err != nil || !fresh {
 		return time.Time{}, false, err
 	}
-	slot, ok, err := j.st.Read().FirstSlot(ctx)
+	slot, ok, err := j.st.Retention().OldestSlot(ctx)
 	return time.Unix(slot*storage.SlotSeconds, 0).In(j.loc), ok, err
 }
 

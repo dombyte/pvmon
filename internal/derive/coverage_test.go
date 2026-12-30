@@ -53,6 +53,7 @@ func TestEnergyReadFailures(t *testing.T) {
 		{"carry", LevelTotal, "Carry"},
 		{"spans of the lifetime", LevelTotal, "lifetime spans"},
 		{"first slot of the lifetime", LevelTotal, "FirstSlot"},
+		{"buckets before the first day", LevelTotal, "unset clock"},
 		{"cache get", LevelDay, "CacheGet"},
 		{"cache put", LevelDay, "CachePut"},
 		{"sum of a month", LevelMonth, "Sum"},
@@ -73,7 +74,14 @@ func TestEnergyReadFailures(t *testing.T) {
 			cache.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).
 				Return(or("CachePut")).Maybe()
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-				mock.Anything).Return(nil, or("Sum")).Maybe()
+				mock.Anything).RunAndReturn(
+				func(_ context.Context, _ []int64, from, _, _ int64,
+				) (map[int64]storage.EnergySum, error) {
+					if from == 0 {
+						return nil, or("unset clock")
+					}
+					return nil, or("Sum")
+				}).Maybe()
 			rd.EXPECT().Spans(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 				RunAndReturn(func(_ context.Context, _ []int64, from, _ int64,
 				) ([]storage.Span, error) {

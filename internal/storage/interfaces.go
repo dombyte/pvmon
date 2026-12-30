@@ -153,7 +153,8 @@ type ReadStore interface {
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
 	// ActiveFrom returns the slot each series begins at.
 	ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error)
-	// FirstSlot returns the earliest slot with any stored bucket; ok is false without data.
+	// FirstSlot returns the earliest stored slot, without the buckets of an unset clock;
+	// ok is false without data.
 	FirstSlot(ctx context.Context) (slot int64, ok bool, err error)
 	// SumEnergyMany sums several series over slots [from, to) in one grouped query.
 	// Closed counts only the buckets before closedBefore without the gap flag, so a
@@ -209,6 +210,8 @@ type DeriveStore interface {
 type RetentionStore interface {
 	// HasData reports whether any bucket lies in the slots [from, to).
 	HasData(ctx context.Context, from, to int64) (bool, error)
+	// OldestSlot returns the earliest slot of any bucket; ok is false without data.
+	OldestSlot(ctx context.Context) (slot int64, ok bool, err error)
 	// Purge deletes everything before cut, adds the energy to carry and returns the
 	// number of rows deleted.
 	Purge(ctx context.Context, cut time.Time) (int64, error)
@@ -242,7 +245,7 @@ type ImportBatch struct {
 type ImportStore interface {
 	// ImportSource returns the recorded import source, "" when nothing was imported.
 	ImportSource(ctx context.Context) (string, error)
-	// FirstSlot returns the earliest stored bucket slot; ok is false without data.
+	// FirstSlot is ReadStore.FirstSlot.
 	FirstSlot(ctx context.Context) (slot int64, ok bool, err error)
 	// Import writes the batch in one transaction and drops the derived cache.
 	Import(ctx context.Context, b ImportBatch) error

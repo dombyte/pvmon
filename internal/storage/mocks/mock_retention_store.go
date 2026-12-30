@@ -119,6 +119,72 @@ func (_c *MockRetentionStore_HasData_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
+// OldestSlot provides a mock function for the type MockRetentionStore
+func (_mock *MockRetentionStore) OldestSlot(ctx context.Context) (int64, bool, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for OldestSlot")
+	}
+
+	var r0 int64
+	var r1 bool
+	var r2 error
+	if returnFunc, ok1 := ret.Get(0).(func(context.Context) (int64, bool, error)); ok1 {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok1 := ret.Get(0).(func(context.Context) int64); ok1 {
+		r0 = returnFunc(ctx)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+	if returnFunc, ok1 := ret.Get(1).(func(context.Context) bool); ok1 {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Get(1).(bool)
+	}
+	if returnFunc, ok1 := ret.Get(2).(func(context.Context) error); ok1 {
+		r2 = returnFunc(ctx)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
+}
+
+// MockRetentionStore_OldestSlot_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'OldestSlot'
+type MockRetentionStore_OldestSlot_Call struct {
+	*mock.Call
+}
+
+// OldestSlot is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockRetentionStore_Expecter) OldestSlot(ctx any) *MockRetentionStore_OldestSlot_Call {
+	return &MockRetentionStore_OldestSlot_Call{Call: _e.mock.On("OldestSlot", ctx)}
+}
+
+func (_c *MockRetentionStore_OldestSlot_Call) Run(run func(ctx context.Context)) *MockRetentionStore_OldestSlot_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRetentionStore_OldestSlot_Call) Return(slot int64, ok bool, err error) *MockRetentionStore_OldestSlot_Call {
+	_c.Call.Return(slot, ok, err)
+	return _c
+}
+
+func (_c *MockRetentionStore_OldestSlot_Call) RunAndReturn(run func(ctx context.Context) (int64, bool, error)) *MockRetentionStore_OldestSlot_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Purge provides a mock function for the type MockRetentionStore
 func (_mock *MockRetentionStore) Purge(ctx context.Context, cut time.Time) (int64, error) {
 	ret := _mock.Called(ctx, cut)

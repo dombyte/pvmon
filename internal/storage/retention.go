@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -26,6 +27,12 @@ func (r *retentionStore) HasData(ctx context.Context, from, to int64) (bool, err
 		return false, fmt.Errorf("storage: has data: %w", err)
 	}
 	return found, nil
+}
+
+// OldestSlot returns the earliest slot of any bucket, also one of an unset clock: the
+// purge deletes it, so it counts for the backup before.
+func (r *retentionStore) OldestSlot(ctx context.Context) (int64, bool, error) {
+	return (&readStore{s: r.s}).minSlot(ctx, math.MinInt64)
 }
 
 // Purge deletes everything before cut, a local midnight, in one transaction and returns

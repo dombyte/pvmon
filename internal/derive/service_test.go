@@ -161,6 +161,32 @@ func TestEnergyTotalWithCarry(t *testing.T) {
 	assert.Len(t, vs[0].Missing, 2)
 }
 
+// A bucket from a clock that was never set moves no first day, and the lifetime keeps it.
+func TestEnergyUnsetClockBucket(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	e.put(t, 0, 2, 5, nil)
+	vs := e.day(t, "pv/energy_out", LevelTotal, 19, 19)
+	assert.InDelta(t, 250, *vs[0].Value.Value, 1e-9)
+	assert.Len(t, vs[0].Missing, 2, "no day before the 16th counts as missing")
+
+	q, err := e.svc.Quality(context.Background(),
+		time.Date(2026, 11, 1, 0, 0, 0, 0, e.loc), time.Date(2026, 11, 16, 0, 0, 0, 0, e.loc))
+	require.NoError(t, err)
+	assert.Equal(t, 96, q.Slots, "expected slots start at the first real bucket")
+}
+
+// While the clock is still unset, the years cover its bucket: it counts once.
+func TestEnergyTotalWithUnsetClockNow(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	e.put(t, 0, 2, 5, nil)
+	*e.clock = *clocktest.New(time.Unix(5*3600, 0))
+	vs := e.day(t, "pv/energy_out", LevelTotal, 19, 19)
+	// 10 of the unset clock and the 240 stored after the time that the clock shows.
+	assert.InDelta(t, 250, *vs[0].Value.Value, 1e-9)
+}
+
 func TestEnergyBucketLevel(t *testing.T) {
 	t.Parallel()
 	e := fill(t)
@@ -583,4 +609,15 @@ func TestCacheWrittenOncePerRequest(t *testing.T) {
 			assert.Positive(t, rows)
 		})
 	}
+}
+
+// Data of a later day of the running year, written while the clock was ahead, stays part
+// of the lifetime although no period counts it yet.
+func TestEnergyTotalKeepsDaysAfterToday(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	ahead := e.midnight(2026, 11, 29)
+	e.put(t, ahead, ahead+1, 10, nil)
+	vs := e.day(t, "pv/energy_out", LevelTotal, 19, 19)
+	assert.InDelta(t, 250, *vs[0].Value.Value, 1e-9)
 }

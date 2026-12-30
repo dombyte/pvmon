@@ -181,6 +181,20 @@ func TestRetentionNeedsRecentData(t *testing.T) {
 	assert.Zero(t, e.backups)
 }
 
+// The purge deletes the buckets of an unset clock too, so they ask for the backup before.
+func TestRetentionBacksUpUnsetClockRows(t *testing.T) {
+	t.Parallel()
+	e := newRetentionEnv(t)
+	e.flush(t, storage.Batch{Energy: []storage.EnergyBucket{
+		{SeriesID: e.id("pv", "energy_out"), Slot: 1, Wh: 5},
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(0, 0, -1)), Wh: 1},
+	}})
+	e.job.tick(context.Background())
+	assert.Equal(t, 1, e.backups)
+	assert.Equal(t, 1, e.rows(`SELECT count(*) FROM b15_energy`))
+	assert.InDelta(t, 6, *e.lifetime(t)["pv/energy_out"], 1e-9)
+}
+
 // Asuncion skipped midnight on 2023-10-01: the month steps must still advance.
 func TestNextMonthAcrossSkippedMidnight(t *testing.T) {
 	t.Parallel()

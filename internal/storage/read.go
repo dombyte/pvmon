@@ -100,16 +100,23 @@ func (r *readStore) ActiveFrom(ctx context.Context, ids []int64) (map[int64]int6
 	return out, nil
 }
 
-// FirstSlot returns the earliest slot of any energy or gauge bucket; ok is false when
-// nothing is stored yet. The primary keys start with series_id, so it asks per series: a
-// min(slot) over the whole table scans it.
+// FirstSlot returns the earliest stored slot, without the buckets of an unset clock; an
+// imported day is history of any age. ok is false without such a bucket.
 func (r *readStore) FirstSlot(ctx context.Context) (int64, bool, error) {
+	return r.minSlot(ctx, minClockSlot)
+}
+
+// minSlot is the earliest slot of any gauge bucket since since, and of any energy bucket
+// that is that new or imported. The primary keys start with series_id, so it asks per
+// series: a min(slot) over the whole table scans it.
+func (r *readStore) minSlot(ctx context.Context, since int64) (int64, bool, error) {
 	var slot sql.NullInt64
 	err := r.s.db.QueryRowContext(ctx, `SELECT min(m) FROM (
-		SELECT (SELECT min(slot) FROM b15_energy WHERE series_id=s.id) AS m FROM series s
+		SELECT (SELECT min(slot) FROM b15_energy WHERE series_id=s.id
+			AND (slot>=?1 OR flags&?2<>0)) AS m FROM series s
 		UNION ALL
-		SELECT (SELECT min(slot) FROM b15_gauge WHERE series_id=s.id) FROM series s)`,
-	).Scan(&slot)
+		SELECT (SELECT min(slot) FROM b15_gauge WHERE series_id=s.id AND slot>=?1)
+			FROM series s)`, since, FlagImported).Scan(&slot)
 	if err != nil {
 		return 0, false, fmt.Errorf("storage: first slot: %w", err)
 	}
