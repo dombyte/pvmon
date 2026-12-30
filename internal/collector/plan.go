@@ -102,12 +102,18 @@ func buildPlan(s *site.Site, d *site.Device) *devicePlan {
 		}
 	}
 	if m := gridMeter(meters); m != nil {
-		planTwins(pl, m)
-		if d.Netting == "app" {
-			planNetting(pl, m)
-		}
+		planGrid(pl, d, m)
 	}
 	return pl
+}
+
+// planGrid adds what only the grid meter needs.
+func planGrid(pl *devicePlan, d *site.Device, m *site.Meter) {
+	planTwins(pl, m)
+	// With one counter there is nothing to net: it books as it is.
+	if d.Netting == "app" && countsBoth(m.Block) {
+		planNetting(pl, m)
+	}
 }
 
 // blockMeters maps block names to the meter using them on this device.
@@ -127,6 +133,11 @@ func gridMeter(meters map[string]*site.Meter) *site.Meter {
 		}
 	}
 	return nil
+}
+
+func countsBoth(b profile.Block) bool {
+	return b.Channels["energy_in"].Counter != profile.CounterNone &&
+		b.Channels["energy_out"].Counter != profile.CounterNone
 }
 
 func sortedChannels(b profile.Block) []string {

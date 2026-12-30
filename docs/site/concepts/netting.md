@@ -29,7 +29,8 @@ totals. It tells you when the setting does not agree with the counters.
 | `eastron/sdm630` | `app` |
 | `solis/s6-hybrid` | `app` |
 
-In a single-phase system, `app` causes no error.
+In a single-phase system, `app` causes no error. If the device has only an import counter or
+only an export counter, pvmon books that counter as it is.
 
 ## Method of `app`
 

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/site"
@@ -76,4 +77,21 @@ func TestHistoryFalseBooksNoSeriesZero(t *testing.T) {
 			assert.NotContains(t, spy.ids, int64(0))
 		})
 	}
+}
+
+// netting: app with one counter booked nothing at all: there is nothing to net it against.
+func TestNettingWithOneCounterBooksIt(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, profHead+`  grid:
+    role: grid
+    channels:
+      power: { addr: 104, type: i32, unit: W }
+      energy_in: { addr: 101, type: u16, unit: Wh, counter: lifetime }
+`, site.DeviceSpec{Unit: 1, Netting: "app"}, "grid")
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": countingSource(e)}),
+		minutes(30))
+	got := e.total(t, "grid", "energy_in", moreStart, minutes(30))
+	require.NotZero(t, got.Wh)
+	assert.InDelta(t, 290, got.Wh, 10)
 }

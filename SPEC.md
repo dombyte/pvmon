@@ -460,6 +460,8 @@ Many private meters count each phase separately. The utility meter nets all phas
 
 The config always wins. A model variant that behaves differently gets its own profile. Single-phase installations are not affected. `app` is harmless there.
 
+If the grid block has only one of the two counters, there is nothing to net. Pvmon then books that counter as with `meter`.
+
 **Input selection with `app` (automatic, best method first):**
 
 1. **Fine counters.** These are total import and export counters, or counters for each phase with the profile `sum`. Use them while their effective resolution is ≤ 1 Wh. Net = Δimport − Δexport for each poll. The two counters do not step in the same polls. Near 0 W, their rounding would book energy in both directions. Pvmon therefore holds a net below 2 Wh and adds it to the net of the next polls. It books the sum when it reaches 2 Wh in either direction. A gap poll books everything. A restart loses the held net (less than 2 Wh).
