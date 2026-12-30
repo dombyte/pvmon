@@ -840,7 +840,7 @@ REST serves models, history, reports and administration. WebSocket serves live v
 | `GET /health` | open | health snapshot (8.2) |
 | `GET /api/v1/version` | open | `{version, commit, build_date, go}` |
 | `GET /api/v1/site` | read | site model for the UI (below) |
-| `GET /api/v1/energy?series=a,b&level=bucket\|day\|month\|year\|total&from=&to=` | read | energy per period for any series and site quantity; one grouped query per period |
+| `GET /api/v1/energy?series=a,b&level=bucket\|day\|month\|year\|total&from=&to=` | read | energy per period for any series and site quantity; one grouped query per period. `total` is the lifetime: `from` and `to` are optional, do not limit it, and `from` must not be after `to` |
 | `GET /api/v1/gauge?series=a,b&from=&to=` | read | 15-minute avg/min/max/cover |
 | `GET /api/v1/quality?from=&to=` | read | data quality: `slots` expected per series, and per stored energy series `measured`, `estimated`, `missing`. Default range is today. Only closed slots since the first stored slot are expected. A slot with a gap, or with energy partly in a span, is missing |
 | `GET /api/v1/report?from=&to=&compare=last_year\|previous\|none&granularity=&format=json\|csv\|pdf&lang=de\|en` | read | report (section 12) |

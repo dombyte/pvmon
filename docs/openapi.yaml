@@ -89,11 +89,15 @@ paths:
           schema: { type: string, enum: [bucket, day, month, year, total] }
         - name: from
           in: query
-          description: First day. You can omit it only for the level `total`.
+          description: >-
+            First day. You can omit it only for the level `total`. That level gives the
+            lifetime: the date does not limit it, but `from` must not be after `to`.
           schema: { type: string, example: "2026-11-01" }
         - name: to
           in: query
-          description: Last day. You can omit it only for the level `total`.
+          description: >-
+            Last day. You can omit it only for the level `total`. That level gives the
+            lifetime: the date does not limit it, but `from` must not be after `to`.
           schema: { type: string, example: "2026-11-18" }
       responses:
         "200":

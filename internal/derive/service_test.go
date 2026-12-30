@@ -187,6 +187,29 @@ func TestEnergyTotalWithUnsetClockNow(t *testing.T) {
 	assert.InDelta(t, 250, *vs[0].Value.Value, 1e-9)
 }
 
+// The lifetime ignores "to": a past "to" drops no meter that was added later.
+func TestEnergyTotalPastTo(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := fill(t)
+	ids, err := e.st.Collector().EnsureSeries(ctx, e.midnight(2026, 11, 19),
+		[]storage.SeriesDef{{
+			SeriesKey: storage.SeriesKey{Meter: "pv2", Channel: "energy_out"}, Kind: site.KindEnergy,
+		}})
+	require.NoError(t, err)
+	e.pv = ids[storage.SeriesKey{Meter: "pv2", Channel: "energy_out"}]
+	e.put(t, e.midnight(2026, 11, 19), e.midnight(2026, 11, 19)+1, 7, nil)
+	s := buildSiteWith(t, false, false, map[string]site.MeterSpec{
+		"pv2": {Device: "wr2", Source: "pv"},
+	})
+	e.svc, err = New(s, e.st.Read(), e.st.Derive(), e.clock, e.loc)
+	require.NoError(t, err)
+
+	vs := e.day(t, site.QuantityPV, LevelTotal, 1, 1)
+	require.NotNil(t, vs[0].Value.Value)
+	assert.InDelta(t, 247, *vs[0].Value.Value, 1e-9)
+}
+
 func TestEnergyBucketLevel(t *testing.T) {
 	t.Parallel()
 	e := fill(t)
