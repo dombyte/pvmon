@@ -183,6 +183,10 @@ func (r *Reports) input(q ReportQuery) (report.Input, error) {
 		TodayExcluded: excluded,
 	}
 	if cmp, ok := mode.Of(rng); ok {
+		// A year earlier can hold one leap day more than the longest report.
+		if cmp.Days() > report.MaxRangeDays {
+			cmp.From = cmp.To.AddDate(0, 0, 1-report.MaxRangeDays)
+		}
 		in.Compare = &report.CompareInput{Mode: mode, Range: cmp}
 	}
 	return in, nil

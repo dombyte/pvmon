@@ -164,3 +164,18 @@ func TestReportErrors(t *testing.T) {
 	_, err = service.NewReports(nil, nil, nil, nil)
 	require.Error(t, err)
 }
+
+// Regression: the year before the longest report has one leap day more, which the deriver
+// refused as too long.
+func TestReportOfMaxLength(t *testing.T) {
+	t.Parallel()
+	to := time.Date(2026, 6, 4, 0, 0, 0, 0, time.UTC)
+	r, err := newReports(t, fakeEnergy).Build(t.Context(), service.ReportQuery{
+		From: to.AddDate(0, 0, 1-report.MaxRangeDays).Format(time.DateOnly),
+		To:   to.Format(time.DateOnly),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, r.Comparison)
+	assert.Equal(t, "2015-05-29..2025-06-04", r.Comparison.Range.String())
+	assert.Equal(t, report.MaxRangeDays, r.Comparison.Range.Days())
+}

@@ -231,6 +231,27 @@ func TestComparison(t *testing.T) {
 	assert.Nil(t, r.Figures[0].Change)
 }
 
+// Two complete months of unequal length compare day by day: 29 February has no partner.
+func TestComparisonOfUnequalLength(t *testing.T) {
+	t.Parallel()
+	month := func(r Range) []Day {
+		var out []Day
+		for d := r.From; !d.After(r.To); d = d.AddDate(0, 0, 1) {
+			out = append(out, mkDay(d.Format(time.DateOnly), 1000, 1000, 0, 0, 0, 0, 0))
+		}
+		return out
+	}
+	cur, base := rng("2028-02-01", "2028-02-29"), rng("2027-02-01", "2027-02-28")
+	r := Build(Input{
+		Range: cur, Layout: full, Days: month(cur),
+		Compare: &CompareInput{Mode: CompareLastYear, Range: base, Days: month(base)},
+	})
+	assert.True(t, r.Comparison.Matched)
+	assert.Equal(t, 28, r.Comparison.MatchedDays)
+	assert.InDelta(t, 29000, *r.Figures[0].Value, 1e-9)
+	assert.InDelta(t, 0, *r.Figures[0].Change, 1e-9, "the same yield per day")
+}
+
 func TestGridOnlySite(t *testing.T) {
 	t.Parallel()
 	d := Day{Date: day("2026-06-01"), Values: map[string]float64{
