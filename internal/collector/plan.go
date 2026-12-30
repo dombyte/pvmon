@@ -144,7 +144,7 @@ func planChannel(pl *devicePlan, d *site.Device, m *site.Meter, r ref, c profile
 	switch {
 	case c.Counter != profile.CounterNone:
 		planCounter(pl, d, counterSpec{meter: m, ref: r, ch: c, stored: stored})
-	case c.Derive != "" && m != nil:
+	case c.Derive != "" && stored:
 		pl.shares = append(pl.shares, sharePlan{
 			of: parseRef(c.Of), by: ref{block, c.By}, peers: sharePeers(d.Profile.Profile, c.Of),
 			series: storage.SeriesKey{Meter: m.ID, Channel: name},

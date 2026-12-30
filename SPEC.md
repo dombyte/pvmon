@@ -113,7 +113,7 @@ A device can report grid values while a dedicated grid meter exists. In this cas
 - the product inputs
 - for a share channel: the shared counter and the weight channel of every block that shares it
 
-Pvmon decodes and tracks only these channels. By default it stores only `power`, `soc` and energy counters of them. The key `history` adds more channels. A dependency that is not a meter keeps only its hidden counter state.
+Pvmon decodes and tracks only these channels. By default it stores only `power`, `soc` and energy counters of them. The key `history` adds more channels. A profile channel with `history: false` is never booked, also not as a netted or share channel. A dependency that is not a meter keeps only its hidden counter state.
 
 ## 3. Configuration
 

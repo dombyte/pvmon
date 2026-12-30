@@ -190,7 +190,9 @@ func (r *deviceRun) markEstimated(b *booking, x ref, from time.Time,
 		return
 	}
 	for _, s := range series {
-		b.acc.AddEnergy(r.ids[s], Energy{From: start, To: b.at, Flags: storage.FlagEstimated})
+		if id, stored := r.ids[s]; stored {
+			b.acc.AddEnergy(id, Energy{From: start, To: b.at, Flags: storage.FlagEstimated})
+		}
 	}
 }
 
@@ -421,7 +423,10 @@ func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time 
 		if unknown {
 			lost = e
 		}
-		b.book(r.ids[k.series], e, nil, lost)
+		// A direction with history: false has no series.
+		if id, stored := r.ids[k.series]; stored {
+			b.book(id, e, nil, lost)
+		}
 	}
 	return from
 }
