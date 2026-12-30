@@ -80,7 +80,11 @@ func TestExclude(t *testing.T) {
 	s, db, old, _ := correctionFixture(t)
 	// The range covers only a part of the span: the whole span goes.
 	cor := Correction{Meter: "grid", Channel: "energy_in", From: old + 1, To: old + 3}
+	require.NoError(t, s.Derive().CachePut(ctx, s.Derive().CacheGen(),
+		map[string]string{"Europe/Berlin|grid/energy_in|day|2026-11-19": "{}"}))
+	require.Equal(t, int64(1), count(t, db, `SELECT count(*) FROM derived_cache`))
 	require.NoError(t, s.Correction().Correct(ctx, cor, AuditEntry{At: 1}))
+	assert.Zero(t, count(t, db, `SELECT count(*) FROM derived_cache`), "holds the old sums")
 	assert.Equal(t, int64(2), count(t, db, `SELECT count(*) FROM b15_energy`))
 	assert.Zero(t, count(t, db, `SELECT count(*) FROM unplaced_energy`))
 	assert.Equal(t, int64(1), count(t, db, `SELECT count(*) FROM b15_gauge`))

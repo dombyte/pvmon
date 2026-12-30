@@ -96,3 +96,14 @@ func TestAuditRangeBounds(t *testing.T) {
 		})
 	}
 }
+
+// A body above 64 KiB is refused before a service sees it.
+func TestLargeBodiesAreRefused(t *testing.T) {
+	t.Parallel()
+	body := `{"name":"` + strings.Repeat("x", 64<<10) + `"}`
+	h, _ := authHandler(t, false)
+	assert.Equal(t, http.StatusBadRequest, call(h.Login, http.MethodPost, body, nil).Code)
+	c := handler.NewConfig(mocks.NewMockConfigService(t), nil, zerolog.Nop())
+	assert.Equal(t, http.StatusBadRequest,
+		call(c.PutSettings, http.MethodPut, body, asAdmin).Code)
+}

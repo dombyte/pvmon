@@ -250,3 +250,24 @@ func TestDevicesStatusDaysManyStates(t *testing.T) {
 	}
 	assert.Equal(t, 24*time.Hour.Milliseconds(), total)
 }
+
+// One fault clears in the poll that brings another: the device was at fault throughout.
+func TestDevicesOverviewDecidesOncePerPoll(t *testing.T) {
+	t.Parallel()
+	svc, st := newDevices(t)
+	for _, id := range []string{"meter", "warp", "warp2"} {
+		feed(st, id, nil)
+	}
+	feed(st, "wr1", []storage.StatusEvent{
+		{Register: storage.ConnectionRegister, At: at(2, 1), Code: storage.ConnectionOnline},
+		{Register: "operating", At: at(2, 1), Code: 0x1015},
+		{Register: "operating", At: at(2, 5), Code: 3},
+		{Register: "grid_fault", At: at(2, 5), Code: 1},
+	})
+	from := time.UnixMilli(at(2, 0))
+	devs, err := svc.Overview(t.Context(), from, from)
+	require.NoError(t, err)
+	require.NotNil(t, devs[3].Last)
+	assert.Equal(t, "fault", devs[3].Last.Level)
+	assert.Equal(t, at(2, 1), devs[3].Last.At.UnixMilli(), "no change at 05:00")
+}

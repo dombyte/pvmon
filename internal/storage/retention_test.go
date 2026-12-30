@@ -80,3 +80,24 @@ func TestRetentionHasData(t *testing.T) {
 	_, err = s.Retention().Purge(ctx, t0)
 	require.Error(t, err)
 }
+
+// A reader that computed a sum before the purge must not cache it afterwards.
+func TestCachePutAfterPurge(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, _ := newStorage(t)
+	key := SeriesKey{"pv", "energy_out"}
+	ids, err := s.Collector().EnsureSeries(ctx, 0, []SeriesDef{{SeriesKey: key, Kind: 2}})
+	require.NoError(t, err)
+	require.NoError(t, s.Collector().Flush(ctx, Batch{
+		Energy: []EnergyBucket{{SeriesID: ids[key], Slot: 10, Wh: 5}},
+	}))
+	gen := s.Derive().CacheGen()
+	_, err = s.Retention().Purge(ctx, t0)
+	require.NoError(t, err)
+	month := "Europe/Berlin|pv/energy_out|month|2026-11"
+	require.NoError(t, s.Derive().CachePut(ctx, gen, map[string]string{month: "{}"}))
+	got, err := s.Derive().CacheGet(ctx, []string{month})
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}

@@ -184,6 +184,10 @@ func TestConfigAPI(t *testing.T) {
 		strings.Replace(newDevice, "{", `{"auth.password":"x",`, 1))
 	assert.Equal(t, http.StatusUnprocessableEntity, status, "dotted key: "+body)
 	assert.Contains(t, body, "must not contain a dot")
+	status, body = c.do(http.MethodPut, "/api/v1/config/device/ev",
+		strings.Replace(newDevice, `"password"`, `"pasword"`, 1))
+	assert.Equal(t, http.StatusUnprocessableEntity, status, "misspelled key: "+body)
+	assert.Contains(t, body, "unknown key")
 
 	stop()
 }
@@ -236,14 +240,20 @@ func TestConfigWebSocketSiteChanged(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, string(msg), "pong")
 
-	status, body := c.do(http.MethodPut, "/api/v1/config/settings", `{"site.name":"Y"}`)
+	status, body := c.do(http.MethodPut, "/api/v1/config", `{"objects":[`+
+		`{"kind":"device","id":"ev","body":`+newDevice+`},{"kind":"meter","id":"wallbox",`+
+		`"body":{"device":"ev","source":"total","role":"consumer"}}]}`)
 	require.Equal(t, http.StatusOK, status, body)
-	for {
+	for !strings.Contains(string(msg), `"type":"site_changed"`) {
 		_, msg, err = conn.Read(ctx)
 		require.NoError(t, err)
-		if strings.Contains(string(msg), `"type":"site_changed"`) {
-			return
-		}
+	}
+	require.NoError(t, conn.Write(ctx, websocket.MessageText,
+		[]byte(`{"type":"subscribe","keys":["wallbox/power"]}`)))
+	for !strings.Contains(string(msg), `"type":"snapshot"`) {
+		_, msg, err = conn.Read(ctx)
+		require.NoError(t, err)
+		assert.NotContains(t, string(msg), "unknown_keys", "the open hub knows the new meter")
 	}
 }
 

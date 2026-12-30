@@ -107,3 +107,28 @@ func TestLargeAnswersAreLimited(t *testing.T) {
 	assert.Equal(t, http.StatusTooManyRequests, status("/api/v1/report"))
 	assert.Equal(t, http.StatusOK, status("/api/v1/version"))
 }
+
+// Relative profile paths: of config.yaml beside it, of the UI in the data directory.
+func TestLocalProfileDirectories(t *testing.T) {
+	t.Parallel()
+	e := newUIEnv(t)
+	data := filepath.Join(e.dir, "data")
+	require.NoError(t, os.Mkdir(data, 0o700))
+	src, err := os.ReadFile("../../profiles/shelly/pro-3em.yaml")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(e.dir, "file.yaml"), src, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(data, "ui.yaml"), src, 0o600))
+	yml := "storage: { path: " + filepath.Join(data, "pvmon.db") + " }\n" +
+		"devices: { a: { address: \"http://10.0.0.1\", profile: file.yaml } }\n" +
+		"meters: { grid: { device: a, source: total } }\n"
+	l := e.rt.current()
+	require.NoError(t, os.WriteFile(l.src.File, []byte(yml), 0o600))
+	l, err = LoadConfig(l.src, l.builtin)
+	require.NoError(t, err)
+	l, err = l.WithDB(map[string]any{
+		"devices.b.address": "http://10.0.0.2", "devices.b.profile": "ui.yaml",
+	}, 1)
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(e.dir, "file.yaml"), l.Site.Devices["a"].Profile.Path)
+	assert.Equal(t, filepath.Join(data, "ui.yaml"), l.Site.Devices["b"].Profile.Path)
+}

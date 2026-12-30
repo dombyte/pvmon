@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +13,35 @@ import (
 
 	"github.com/dombyte/pvmon/internal/ws"
 )
+
+// The middleware works on its own; this is the chain that Serve builds from it.
+func TestMiddlewareIsWired(t *testing.T) {
+	t.Parallel()
+	h := newServe(t, fakeSources(t))
+	h.opts.Loaded = loadServeConfig(t, "PVMON_APP__TRUSTED_PROXIES=127.0.0.1")
+	stop := runServe(t, h)
+	defer stop()
+	c := newAPIClient(t, h.ln)
+	c.setup(h.out)
+
+	login := func(origin string) *http.Response {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodPost,
+			c.base+"/api/v1/auth/login", strings.NewReader(`{"name":"admin","password":"x"}`))
+		require.NoError(t, err)
+		req.Header.Set("Origin", origin)
+		req.Header.Set("X-Forwarded-For", "203.0.113.7")
+		resp, err := c.http.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		return resp
+	}
+	resp := login("http://evil.example")
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode, "CSRF")
+	assert.NotEmpty(t, resp.Header.Get("Content-Security-Policy"))
+	assert.Equal(t, http.StatusUnauthorized, login(c.base).StatusCode)
+	_, body := c.do(http.MethodGet, "/api/v1/audit?from=2020-01-01&to=2099-01-01", "")
+	assert.Contains(t, body, `"ip":"203.0.113.7"`, "the client behind the trusted proxy")
+}
 
 // The hub counts connections per client, not per proxy.
 func TestWebSocketLimitPerClientAddress(t *testing.T) {
