@@ -120,3 +120,43 @@ func TestLongRouteExists(t *testing.T) {
 	t.Parallel()
 	assert.Contains(t, router.Patterns(), "POST "+longRoute)
 }
+
+// A report may take longer than app.request_timeout, any other request may not.
+func TestReportsGetMoreTime(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	const timeout = 500 * time.Millisecond
+	s := New(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(timeout + timeout/2) // past the write timeout of the server
+		if r.Context().Err() == nil {
+			_, _ = w.Write([]byte("done"))
+		}
+	}), timeout)
+	go func() { _ = s.Serve(ln) }()
+	t.Cleanup(func() { _ = s.Shutdown(context.Background()) })
+	get := func(path string) (string, error) {
+		resp, err := http.Get("http://" + ln.Addr().String() + path)
+		if err != nil {
+			return "", err
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		return string(body), err
+	}
+	body, err := get(reportRoute)
+	require.NoError(t, err)
+	assert.Equal(t, "done", body)
+	_, err = get("/api/v1/energy")
+	require.Error(t, err)
+	assert.Contains(t, router.Patterns(), "GET "+reportRoute)
+}
+
+// Without these a client that sends or reads nothing keeps its connection forever.
+func TestServerTimeouts(t *testing.T) {
+	t.Parallel()
+	s := New(http.NotFoundHandler(), time.Minute).srv
+	assert.Equal(t, readHeaderTimeout, s.ReadHeaderTimeout)
+	assert.Equal(t, time.Minute, s.ReadTimeout)
+	assert.Equal(t, time.Minute, s.WriteTimeout)
+}

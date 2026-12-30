@@ -139,7 +139,7 @@ Configuration has two layers with one schema. The first layer is `config.yaml` (
 | --- | --- | --- |
 | `app.port` | 8080 | HTTP port |
 | `app.log_level` | `info` | `debug`, `info`, `warn`, `error` |
-| `app.request_timeout` | `30s` | HTTP and storage read timeout (≥ 1s) |
+| `app.request_timeout` | `30s` | HTTP and storage read timeout (≥ 1s). A report gets 4 times this |
 | `auth.public_read` | `true` | read access (UI, REST, WS) without login |
 | `auth.session_idle` / `auth.session_max` | `7d` / `30d` | session lifetime |
 | `storage.path` | `./data/pvmon.db` | database file |
@@ -968,7 +968,7 @@ Times are RFC 3339. Day-based parameters also accept local dates (`YYYY-MM-DD`, 
 
 Quantities that the site does not have are null. `format=csv` returns the buckets as the download `pvmon-report-<from>_<to>.csv`. `format=pdf` returns the A4 report in `lang` (de or en, default en) as `pvmon-report-<from>_<to>.pdf`.
 
-An `energy` answer holds at most 100 000 values (series × periods), else the error is `range_too_long`. At most 6 requests of `energy`, `gauge` and `report` run at once, 3 for each client address. Further requests wait. If no place is free in half of `app.request_timeout`, the answer is 429 `rate_limited`.
+An `energy` answer holds at most 100 000 values (series × periods), else the error is `range_too_long`. At most 6 requests of `energy`, `gauge` and `report` run at once, 3 for each client address. Further requests wait. If no place is free in half of `app.request_timeout`, the answer is 429 `rate_limited`. A `report` request can take 4 times `app.request_timeout`.
 
 ### 9.2 Errors
 

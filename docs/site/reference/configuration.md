@@ -10,7 +10,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `site.interval` | `5s` | yes | Poll interval of the devices without their own interval, minimum 1 s |
 | `app.port` | `8080` | | HTTP port |
 | `app.log_level` | `info` | | `debug`, `info`, `warn` or `error` |
-| `app.request_timeout` | `30s` | | Time limit for HTTP requests and database reads, minimum 1 s |
+| `app.request_timeout` | `30s` | | Time limit for HTTP requests and database reads, minimum 1 s. A report gets 4 times this |
 | `app.trusted_proxies` | empty | | Addresses or networks of the trusted reverse proxies |
 | `auth.public_read` | `true` | yes | Read access without a login |
 | `auth.session_idle` | `7d` | | A session stops after this time without use |
