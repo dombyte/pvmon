@@ -410,7 +410,11 @@ func (s *Service) sumPeriod(ctx context.Context, ids map[string]int64, p Period,
 	if err != nil {
 		return nil, err
 	}
-	return out, s.addSpans(ctx, ids, out, p, parts)
+	// A part in the future is not summed, so p itself places a span inside it (the clock ran
+	// ahead when it was stored).
+	now := Slot(s.clock.Now())
+	summed := slices.DeleteFunc(slices.Clone(parts), func(q Period) bool { return q.From > now })
+	return out, s.addSpans(ctx, ids, out, p, summed)
 }
 
 func (s *Service) sumParts(ctx context.Context, ids map[string]int64, level Level,

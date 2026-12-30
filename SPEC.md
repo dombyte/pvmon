@@ -425,7 +425,7 @@ The time can start after the base, for example at a daily reset. Pvmon then coun
 ### 5.4 Completeness and estimates
 
 - A day of a series is complete when all its slots have energy without `gap` (DST: 92, 96 or 100 slots). The day of a site quantity is complete when the day of every contributing meter is complete.
-- A period holds a span when all slots of the span lie in it. Its energy then counts there. A day that holds only a part of a span is incomplete and does not count it. A day that a span covers entirely has no value. The month, year or lifetime that holds the whole span counts it, and stays incomplete through its days.
+- A period holds a span when all slots of the span lie in it. Its energy then counts there. A day that holds only a part of a span is incomplete and does not count it. A day that a span covers entirely has no value. The month, year or lifetime that holds the whole span counts it, and stays incomplete through its days. This also applies to a span dated in the future, which a clock that ran ahead stored.
 - A slot of a span (`unplaced`) has no value at bucket level. Charts leave a gap there.
 - Pvmon marks incomplete periods (`n/m days`). It never shows them as 0 kWh. Missing periods stay empty in charts.
 - Estimated contributions propagate. These are the `estimated` flag, integrated meters and shared-counter splits. When any input is estimated, the derived value is ≈.
