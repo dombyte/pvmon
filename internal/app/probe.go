@@ -101,13 +101,34 @@ func (r *runtime) Probe(ctx context.Context, by string, cs []configstore.Change,
 	}
 	r.probeMu.Lock()
 	defer r.probeMu.Unlock()
+	// Looked up after the wait: a save meanwhile may have opened or replaced the bus.
+	bus := r.buses.get(d.Connection)
+	if bus != nil && r.serialChanged(l.Site.Connections[d.Connection]) {
+		return r.untestable(&all, "changed serial settings can only be tested after saving"), nil
+	}
 	log := r.log.With().Str("component", "probe").Str("device", device).Logger()
-	src, release, err := r.o.Probe(l.Site, &all, r.buses.get(d.Connection), r.o.Clock, log)
+	src, release, err := r.o.Probe(l.Site, &all, bus, r.o.Clock, log)
 	if err != nil {
 		return service.ProbeResult{}, err
 	}
 	defer release()
 	return r.readOnce(ctx, &all, src), nil
+}
+
+// serialChanged reports whether draft sets other serial settings than the running
+// connection of that address, through which the probe would read. Only a serial line has
+// them.
+func (r *runtime) serialChanged(draft *site.Connection) bool {
+	run := r.current().Site.Connections[draft.Address]
+	return draft.Scheme == "rtu" && run != nil && run.Serial != draft.Serial
+}
+
+// untestable is the result of a probe that reads nothing, shaped like a failed read.
+func (r *runtime) untestable(d *site.Device, reason string) service.ProbeResult {
+	return service.ProbeResult{
+		Device: d.ID, Profile: d.Profile.ID, Verified: d.Profile.Verified, At: r.o.Clock.Now(),
+		Netting: d.Netting, Blocks: service.ProbeBlocks(d.Profile.Profile, nil), Error: reason,
+	}
 }
 
 // draft is the configuration with the changes applied, validated but not stored.

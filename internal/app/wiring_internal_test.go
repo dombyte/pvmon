@@ -9,10 +9,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/dombyte/pvmon/internal/collector"
+	cmocks "github.com/dombyte/pvmon/internal/collector/mocks"
+	"github.com/dombyte/pvmon/internal/configstore"
 	"github.com/dombyte/pvmon/internal/database"
+	"github.com/dombyte/pvmon/internal/profile"
+	"github.com/dombyte/pvmon/internal/site"
+	"github.com/dombyte/pvmon/internal/util"
 )
 
 // Regression: config.yaml is read again for every change, and a new storage.path in it
@@ -31,6 +39,41 @@ func TestBackupsKeepTheOpenDatabase(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 	assert.NoDirExists(t, other)
+}
+
+// Regression: the probe reads through the running connection, so changed serial settings
+// were tested with the old ones.
+func TestProbeRefusesChangedSerialSettings(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	r := newUIEnv(t).rt
+	bus := func(speed int) configstore.Change {
+		return configstore.Change{
+			Kind: configstore.KindConnection, ID: "rs485",
+			Body: map[string]any{"address": "rtu:///dev/ttyUSB0", "speed": speed},
+		}
+	}
+	_, err := r.PutObjects(ctx, "cli", nil, []configstore.Change{bus(9600), {
+		Kind: configstore.KindDevice, ID: "sdm",
+		Body: map[string]any{"connection": "rs485", "profile": "eastron/sdm630"},
+	}})
+	require.NoError(t, err)
+	r.buses.set("rtu:///dev/ttyUSB0", noTransport{}) // as the running collector does
+	probes := 0
+	src := cmocks.NewMockSource(t)
+	src.EXPECT().Fetch(mock.Anything).Return(profile.Sample{}, errBoom).Maybe()
+	r.o.Probe = func(*site.Site, *site.Device, collector.Transport, util.Clock, zerolog.Logger,
+	) (collector.Source, func(), error) {
+		probes++
+		return src, func() {}, nil
+	}
+	res, err := r.Probe(ctx, "cli", []configstore.Change{bus(19200)}, "sdm")
+	require.NoError(t, err)
+	assert.Contains(t, res.Error, "only be tested after saving")
+	assert.Zero(t, probes)
+	_, err = r.Probe(ctx, "cli", []configstore.Change{bus(9600)}, "sdm")
+	require.NoError(t, err)
+	assert.Equal(t, 1, probes, "unchanged settings are read")
 }
 
 // A client that uses all of its slots waits on every route with large answers.
