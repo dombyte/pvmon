@@ -263,7 +263,7 @@ Register addresses are 0..65535. Only a `bitfield` can have a list of addresses,
 
 **Transforms:** `scale`, `offset`, `invert`, `sign_from`, `sum: [paths]`, `derive`.
 
-**Counter kinds:** `lifetime`, `daily_reset`, `none` (section 5.3).
+**Counter kinds:** `lifetime`, `daily_reset`, `none` (section 5.3). A profile writes `none` as no `counter` key. An `energy_` channel needs a counter or `derive`.
 
 **Further schema elements:**
 
