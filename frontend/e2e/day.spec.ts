@@ -114,3 +114,69 @@ test('day links the tooltips of its charts', async ({ page }, info) => {
     await expect(tips.first()).toContainText(`00:00–${end}`, { timeout: 100 })
   }).toPass()
 })
+
+// A tooltip that sticks out of its chart widens the page, and a swipe then moves all of it.
+// Reduced motion gives every element a transition of its own (main.css): both settings count.
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`day keeps the tooltip inside its chart during a swipe, motion ${motion}`, async ({ page, context }, info) => {
+    test.skip(info.project.name !== 'phone', 'touch only')
+    await mockServer(page, site)
+    await page.emulateMedia({ reducedMotion: motion })
+    // ECharts throttles the tooltip by Date: the fixed clock of the mock would freeze it.
+    await page.clock.install({ time: new Date('2026-11-19T13:42:05+01:00') })
+    // Today: the slots still to come have no values, their tooltip has no size.
+    await page.goto('/day')
+    const cdp = await context.newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y }],
+      })
+    const charts = page.locator('[_echarts_instance_]').filter({ visible: true })
+
+    for (const [view, count] of [['Leistung', 3], ['Energie', 2]] as const) {
+      await page.getByRole('button', { name: view, exact: true }).click()
+      await expect(charts).toHaveCount(count)
+      for (const i of [0, 1]) {
+        const chart = charts.nth(i)
+        await chart.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+        await expect(chart.locator('svg')).toBeVisible()
+        // Charts draw in 400 ms.
+        await page.waitForTimeout(500)
+        // The largest distance of the tooltip past the chart, seen in any frame.
+        await chart.evaluate((el) => {
+          const state = window as unknown as { past: number; shown: boolean; stop: boolean }
+          Object.assign(state, { past: 0, shown: false, stop: false })
+          const frame = () => {
+            const tip = el.querySelector<HTMLElement>(':scope > div + div')
+            const box = tip?.getBoundingClientRect()
+            if (tip && box?.width && getComputedStyle(tip).visibility === 'visible') {
+              state.shown = true
+              state.past = Math.max(state.past, box.right - el.getBoundingClientRect().right)
+            }
+            if (!state.stop) requestAnimationFrame(frame)
+          }
+          frame()
+        })
+        const box = (await chart.boundingBox())!
+        const y = box.y + box.height / 2
+        await touch('touchStart', box.x + box.width - 5, y)
+        for (let step = 1; step <= 20; step++) {
+          await touch('touchMove', box.x + box.width - 5 - (step * (box.width - 40)) / 20, y)
+          await page.waitForTimeout(16)
+        }
+        await touch('touchEnd')
+        const seen = await page.evaluate(() => {
+          const state = window as unknown as { past: number; shown: boolean; stop: boolean }
+          state.stop = true
+          return { past: state.past, shown: state.shown }
+        })
+        expect(seen.shown, `${view} chart ${i}`).toBe(true)
+        expect(seen.past, `${view} chart ${i}`).toBeLessThanOrEqual(1)
+      }
+    }
+    const main = page.locator('main')
+    await expect(main).toHaveCSS('overflow-x', 'hidden')
+    expect(await main.evaluate((el) => el.scrollLeft)).toBe(0)
+  })
+}

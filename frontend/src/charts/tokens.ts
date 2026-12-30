@@ -53,9 +53,13 @@ export function chartTheme(t: Tokens): object {
     tooltip: {
       borderColor: t.line,
       borderRadius: 12,
+      // ECharts would glide to its place: a tooltip that grows from empty sticks out of the
+      // chart meanwhile, widens the page and a running swipe moves it.
+      transitionDuration: 0,
+      // Reduced motion gives every element a short transition (main.css): none here either.
       // As .float in main.css: the inline style of ECharts wins over a class. The z-index
       // keeps the tooltip below the bottom bar and the update notice.
-      extraCssText: 'background:var(--float);backdrop-filter:var(--float-blur);z-index:5',
+      extraCssText: 'background:var(--float);backdrop-filter:var(--float-blur);z-index:5;transition-property:none!important',
       textStyle: { color: t.ink, fontSize: 13 },
     },
   }
