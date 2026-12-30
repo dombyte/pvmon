@@ -52,7 +52,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `unit` | `1` | Modbus unit ID |
 | `profile` | | ID of a built-in profile, or the path of a profile file |
 | `interval` | `site.interval` | Poll interval, minimum 1 s |
-| `timeout` | | Time limit of one request |
+| `timeout` | | Time limit of one request. A Modbus device with `connection` uses the `timeout` of the connection |
 | `read` | from the profile | `range` or `direct`. You cannot set `range` for a `direct` profile |
 | `rollover` | `00:00` | Local time at which the device resets its daily counters |
 | `netting` | from the profile | `meter` or `app`. Refer to [Grid netting](/concepts/netting) |
