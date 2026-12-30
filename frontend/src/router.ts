@@ -105,10 +105,10 @@ export function redirectFor(to: Target, a: Access) {
   return true
 }
 
-/** Leaves the current page when the session that allowed it has ended. */
+/** Leaves the current page when what allowed it (session or public read) has ended. */
 export async function recheckSession(router: Router): Promise<void> {
   const session = useSessionStore()
-  if (!session.user) return
+  if (!session.canRead) return
   try {
     await session.load()
   } catch {
