@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -88,7 +89,36 @@ func vacuumInto(ctx context.Context, db *sql.DB, path string) error {
 	if err := Verify(ctx, tmp); err != nil {
 		return errors.Join(err, removeBackup(tmp))
 	}
-	return wrap("backup", os.Rename(tmp, path))
+	return publish(tmp, path)
+}
+
+// publish gives a verified backup its name. It is on disk before older backups are pruned:
+// SQLite does not sync a VACUUM INTO copy.
+func publish(tmp, path string) error {
+	if err := syncPath(tmp); err != nil {
+		return errors.Join(err, removeBackup(tmp))
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return wrap("backup", err)
+	}
+	// Some network file systems cannot sync a directory; the backup is complete anyway.
+	if err := syncPath(filepath.Dir(path)); err != nil && !cannotSync(err) {
+		return err
+	}
+	return nil
+}
+
+func cannotSync(err error) bool {
+	return errors.Is(err, syscall.EINVAL) || errors.Is(err, errors.ErrUnsupported)
+}
+
+// syncPath writes a file or a directory to disk.
+func syncPath(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return wrap("sync", err)
+	}
+	return wrap("sync "+path, errors.Join(f.Sync(), f.Close()))
 }
 
 // Verify runs PRAGMA integrity_check on a database file.
