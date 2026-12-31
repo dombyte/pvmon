@@ -90,7 +90,7 @@ The core separation is **device** (what pvmon polls) versus **meter** (what pvmo
 
 One block of one device feeds one meter. A second meter with the same `device` and `source` is a validation error.
 
-A `pv` meter MAY name a top-level `pv` meter as `parent` (one level). This is a string (MPPT) inside the PV total of the inverter. The breakdown of the total shows the strings. Pvmon never adds strings to `site/pv`.
+A `pv` meter MAY name a top-level `pv` meter as `parent` (one level). This is a string (MPPT) inside the PV total of the inverter. The breakdown of the total shows the strings. Pvmon never adds strings to `site/pv`. Some profiles split the energy of a string out of the total of another block (`derive: share`). When that total is a meter too, the string MUST name it as `parent`. When the total is itself part of another meter, the string MUST name that meter. Else the configuration is invalid.
 
 **Site quantities.** Pvmon computes site quantities only from meters. It never takes them from a device.
 

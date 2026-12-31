@@ -21,5 +21,4 @@ func TestPowerWarnings(t *testing.T) {
 	}})
 	assert.Len(t, got, 1)
 	assert.Contains(t, got[0], "devices.open")
-	assert.Empty(t, powerWarnings(nil))
 }

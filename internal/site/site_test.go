@@ -129,6 +129,29 @@ func TestSeriesNettingAndOrigins(t *testing.T) {
 	spec.Meters["grid"] = MeterSpec{Device: "wr1", Source: "grid"}
 	delete(spec.Meters, "inv")
 	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1"}
+	_, err := Build(spec)
+	require.ErrorContains(t, err, `meters.pv1.parent: is part of meter "pv": set parent: pv`)
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Adopt: true}
+	adopted, err := Build(spec)
+	require.NoError(t, err, "a string from the UI does not stop the start")
+	assert.Equal(t, "pv", adopted.Meters["pv1"].Parent)
+	require.Len(t, adopted.Warnings, 1)
+	spec.Devices["wr2"] = spec.Devices["wr1"]
+	two := spec.Devices["wr2"]
+	two.Unit = 2
+	spec.Devices["wr2"] = two
+	spec.Meters["ext"] = MeterSpec{Device: "wr2", Source: "pv"}
+	spec.Meters["pv"] = MeterSpec{Device: "wr1", Source: "pv", Parent: "ext"}
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Parent: "ext"}
+	_, err = Build(spec)
+	require.NoError(t, err, "total and string both inside another meter count once")
+	delete(spec.Meters, "ext")
+	delete(spec.Devices, "wr2")
+	assert.Empty(t, (&builder{site: &Site{Meters: map[string]*Meter{
+		"x": {Device: "wr1", Source: "pv", Role: profile.RoleInverter},
+	}}}).countedTotal("wr1", "pv"), "a diagnostic total counts nowhere")
+	spec.Meters["pv"] = MeterSpec{Device: "wr1", Source: "pv"}
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Parent: "pv"}
 	s, err := Build(spec)
 	require.NoError(t, err)
 	keys := map[string]SeriesInfo{}

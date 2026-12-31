@@ -64,6 +64,9 @@ type MeterSpec struct {
 	CapacityWh float64
 	Critical   bool
 	Reverse    bool // the CT or wiring of the meter is the wrong way round
+	// Adopt gives a PV string that misses its parent that parent, with a warning, instead
+	// of refusing it: the UI stored such strings, and refusing would stop the server.
+	Adopt bool
 }
 
 // Site is the effective, validated site model.
@@ -73,6 +76,7 @@ type Site struct {
 	Connections map[string]*Connection // keyed by normalised address
 	Devices     map[string]*Device
 	Meters      map[string]*Meter
+	Warnings    []string // what Build changed in the spec
 }
 
 // Connection is one physical access path shared by its devices.

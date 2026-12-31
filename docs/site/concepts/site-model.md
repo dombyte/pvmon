@@ -54,7 +54,9 @@ Each consumer has a parent: the site or a different meter. pvmon subtracts the c
 from the consumption of its parent. Thus pvmon counts the energy one time.
 
 For the PV strings (MPPT) of an inverter, set the total `pv` meter as their parent. pvmon
-does not add the strings to the PV total.
+does not add the strings to the PV total. When the energy of a string is a share of that
+total, as with Solis, the parent is required. If you set up such a string in the web
+interface without a parent, pvmon sets the parent and gives a warning.
 
 ## Changed meters
 

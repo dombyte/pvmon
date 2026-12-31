@@ -59,6 +59,7 @@ func Build(spec Spec) (*Site, error) {
 		b.addMeter(id, spec.Meters[id])
 	}
 	b.checkHierarchy()
+	b.checkStrings()
 	b.checkGrid()
 	b.link()
 	if len(b.probs) > 0 {
