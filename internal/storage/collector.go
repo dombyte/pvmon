@@ -16,7 +16,7 @@ const maxCover = SlotSeconds
 func (c *collectorStore) EnsureSeries(ctx context.Context, slot int64, defs []SeriesDef,
 ) (map[SeriesKey]int64, error) {
 	out := make(map[SeriesKey]int64, len(defs))
-	tables := []string{"series", "series_source"}
+	tables := []string{"series", "series_source", "counter_state"}
 	err := c.s.write(ctx, DomainCollector, tables, func(tx *sql.Tx) error {
 		for _, d := range defs {
 			id, err := ensureOne(ctx, tx, slot, d)
@@ -33,24 +33,94 @@ func (c *collectorStore) EnsureSeries(ctx context.Context, slot int64, defs []Se
 	return out, err
 }
 
+// ensureOne returns the active series of d. A series keeps the class it was written with:
+// another class starts a new series from slot on, so the past totals stay.
 func ensureOne(ctx context.Context, tx *sql.Tx, slot int64, d SeriesDef) (int64, error) {
-	var id int64
-	err := tx.QueryRowContext(ctx, `SELECT id FROM series WHERE meter_id=? AND channel=?
-		AND active_to IS NULL`, d.Meter, d.Channel).Scan(&id)
-	if err == nil {
-		return id, nil
-	}
-	if !errors.Is(err, sql.ErrNoRows) {
+	cur, err := activeSeries(ctx, tx, d.SeriesKey)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return insertSeries(ctx, tx, slot, d)
+	case err != nil:
 		return 0, fmt.Errorf("storage: find series %s/%s: %w", d.Meter, d.Channel, err)
+	case d.Class.Role == "" || cur.class == d.Class:
+		return cur.id, nil
+	case cur.class.Role == "": // an older release: fill it in
+		return cur.id, setClass(ctx, tx, cur.id, d.Class)
 	}
+	return reclassed(ctx, tx, cur.id, slot, d)
+}
+
+// reclassed starts a new series after the data of series id; without data there is nothing
+// to keep apart. The clock can be behind that data.
+func reclassed(ctx context.Context, tx *sql.Tx, id, slot int64, d SeriesDef) (int64, error) {
+	var last sql.NullInt64
+	err := tx.QueryRowContext(ctx, `SELECT max(slot) FROM (
+		SELECT max(slot) AS slot FROM b15_energy WHERE series_id=?1
+		UNION ALL SELECT max(slot) FROM b15_gauge WHERE series_id=?1)`, id).Scan(&last)
+	if err != nil {
+		return 0, fmt.Errorf("storage: data of %s/%s: %w", d.Meter, d.Channel, err)
+	}
+	if !last.Valid {
+		return id, setClass(ctx, tx, id, d.Class)
+	}
+	return replaceSeries(ctx, tx, id, max(slot, last.Int64+1), d)
+}
+
+type seriesRow struct {
+	id, from int64
+	class    SeriesClass
+}
+
+func activeSeries(ctx context.Context, tx *sql.Tx, key SeriesKey) (seriesRow, error) {
+	var r seriesRow
+	err := tx.QueryRowContext(ctx, `SELECT id, active_from, ifnull(role, ''),
+		ifnull(category, ''), ifnull(nested, 0) FROM series
+		WHERE meter_id=? AND channel=? AND active_to IS NULL`, key.Meter, key.Channel,
+	).Scan(&r.id, &r.from, &r.class.Role, &r.class.Category, &r.class.Nested)
+	return r, err
+}
+
+// replaceSeries closes series id at slot and starts the series of d there.
+func replaceSeries(ctx context.Context, tx *sql.Tx, id, slot int64, d SeriesDef,
+) (int64, error) {
+	if _, err := tx.ExecContext(ctx, `UPDATE series SET active_to=? WHERE id=?`,
+		slot, id); err != nil {
+		return 0, fmt.Errorf("storage: close series %s/%s: %w", d.Meter, d.Channel, err)
+	}
+	next, err := insertSeries(ctx, tx, slot, d)
+	if err != nil {
+		return 0, err
+	}
+	// The counter goes on: without its last reading the energy since then would be lost.
+	if _, err := tx.ExecContext(ctx, `UPDATE counter_state SET series_id=? WHERE series_id=?`,
+		next, id); err != nil {
+		return 0, fmt.Errorf("storage: counter of %s/%s: %w", d.Meter, d.Channel, err)
+	}
+	return next, nil
+}
+
+func insertSeries(ctx context.Context, tx *sql.Tx, slot int64, d SeriesDef) (int64, error) {
 	res, err := tx.ExecContext(ctx, `INSERT INTO series(meter_id, channel, kind, origin, hidden,
-		unit, active_from) VALUES(?,?,?,?,?,?,?)`, d.Meter, d.Channel, d.Kind, d.Origin,
-		boolInt(d.Hidden), d.Unit, slot)
+		unit, active_from) VALUES(?1,?2,?3,?4,?5,?6, max(?7, ifnull((SELECT max(active_from)+1
+		FROM series WHERE meter_id=?1 AND channel=?2), ?7)))`, d.Meter, d.Channel, d.Kind,
+		d.Origin, boolInt(d.Hidden), d.Unit, slot)
 	if err != nil {
 		return 0, fmt.Errorf("storage: create series %s/%s: %w", d.Meter, d.Channel, err)
 	}
-	id, _ = res.LastInsertId() //nolint:errcheck // never fails with SQLite
-	return id, nil
+	id, _ := res.LastInsertId() //nolint:errcheck // never fails with SQLite
+	if d.Class.Role == "" {
+		return id, nil
+	}
+	return id, setClass(ctx, tx, id, d.Class)
+}
+
+func setClass(ctx context.Context, tx *sql.Tx, id int64, c SeriesClass) error {
+	_, err := tx.ExecContext(ctx, `UPDATE series SET role=?, category=?, nested=? WHERE id=?`,
+		c.Role, c.Category, boolInt(c.Nested), id)
+	if err != nil {
+		return fmt.Errorf("storage: class of series %d: %w", id, err)
+	}
+	return nil
 }
 
 // noteSource records the source of a series from slot on, when it differs from the newest.

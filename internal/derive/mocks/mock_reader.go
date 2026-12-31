@@ -183,6 +183,68 @@ func (_c *MockReader_Carry_Call) RunAndReturn(run func(ctx context.Context, ids 
 	return _c
 }
 
+// ClassedSeries provides a mock function for the type MockReader
+func (_mock *MockReader) ClassedSeries(ctx context.Context) ([]storage.StoredSeries, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for ClassedSeries")
+	}
+
+	var r0 []storage.StoredSeries
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]storage.StoredSeries, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []storage.StoredSeries); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]storage.StoredSeries)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockReader_ClassedSeries_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClassedSeries'
+type MockReader_ClassedSeries_Call struct {
+	*mock.Call
+}
+
+// ClassedSeries is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockReader_Expecter) ClassedSeries(ctx any) *MockReader_ClassedSeries_Call {
+	return &MockReader_ClassedSeries_Call{Call: _e.mock.On("ClassedSeries", ctx)}
+}
+
+func (_c *MockReader_ClassedSeries_Call) Run(run func(ctx context.Context)) *MockReader_ClassedSeries_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockReader_ClassedSeries_Call) Return(storedSeriess []storage.StoredSeries, err error) *MockReader_ClassedSeries_Call {
+	_c.Call.Return(storedSeriess, err)
+	return _c
+}
+
+func (_c *MockReader_ClassedSeries_Call) RunAndReturn(run func(ctx context.Context) ([]storage.StoredSeries, error)) *MockReader_ClassedSeries_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // CountSlots provides a mock function for the type MockReader
 func (_mock *MockReader) CountSlots(ctx context.Context, ids []int64, from int64, to int64) (map[int64]storage.SlotCount, error) {
 	ret := _mock.Called(ctx, ids, from, to)

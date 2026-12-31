@@ -31,6 +31,14 @@ type SeriesInfo struct {
 	Origin  int
 	Hidden  bool
 	Unit    string
+	Class
+}
+
+// Class is what a meter counts as in the site totals.
+type Class struct {
+	Role     string
+	Category string // consumers only
+	Nested   bool   // inside another meter: not counted on its own
 }
 
 // Key returns "<meter>/<channel>".
@@ -42,7 +50,11 @@ func (s *Site) Series() []SeriesInfo {
 	var out []SeriesInfo
 	for _, id := range sorted(s.Meters) {
 		m := s.Meters[id]
-		out = append(out, s.meterSeries(m)...)
+		class := Class{Role: m.Role, Category: m.Category, Nested: m.Nested()}
+		for _, si := range s.meterSeries(m) {
+			si.Class = class
+			out = append(out, si)
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
 	return out

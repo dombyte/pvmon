@@ -15,6 +15,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/dombyte/pvmon/internal/auth"
+	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/config"
 	"github.com/dombyte/pvmon/internal/configstore"
 	"github.com/dombyte/pvmon/internal/database"
@@ -197,6 +198,7 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 	if prev != nil {
 		r.forgetDevices(prev, next)
 	}
+	r.retireSeries(s)
 	o := r.o
 	o.Loaded = next
 	logOverrides(s, r.log)
@@ -209,6 +211,39 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 			collectorGrace(s, conn))
 	}
 }
+
+// retireSeries ends the series of what left the configuration; no collector runs here. An
+// empty site is the first start before the setup wizard and ends nothing.
+func (r *runtime) retireSeries(s *site.Site) {
+	var keys []storage.SeriesKey
+	for _, si := range s.Series() {
+		keys = append(keys, storage.SeriesKey{Meter: si.Meter, Channel: si.Channel})
+	}
+	if len(keys) == 0 {
+		return
+	}
+	keys = append(keys, hiddenInputs(s)...)
+	ctx, cancel := context.WithTimeout(context.Background(), retireTimeout)
+	defer cancel()
+	slot := r.o.Clock.Now().Unix() / storage.SlotSeconds
+	if err := r.d.st.Collector().Retire(ctx, slot, keys); err != nil {
+		r.log.Error().Err(err).Msg("removed meters not ended; their past totals can be wrong")
+	}
+}
+
+// hiddenInputs names every block: a collector can read a counter of a block for the shares
+// of a string, also of a block with a meter, and stores it under that name.
+func hiddenInputs(s *site.Site) []storage.SeriesKey {
+	var out []storage.SeriesKey
+	for id, d := range s.Devices {
+		for block := range d.Profile.Blocks {
+			out = append(out, storage.SeriesKey{Meter: collector.HiddenMeter(id, block)})
+		}
+	}
+	return out
+}
+
+const retireTimeout = 10 * time.Second
 
 // minCollectorGrace covers the loop blocked on the database: a flush and a status write,
 // 5 s each, on a slow disk. A restart there drops the buckets in memory.

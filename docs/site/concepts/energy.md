@@ -16,9 +16,16 @@ total values from these intervals.
 
 ## A wrong server clock
 
-A board without a battery clock can start with a wrong time. Until the clock is
-synchronised, pvmon stores the readings and books them later with their true times. This
-takes at most 2 hours. A reboot in this time loses the energy of devices without counters.
+A board without a battery clock can start with a wrong time. On Linux, pvmon then shows the
+readings but does not book them immediately. It does this while the system does not report a
+synchronised clock, and one of these is true:
+
+- The machine started less than 5 minutes ago.
+- The clock is before the last booked reading.
+
+pvmon stores these readings and books them later with their true times, at the latest after
+2 hours. A restart of pvmon keeps them. A reboot of the machine removes them. Counters keep
+their energy, but energy that pvmon calculates from power is lost.
 
 ## Incorrect counter values
 
@@ -49,7 +56,12 @@ takes at most 2 hours. A reboot in this time loses the energy of devices without
 - The day, month, year and lifetime values include this energy.
 - If the outage includes midnight, the days are incomplete and do not include it. The month,
   year or lifetime that contains the complete outage includes it.
+- A `daily_reset` counter loses energy in an outage that includes its reset. The energy
+  between the last reading and the reset is lost. After more than 25 hours, the days between
+  are lost too.
 - For a device without a counter, the data of an outage stays missing.
+- You cannot add lost energy afterwards. Refer to
+  [Correct data](/reference/cli#correct-data).
 
 ## Time
 

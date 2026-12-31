@@ -177,3 +177,83 @@ func (_c *MockCorrectionStore_Preview_Call) RunAndReturn(run func(ctx context.Co
 	_c.Call.Return(run)
 	return _c
 }
+
+// Reclassify provides a mock function for the type MockCorrectionStore
+func (_mock *MockCorrectionStore) Reclassify(ctx context.Context, meter string, class storage.SeriesClass, audit *storage.AuditEntry) ([]storage.StoredSeries, error) {
+	ret := _mock.Called(ctx, meter, class, audit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Reclassify")
+	}
+
+	var r0 []storage.StoredSeries
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, storage.SeriesClass, *storage.AuditEntry) ([]storage.StoredSeries, error)); ok {
+		return returnFunc(ctx, meter, class, audit)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, storage.SeriesClass, *storage.AuditEntry) []storage.StoredSeries); ok {
+		r0 = returnFunc(ctx, meter, class, audit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]storage.StoredSeries)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, storage.SeriesClass, *storage.AuditEntry) error); ok {
+		r1 = returnFunc(ctx, meter, class, audit)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCorrectionStore_Reclassify_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Reclassify'
+type MockCorrectionStore_Reclassify_Call struct {
+	*mock.Call
+}
+
+// Reclassify is a helper method to define mock.On call
+//   - ctx context.Context
+//   - meter string
+//   - class storage.SeriesClass
+//   - audit *storage.AuditEntry
+func (_e *MockCorrectionStore_Expecter) Reclassify(ctx any, meter any, class any, audit any) *MockCorrectionStore_Reclassify_Call {
+	return &MockCorrectionStore_Reclassify_Call{Call: _e.mock.On("Reclassify", ctx, meter, class, audit)}
+}
+
+func (_c *MockCorrectionStore_Reclassify_Call) Run(run func(ctx context.Context, meter string, class storage.SeriesClass, audit *storage.AuditEntry)) *MockCorrectionStore_Reclassify_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 storage.SeriesClass
+		if args[2] != nil {
+			arg2 = args[2].(storage.SeriesClass)
+		}
+		var arg3 *storage.AuditEntry
+		if args[3] != nil {
+			arg3 = args[3].(*storage.AuditEntry)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCorrectionStore_Reclassify_Call) Return(storedSeriess []storage.StoredSeries, err error) *MockCorrectionStore_Reclassify_Call {
+	_c.Call.Return(storedSeriess, err)
+	return _c
+}
+
+func (_c *MockCorrectionStore_Reclassify_Call) RunAndReturn(run func(ctx context.Context, meter string, class storage.SeriesClass, audit *storage.AuditEntry) ([]storage.StoredSeries, error)) *MockCorrectionStore_Reclassify_Call {
+	_c.Call.Return(run)
+	return _c
+}

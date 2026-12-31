@@ -64,6 +64,24 @@ type SeriesDef struct {
 	Hidden bool
 	Unit   string
 	Source string // what the series is read from and how; "" = not recorded
+	Class  SeriesClass
+}
+
+// SeriesClass is what a series counts as in the site totals; Role "" = unknown.
+type SeriesClass struct {
+	Role     string
+	Category string
+	Nested   bool
+}
+
+// StoredSeries is a series with what it counted as and where its data ends.
+type StoredSeries struct {
+	ID int64
+	SeriesKey
+	Class  SeriesClass
+	Closed bool  // replaced by a series of another class
+	Last   int64 // slot of its newest data
+	Until  int64 // slot its meter stopped writing it at, 0 while it is active
 }
 
 // CounterState is the persisted state of one counter input (spec 5.3).
@@ -160,6 +178,9 @@ type StatusEvent struct {
 type CollectorStore interface {
 	EnsureSeries(ctx context.Context, slot int64, defs []SeriesDef) (map[SeriesKey]int64, error)
 	CounterStates(ctx context.Context, ids []int64) (map[int64]CounterState, error)
+	// Retire ends at slot what the configuration no longer has: current names every series
+	// of it.
+	Retire(ctx context.Context, slot int64, current []SeriesKey) error
 	// SeriesID returns the active series of a meter channel, or ErrNotFound.
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
 	Flush(ctx context.Context, b Batch) error
@@ -175,6 +196,8 @@ type ReadStore interface {
 	EnergyBuckets(ctx context.Context, seriesID, from, to int64) ([]EnergyBucket, error)
 	GaugeBuckets(ctx context.Context, seriesID, from, to int64) ([]GaugeBucket, error)
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
+	// ClassedSeries returns the series with a known class and data.
+	ClassedSeries(ctx context.Context) ([]StoredSeries, error)
 	// ActiveFrom returns the slot each series begins at.
 	ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error)
 	// FirstSlot returns the earliest stored slot, without the buckets of an unset clock;
@@ -404,11 +427,14 @@ type ConfigStore interface {
 
 // Errors of a data correction.
 var (
-	ErrNoSeries    = errors.New("storage: no such series")
-	ErrManySeries  = errors.New("storage: the channel has more than one series")
-	ErrSpanCrosses = errors.New("storage: a span of unplaced energy crosses the range edge")
-	ErrCarried     = errors.New("storage: energy before is one carried sum without times")
-	ErrImportedDay = errors.New("storage: a range edge splits an imported day")
+	ErrNoSeries     = errors.New("storage: no such series")
+	ErrManySeries   = errors.New("storage: the channel has more than one series")
+	ErrSpanCrosses  = errors.New("storage: a span of unplaced energy crosses the range edge")
+	ErrCarried      = errors.New("storage: energy before is one carried sum without times")
+	ErrImportedDay  = errors.New("storage: a range edge splits an imported day")
+	ErrGridClass    = errors.New("storage: the grid history keeps its class")
+	ErrMeterChanged = errors.New("storage: a meter of this role was removed or renamed; " +
+		"import before you change meters")
 )
 
 // Correction names a data correction (spec 13). Slots From (included) to To (excluded).
@@ -433,4 +459,8 @@ type ChannelSum struct {
 type CorrectionStore interface {
 	Preview(ctx context.Context, c Correction) ([]ChannelSum, error)
 	Correct(ctx context.Context, c Correction, audit AuditEntry) error
+	// Reclassify returns the series of a meter that count as something else than class, and
+	// with an audit entry gives them that class.
+	Reclassify(ctx context.Context, meter string, class SeriesClass, audit *AuditEntry,
+	) ([]StoredSeries, error)
 }

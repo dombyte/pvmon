@@ -48,12 +48,12 @@ func (r *Reports) slotsByDay(res []derive.Result) (map[string][]report.Slot, err
 		}
 		s := report.Slot{At: at, Values: map[string]float64{}}
 		for _, series := range res {
-			v := series.Values[j]
-			if !v.Complete || v.Value.Value == nil {
+			v, ok := complete(series.Name, series.Values[j], stored(res, j))
+			if !ok {
 				s.Gap = true
 				break
 			}
-			s.Values[r.plan.slot[series.Name]] = *v.Value.Value
+			s.Values[r.plan.slot[series.Name]] = v
 		}
 		date := at.Format(time.DateOnly)
 		out[date] = append(out[date], s)

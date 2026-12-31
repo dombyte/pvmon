@@ -14,6 +14,7 @@ import "time"
 const (
 	KeyPV          = "pv"
 	KeyConsumption = "consumption"
+	KeyHouse       = "house" // consumption without loadpoints, past ones too
 	KeyImport      = "import"
 	KeyExport      = "export"
 	KeyCharge      = "charge"
@@ -41,13 +42,15 @@ type Layout struct {
 	Batteries []Meter
 	// Loadpoints are the consumers directly under the site.
 	Loadpoints []Meter
+	// PastPV and PastBattery: none is configured now, but removed ones have history.
+	PastPV, PastBattery bool
 }
 
 // HasPV reports whether the site has PV.
-func (l Layout) HasPV() bool { return len(l.PV) > 0 }
+func (l Layout) HasPV() bool { return len(l.PV) > 0 || l.PastPV }
 
 // HasBattery reports whether the site has a battery.
-func (l Layout) HasBattery() bool { return len(l.Batteries) > 0 }
+func (l Layout) HasBattery() bool { return len(l.Batteries) > 0 || l.PastBattery }
 
 // coreKeys are the series every summary day needs.
 func (l Layout) coreKeys() []string {

@@ -27,6 +27,7 @@ func TestFutureSpanCountsInLifetime(t *testing.T) {
 			t.Parallel()
 			span := storage.Span{SeriesID: 1, First: Slot(day), Last: Slot(day) + 7, Wh: 500}
 			rd, c := mocks.NewMockReader(t), mocks.NewMockCache(t)
+			rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 			c.EXPECT().CacheGet(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 			c.EXPECT().CacheGen().Return(0)
 			c.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).Return(nil).Maybe()

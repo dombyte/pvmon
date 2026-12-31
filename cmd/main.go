@@ -118,6 +118,7 @@ const usage = `usage: pvmon [serve] [-config path] | version | profile validate 
   import-solis --db solis.db --map map.yaml [-config path] |
   data exclude --series meter/channel --from t --to t [--yes] [-config path] |
   data swap --meter id --from t --to t [--yes] [-config path] |
+  data reclass --meter id [--yes] [-config path] |
   user add|reset-password <name> [--lang de|en] | user list [-config path] |
   token create --name n [--expires 90d] | token list | token revoke <id> [-config path] |
   config validate|export [-config path]`

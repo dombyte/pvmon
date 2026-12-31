@@ -19,17 +19,17 @@ import (
 func TestGaugeCatalogue(t *testing.T) {
 	t.Parallel()
 	cat := GaugeCatalogue(buildSite(t, true, false))
-	assert.Equal(t, []gaugeTerm{{"pv/power", 1}}, cat[GaugeSitePV].Terms)
+	assert.Equal(t, []gaugeTerm{{Series: "pv/power", Weight: 1}}, cat[GaugeSitePV].Terms)
 	assert.Equal(t, "W", cat[GaugeSitePV].Unit)
-	assert.Equal(t, []gaugeTerm{{"battery/soc", 1}}, cat[GaugeSiteSoC].Terms)
+	assert.Equal(t, []gaugeTerm{{Series: "battery/soc", Weight: 1}}, cat[GaugeSiteSoC].Terms)
 	assert.Contains(t, cat, "grid/power")
 	assert.NotContains(t, cat, "pv/energy_out", "energy is no gauge")
 
 	two := GaugeCatalogue(buildSiteWith(t, true, false, map[string]site.MeterSpec{
 		"bat2": {Device: "wr2", Source: "battery", CapacityWh: 30000},
 	}))
-	assert.Equal(t, []gaugeTerm{{"bat2/soc", 0.75}, {"battery/soc", 0.25}}, two[GaugeSiteSoC].Terms)
-	assert.Equal(t, []gaugeTerm{{"bat2/soc", 0.5}, {"battery/soc", 0.5}},
+	assert.Equal(t, []gaugeTerm{{Series: "bat2/soc", Weight: 0.75}, {Series: "battery/soc", Weight: 0.25}}, two[GaugeSiteSoC].Terms)
+	assert.Equal(t, []gaugeTerm{{Series: "bat2/soc", Weight: 0.5}, {Series: "battery/soc", Weight: 0.5}},
 		socTerms([]*site.Meter{{ID: "bat2"}, {ID: "battery", CapacityWh: 1}}))
 
 	none := GaugeCatalogue(buildSite(t, false, false))
@@ -38,7 +38,7 @@ func TestGaugeCatalogue(t *testing.T) {
 
 func TestGaugeCombine(t *testing.T) {
 	t.Parallel()
-	f := GaugeFormula{Terms: []gaugeTerm{{"a", 1}, {"b", 0.5}}}
+	f := GaugeFormula{Terms: []gaugeTerm{{Series: "a", Weight: 1}, {Series: "b", Weight: 0.5}}}
 	got := f.Combine(map[string][]storage.GaugeBucket{
 		"a": {{Slot: 2, Avg: 10, Min: 5, Max: 20, Cover: 900}, {Slot: 1, Avg: 1, Min: 1, Max: 1, Cover: 600}},
 		"b": {{Slot: 1, Avg: 4, Min: 2, Max: 8, Cover: 900}},
@@ -52,9 +52,9 @@ func TestGaugeService(t *testing.T) {
 	loc := berlin(t)
 	s := buildSite(t, true, false)
 	rd := mocks.NewMockReader(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	svc, err := New(s, rd, mocks.NewMockCache(t), clocktest.New(time.Now()), loc)
 	require.NoError(t, err)
-	assert.Contains(t, svc.GaugeNames(), GaugeSitePV)
 	ctx := context.Background()
 	day := time.Date(2026, 11, 19, 0, 0, 0, 0, loc)
 	first := Slot(day)
@@ -113,7 +113,7 @@ func TestGaugeCombineMeterAddedLater(t *testing.T) {
 		{"W", 10, 70}, // a sum counts the new meter as 0 before its start
 		{"%", 40, 70}, // a mean is over the batteries that existed
 	} {
-		f := GaugeFormula{Terms: []gaugeTerm{{"old", 0.25}, {"new", 0.75}}, Unit: tc.unit}
+		f := GaugeFormula{Terms: []gaugeTerm{{Series: "old", Weight: 0.25}, {Series: "new", Weight: 0.75}}, Unit: tc.unit}
 		got := f.Combine(buckets, starts)
 		require.Len(t, got, 2, "slot 3 lacks the new meter after its start")
 		assert.InDelta(t, tc.old, got[0].Avg, 1e-9, tc.unit)

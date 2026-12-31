@@ -81,6 +81,7 @@ func energyDefs(s *site.Site) map[string]storage.SeriesDef {
 		out[si.Key()] = storage.SeriesDef{
 			SeriesKey: storage.SeriesKey{Meter: si.Meter, Channel: si.Channel},
 			Kind:      si.Kind, Origin: si.Origin, Unit: si.Unit,
+			Class: storage.SeriesClass(si.Class),
 		}
 	}
 	return out

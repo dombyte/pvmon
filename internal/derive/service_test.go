@@ -259,8 +259,8 @@ func TestEnergyCaching(t *testing.T) {
 	first := e.day(t, "pv/energy_out", LevelDay, 16, 19)
 
 	keys := []string{
-		"Europe/Berlin|pv/energy_out|day|2026-11-16", "Europe/Berlin|pv/energy_out|day|2026-11-17",
-		"Europe/Berlin|pv/energy_out|day|2026-11-18", "Europe/Berlin|pv/energy_out|day|2026-11-19",
+		"Europe/Berlin|pv/energy_out@1|day|2026-11-16", "Europe/Berlin|pv/energy_out@1|day|2026-11-17",
+		"Europe/Berlin|pv/energy_out@1|day|2026-11-18", "Europe/Berlin|pv/energy_out@1|day|2026-11-19",
 	}
 	got, err := e.st.Derive().CacheGet(ctx, keys)
 	require.NoError(t, err)
@@ -272,6 +272,7 @@ func TestEnergyCaching(t *testing.T) {
 	// a second service answers the closed days from the cache: the reader mock has no
 	// SumEnergyMany expectation, so a call would fail the test
 	rd := mocks.NewMockReader(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	rd.EXPECT().SeriesID(mock.Anything, storage.SeriesKey{Meter: "pv", Channel: "energy_out"}).
 		Return(e.pv, nil)
 	rd.EXPECT().FirstSlot(mock.Anything).Return(e.midnight(2026, 11, 16), true, nil).Maybe()
@@ -318,7 +319,7 @@ func TestEnergyClosedYearCached(t *testing.T) {
 	assert.NotEmpty(t, res[0].Values[0].Missing)
 	got, err := e.st.Derive().CacheGet(context.Background(),
 		[]string{
-			"Europe/Berlin|pv/energy_out|year|2026", "Europe/Berlin|pv/energy_out|month|2026-11",
+			"Europe/Berlin|pv/energy_out@1|year|2026", "Europe/Berlin|pv/energy_out@1|month|2026-11",
 		})
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
@@ -431,6 +432,7 @@ func TestNewAndNames(t *testing.T) {
 	t.Parallel()
 	e := fill(t)
 	rd, cache := mocks.NewMockReader(t), mocks.NewMockCache(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	loc := berlin(t)
 	for name, fn := range map[string]func() (*Service, error){
 		"site":   func() (*Service, error) { return New(nil, rd, cache, e.clock, loc) },
@@ -530,6 +532,7 @@ func TestEnergyReaderErrors(t *testing.T) {
 			t.Parallel()
 			loc := berlin(t)
 			rd, c := mocks.NewMockReader(t), mocks.NewMockCache(t)
+			rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 			c.EXPECT().CacheGen().Return(0).Maybe()
 			tc.setup(rd, c)
 			svc, err := New(buildSite(t, false, false), rd, c,
@@ -551,6 +554,7 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 	t.Parallel()
 	loc := berlin(t)
 	rd, c := mocks.NewMockReader(t), mocks.NewMockCache(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	rd.EXPECT().SeriesID(mock.Anything, storage.SeriesKey{Meter: "pv", Channel: "energy_out"}).
 		Return(7, nil)
 	rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
@@ -573,6 +577,7 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 
 	// ErrNotFound counts as "never stored"
 	rd2 := mocks.NewMockReader(t)
+	rd2.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	rd2.EXPECT().SeriesID(mock.Anything, mock.Anything).Return(0, storage.ErrNotFound)
 	rd2.EXPECT().FirstSlot(mock.Anything).Return(0, false, nil).Maybe()
 	rd2.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything, mock.Anything,

@@ -149,10 +149,7 @@ func targets(ctx context.Context, tx *sql.Tx, cor Correction) ([]target, error) 
 	}
 	out := make([]target, 0, len(swapped()))
 	for _, ch := range swapped() {
-		t, err := resolve(ctx, tx, cor.Meter, ch)
-		if err == nil {
-			err = swappable(cor.Meter, t)
-		}
+		t, err := swapTarget(ctx, tx, cor, ch)
 		if err != nil {
 			return nil, err
 		}
@@ -172,6 +169,44 @@ func swappable(meter string, t target) error {
 		return fmt.Errorf("%w: %s/%s", ErrNoSeries, meter, t.channel)
 	}
 	return nil
+}
+
+// swapTarget is a channel of a swap with its one series in the range.
+func swapTarget(ctx context.Context, tx *sql.Tx, cor Correction, ch string) (target, error) {
+	t, err := resolve(ctx, tx, cor.Meter, ch)
+	if err == nil && len(t.ids) > 1 {
+		var with []int64
+		with, err = inRange(ctx, tx, t.ids, cor)
+		// Without data in the range nothing tells which generation receives the rows of the
+		// other direction: refused. Power only negates what is there.
+		if len(with) > 0 || ch == "power" {
+			t.ids = with
+		}
+	}
+	if err != nil {
+		return t, err
+	}
+	return t, swappable(cor.Meter, t)
+}
+
+// inRange keeps the series with data in the range.
+func inRange(ctx context.Context, tx *sql.Tx, ids []int64, cor Correction) ([]int64, error) {
+	var out []int64
+	for _, id := range ids {
+		var has bool
+		err := tx.QueryRowContext(ctx, `SELECT
+			EXISTS(SELECT 1 FROM b15_energy WHERE series_id=?1 AND slot>=?2 AND slot<?3)
+			OR EXISTS(SELECT 1 FROM b15_gauge WHERE series_id=?1 AND slot>=?2 AND slot<?3)
+			OR EXISTS(SELECT 1 FROM unplaced_energy WHERE series_id=?1 AND last>=?2 AND first<?3)`,
+			id, cor.From, cor.To).Scan(&has)
+		if err != nil {
+			return nil, fmt.Errorf("storage: data of series %d: %w", id, err)
+		}
+		if has {
+			out = append(out, id)
+		}
+	}
+	return out, nil
 }
 
 func resolve(ctx context.Context, tx *sql.Tx, meter, channel string) (target, error) {

@@ -14,7 +14,7 @@ import (
 )
 
 const dataUsage = "data exclude --series meter/channel | data swap --meter id, both with " +
-	"--from t --to t [--yes] [-config path]"
+	"--from t --to t [--yes] [-config path] | data reclass --meter id [--yes] [-config path]"
 
 type dataArgs struct {
 	config string
@@ -84,6 +84,9 @@ func parseSlot(s string, loc *time.Location) (int64, error) {
 // runData implements "pvmon data exclude|swap" (spec 13): stopped server, exclusive lock,
 // a summary, and with --yes a verified backup before the one transaction.
 func runData(e env) (err error) {
+	if len(e.args) > 0 && e.args[0] == "reclass" {
+		return runReclass(e)
+	}
 	loc := app.LocalLocation()
 	a, err := parseData(e, loc)
 	if err != nil {

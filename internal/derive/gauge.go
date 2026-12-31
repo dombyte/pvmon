@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/storage"
@@ -18,20 +17,14 @@ type GaugeResult struct {
 	Points []GaugePoint // slots with data only, oldest first
 }
 
-// GaugeNames returns every name Gauge accepts, sorted.
-func (s *Service) GaugeNames() []string {
-	out := make([]string, 0, len(s.gauges))
-	for n := range s.gauges {
-		out = append(out, n)
-	}
-	sort.Strings(out)
-	return out
-}
-
 // Gauge returns the 15-minute gauges of names for the local days from..to.
 func (s *Service) Gauge(ctx context.Context, names []string, from, to time.Time,
 ) ([]GaugeResult, error) {
-	formulas, err := s.gaugeFormulas(names)
+	past, err := s.past(ctx)
+	if err != nil {
+		return nil, err
+	}
+	formulas, err := s.gaugeFormulas(names, past)
 	if err != nil {
 		return nil, err
 	}
@@ -58,20 +51,13 @@ func (s *Service) Gauge(ctx context.Context, names []string, from, to time.Time,
 	return out, nil
 }
 
-func (s *Service) gaugeFormulas(names []string) ([]GaugeFormula, error) {
-	out := make([]GaugeFormula, len(names))
-	var unknown []string
-	for i, n := range names {
-		f, ok := s.gauges[n]
-		if !ok {
-			unknown = append(unknown, n)
-		}
-		out[i] = f
+func (s *Service) gaugeFormulas(names []string, past []storage.StoredSeries,
+) ([]GaugeFormula, error) {
+	all := s.gauges
+	if len(past) > 0 {
+		all = GaugeCatalogue(s.site, past...)
 	}
-	if len(unknown) > 0 {
-		return nil, &UnknownSeriesError{Names: unknown}
-	}
-	return out, nil
+	return lookup(all, names)
 }
 
 // gaugeStarts is the first slot of each stored series.

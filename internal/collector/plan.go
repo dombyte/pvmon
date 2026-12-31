@@ -85,8 +85,8 @@ type devicePlan struct {
 	reads      string        // what a poll reads and how: a waiting reading of another is no use
 }
 
-// hiddenMeter names the hidden input series of a block that no meter uses.
-func hiddenMeter(device, block string) string { return device + ":" + block }
+// HiddenMeter names the hidden input series of a block that no meter uses.
+func HiddenMeter(device, block string) string { return device + ":" + block }
 
 // buildPlan derives the routing of one device from the site and its profile.
 func buildPlan(s *site.Site, d *site.Device) *devicePlan {
@@ -213,7 +213,7 @@ func planCounter(pl *devicePlan, d *site.Device, cs counterSpec) {
 		reversed: m != nil && m.Reversed, source: counterSource(d, r, c),
 	}
 	if !cs.stored {
-		cp.input = storage.SeriesKey{Meter: hiddenMeter(d.ID, r.block), Channel: r.channel}
+		cp.input = storage.SeriesKey{Meter: HiddenMeter(d.ID, r.block), Channel: r.channel}
 		pl.defs = append(pl.defs, hiddenDef(cp.input))
 	} else {
 		key := storage.SeriesKey{Meter: m.ID, Channel: r.channel}
@@ -382,6 +382,7 @@ func addDefs(pl *devicePlan, s *site.Site, d *site.Device) {
 		pl.defs = append(pl.defs, storage.SeriesDef{
 			SeriesKey: storage.SeriesKey{Meter: si.Meter, Channel: si.Channel},
 			Kind:      si.Kind, Origin: si.Origin, Hidden: si.Hidden, Unit: si.Unit,
+			Class: storage.SeriesClass(si.Class),
 		})
 	}
 }

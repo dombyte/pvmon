@@ -12,6 +12,27 @@ pvmon reads **devices**. It calculates and shows values for **meters**.
 | Channel | A value of a meter with a unit and a sign rule | `power`, `energy_in` |
 | Series | The stored history of a channel or a site quantity | `grid/energy_in` |
 
+## Series keys
+
+The key of a meter series is `<meter ID>/<channel>`. The first part is the meter ID from
+`meters`. It is not the device ID. One device can supply several meters:
+
+```yaml
+devices:
+  wr1:  { address: "tcp://10.0.0.20:502", profile: solis/s6-hybrid }
+  shed: { address: "http://10.0.0.40", profile: opendtu/total }
+
+meters:
+  pv:      { device: wr1, source: pv, label: Roof }
+  battery: { device: wr1, source: battery }
+  grid:    { device: wr1, source: grid }
+  balcony: { device: shed, source: pv }
+```
+
+Here `wr1/energy_out` does not exist. `pv/energy_out` is the generation of the meter `pv`
+only. `site/pv` is the sum of `pv` and `balcony`. pvmon reads and stores only the blocks
+that have a meter.
+
 ## Roles and signs
 
 | Role | A `power` above 0 is | Energy channels | More than one |
@@ -25,6 +46,8 @@ pvmon reads **devices**. It calculates and shows values for **meters**.
 
 The profile sets the signs. The web interface does not change them.
 
+The consumer categories are `wallbox`, `heatpump`, `heater` and `other`.
+
 ## Parent meters
 
 Each consumer has a parent: the site or a different meter. pvmon subtracts the consumer
@@ -33,7 +56,19 @@ from the consumption of its parent. Thus pvmon counts the energy one time.
 For the PV strings (MPPT) of an inverter, set the total `pv` meter as their parent. pvmon
 does not add the strings to the PV total.
 
-The consumer categories are `wallbox`, `heatpump`, `heater` and `other`.
+## Changed meters
+
+Your past totals stay when you remove, rename or change a meter. A new role, category or
+parent counts from the change on. A removed meter counts only in the totals. pvmon does not
+list it. To change the past too, use [`data reclass`](/reference/cli#correct-data).
+
+The overview, the day view and the history show only the quantities of the configured
+meters. For example, if you remove your only battery, these pages no longer show battery
+energy. Reports and the API still show it for the past.
+
+A meter that you remove and add again starts new. pvmon does not count the energy from the
+time between. The day of a change can show as incomplete. Import old data before you remove or
+rename meters. If you do not, `import-solis` can refuse the import.
 
 ## Site quantities
 
@@ -41,7 +76,7 @@ pvmon calculates the site quantities from the meters.
 
 | Quantity | Definition |
 | --- | --- |
-| `site/pv` | Sum of the PV meters that have no parent |
+| `site/pv` | Sum of the PV meters that have no parent, also removed ones |
 | `site/grid_in`, `site/grid_out` | Import and export of the grid meter, after netting |
 | `site/battery_in`, `site/battery_out` | Sum of the batteries |
 | `site/soc` | State of charge of all batteries |

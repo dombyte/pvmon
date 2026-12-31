@@ -433,9 +433,23 @@ The time can start after the base, for example at a daily reset. Pvmon then coun
 
 - A day of a series is complete when all its slots have energy without `gap` (DST: 92, 96 or 100 slots). The day of a site quantity is complete when the day of every contributing meter is complete.
 - A period holds a span when all slots of the span lie in it. Its energy then counts there. A day that holds only a part of a span is incomplete and does not count it. A day that a span covers entirely has no value. The month, year or lifetime that holds the whole span counts it, and stays incomplete through its days. This also applies to a span dated in the future, which a clock that ran ahead stored.
+- Some site quantities subtract or divide meters: consumption, house, the net and the ratios. They need the same days of all their meters. A day or month has no such value when one of its days has no data at all of one meter but data of another one. Years and the lifetime keep the value and are incomplete. The running day does not count for this. The first and last day of a replaced meter do not count for this.
 - A slot of a span (`unplaced`) has no value at bucket level. Charts leave a gap there.
 - Pvmon marks incomplete periods (`n/m days`). It never shows them as 0 kWh. Missing periods stay empty in charts.
 - Estimated contributions propagate. These are the `estimated` flag, integrated meters and shared-counter splits. When any input is estimated, the derived value is ≈.
+
+**Meters that changed.** A stored series keeps what its meter was when pvmon wrote it: role, consumer category and whether the meter had a parent. The site totals of the past count it like that, also after the meter was removed, renamed or changed. A changed role, category or parent counts from the change on. Only totals keep a removed meter: it is not listed, and its own series cannot be requested. Reports and `/api/v1/energy` have such totals. The overview, day view and history of the UI show only the quantities of the configured meters.
+
+- When a configuration is applied, pvmon ends the series of each meter that is not in it. It also forgets their counters. A meter that comes back, or a name that is used again, starts a new series. Pvmon does not count the energy from the time the meter was not configured.
+- The grid has one history, also when another meter or device takes over. The time between the two is missing, not zero.
+- The day of a change can be incomplete, because two series each hold a part of it.
+- A change of category or parent does not hide the history of the meter: its own series includes the former series of the same name and role, also of a removed meter that came back.
+- A removed meter misses the time from its last reading to its removal. Days of that time stay incomplete.
+- A string that only the UI configures, without the required `parent` (section 2), gets that parent with a warning.
+- The PV power of the site includes removed PV meters. The site SoC uses only the batteries that are configured now.
+- A meter that was removed before this information was stored does not count.
+- `pvmon import-solis` stops and writes nothing when another meter of the same role and channel was removed or renamed and has data. Import before you change meters.
+- `pvmon data reclass` (section 13) applies the current settings of a meter to its whole history.
 
 ### 5.5 Live site quantities
 
@@ -566,6 +580,9 @@ CREATE TABLE series (
   unit        TEXT    NOT NULL,
   active_from INTEGER NOT NULL,          -- slot
   active_to   INTEGER,                   -- NULL = active
+  role        TEXT,                      -- what it counts as (5.4); NULL = unknown
+  category    TEXT,                      -- consumers
+  nested      INTEGER,                   -- 1 = inside another meter
   UNIQUE (meter_id, channel, active_from)
 );
 
@@ -629,7 +646,7 @@ CREATE TABLE carry (
 ) WITHOUT ROWID;
 
 CREATE TABLE derived_cache (
-  key TEXT PRIMARY KEY,                  -- 'Europe/Berlin|pv/energy_out|month|2026-10'
+  key TEXT PRIMARY KEY,                  -- 'Europe/Berlin|pv/energy_out@3|month|2026-10' (@ = series id)
   config_rev INTEGER NOT NULL,          -- always 0: a configuration change keeps the rows valid
   value TEXT NOT NULL                    -- JSON: value, complete, estimated, missing_days
 ) WITHOUT ROWID;
@@ -673,7 +690,7 @@ CREATE TABLE audit_log (
 - Pvmon caches only closed periods, at day, month and year level. It builds months from cached days and years from cached months, plus the spans that only the month or year holds (5.4). It computes today, the current month and the current year fresh (the current day has at most 96 rows for each series, plus the cached closed days).
 - A period that ends before the first stored slot has no data and nothing missing. Pvmon answers it without SQL and never caches it.
 - A bucket before 2020 that is not imported comes from a clock that was never set. It does not count as the first stored slot. Its energy stays in the lifetime total, and retention handles it like other old data.
-- A site quantity leaves out a meter for periods before the first data of its series: a meter that is added later counts 0 there and does not hide the older history. Its own series stays empty. The grid meter is always required.
+- A site quantity leaves out a meter for periods before the first data of its series: a meter that is added later counts 0 there and does not hide the older history. Its own series stays empty. The grid meter is always required. A meter that was added within a period and has no data yet counts 0 when another meter has data; its days stay incomplete. A site quantity of meters that did not exist in a period has no value and no missing days there. Reports count it as 0 for PV and battery.
 - A write to a past slot (gap fill, import, data correction) deletes the cache keys of the day, month, year and lifetime that contain it. The deletion happens in the same transaction as the write.
 - The cache keeps a generation that every invalidation bumps. A cache write is dropped when its computation started under an older generation. A value that was computed before a past-slot write is therefore not stored after it.
 - A row is the sum of one stored series; site formulas apply after the cache. A configuration change therefore keeps the rows valid.
@@ -1349,12 +1366,13 @@ All commands use the same configuration and the same database. Some commands are
 | `pvmon import-solis --db path --map file` | import solis history before the own data of pvmon (section 7.8) | stopped |
 | `pvmon data exclude --series meter/channel --from t --to t` | delete stored data of one series (gap) | stopped |
 | `pvmon data swap --meter m --from t --to t` | swap `energy_in`/`energy_out` and invert the power (reversed CT) | stopped |
+| `pvmon data reclass --meter m` | count the whole history of a meter with its current role, category and parent (5.4); not for the grid | stopped |
 
 In this document, "solis" means an earlier monitoring application for Solis inverters. Section 17 explains what pvmon takes over from it.
 
 `user add` and `user reset-password` read the password from the first line of stdin. Example: `printf '%s\n' "$PW" | pvmon user add admin`. These commands check the password policy before the backup. `token create` prints the token once on stdout.
 
-Data correction commands print a before/after summary. They need `--yes` to write. They drop the derived cache and write an audit entry. Exit codes: 0 success, 1 failure, 2 usage error.
+Data correction commands need `--yes` to write and write an audit entry. `data exclude` and `data swap` print a before/after summary and drop the derived cache. `data reclass` prints the class changes and keeps the cache. Exit codes: 0 success, 1 failure, 2 usage error.
 
 `--from` is included and `--to` is not. Both are a local date or a local time on a quarter hour (`2026-03-01`, `2026-03-01T14:15`). An outage span that crosses the edge of the range:
 

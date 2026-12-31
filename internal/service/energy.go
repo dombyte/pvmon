@@ -34,6 +34,7 @@ type EnergyDeriver interface {
 	Energy(ctx context.Context, names []string, level derive.Level, from, to time.Time,
 	) ([]derive.Result, error)
 	Names() []string
+	PastQuantities(ctx context.Context) ([]string, error)
 }
 
 // EnergyModel is the body of GET /api/v1/energy (spec 9.1).

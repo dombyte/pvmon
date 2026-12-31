@@ -88,6 +88,7 @@ func TestOverviewConnectionLevelsAndErrors(t *testing.T) {
 func TestReportWithoutCountersAndData(t *testing.T) {
 	t.Parallel()
 	d := mocks.NewMockEnergyDeriver(t)
+	d.EXPECT().PastQuantities(mock.Anything).Return(nil, nil).Maybe()
 	d.EXPECT().Names().Return([]string{"site/consumption", "site/grid_in"})
 	d.EXPECT().Energy(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything).RunAndReturn(func(_ context.Context, _ []string, l derive.Level,
