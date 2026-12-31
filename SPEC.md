@@ -669,7 +669,7 @@ CREATE TABLE audit_log (
 
 ### 7.4 Retention
 
-`storage.retention` deletes whole local days from buckets, spans, status events, audit log and cache. An hourly job applies it, one month in each transaction. Before it deletes, pvmon adds the purged energy of each stored series to `carry`, in the same transaction. Lifetime totals therefore stay app-lifetime. Site quantities need no carry: their formulas apply after the totals of the series. A span that reaches past the cutoff stays. The newest status change of each register before the cutoff stays. `meta.purged_before` records the boundary.
+`storage.retention` deletes whole local days from buckets, spans, status events, audit log and cache. An hourly job applies it, one month in each transaction. Before it deletes, pvmon adds the purged energy of each stored series to `carry`, in the same transaction. Lifetime totals therefore stay app-lifetime. Site quantities need no carry: their formulas apply after the totals of the series. A span that reaches past the cutoff stays. Pvmon deletes only when there is data from yesterday and from about a month ago (37 to 23 days back). A clock that jumped ahead has neither, so it deletes nothing. The newest status change of each register before the cutoff stays. `meta.purged_before` records the boundary.
 
 - The job deletes nothing when no bucket of yesterday exists. A clock that jumps ahead therefore does not delete data before the next local midnight.
 - When more than one day is due, the job makes a verified backup first.

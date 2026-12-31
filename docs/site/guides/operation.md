@@ -44,7 +44,8 @@ Do not delete the current database before the restored database operates correct
 ## Retention
 
 ::: warning
-pvmon deletes data that is older than `storage.retention`. You cannot get it back. Before
+pvmon deletes data that is older than `storage.retention`. You cannot get it back. It
+deletes only when it also has data from yesterday and from about a month ago. Before
 you update from an earlier version, examine this setting.
 :::
 

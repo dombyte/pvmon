@@ -182,17 +182,30 @@ func TestRetentionNeedsRecentData(t *testing.T) {
 	assert.Zero(t, e.backups)
 }
 
+// A clock far ahead writes "yesterday" after one day, but nothing a month before it.
+func TestRetentionNeedsAMonthOfHistory(t *testing.T) {
+	t.Parallel()
+	e := newRetentionEnv(t)
+	e.flush(t, storage.Batch{Energy: []storage.EnergyBucket{
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(-2, 0, 0)), Wh: 1},
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(0, 0, -1)), Wh: 1},
+	}})
+	e.job.tick(context.Background())
+	assert.Equal(t, 2, e.rows(`SELECT count(*) FROM b15_energy`))
+}
+
 // The purge deletes the buckets of an unset clock too, so they ask for the backup before.
 func TestRetentionBacksUpUnsetClockRows(t *testing.T) {
 	t.Parallel()
 	e := newRetentionEnv(t)
 	e.flush(t, storage.Batch{Energy: []storage.EnergyBucket{
 		{SeriesID: e.id("pv", "energy_out"), Slot: 1, Wh: 5},
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(0, 0, -30)), Wh: 0},
 		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(0, 0, -1)), Wh: 1},
 	}})
 	e.job.tick(context.Background())
 	assert.Equal(t, 1, e.backups)
-	assert.Equal(t, 1, e.rows(`SELECT count(*) FROM b15_energy`))
+	assert.Equal(t, 2, e.rows(`SELECT count(*) FROM b15_energy`))
 	assert.InDelta(t, 6, *e.lifetime(t)["pv/energy_out"], 1e-9)
 }
 

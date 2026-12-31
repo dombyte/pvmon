@@ -73,14 +73,22 @@ func (j *dailyJob) purge(ctx context.Context, l *Loaded, now time.Time) error {
 }
 
 // oldest returns the time of the first stored bucket. ok is false without data, and
-// without data from yesterday: a clock that jumped ahead must not delete everything.
+// unless there is data from yesterday and from about a month ago: a clock that jumped
+// ahead must not delete everything, also when it stayed wrong for some days.
 func (j *dailyJob) oldest(ctx context.Context, now time.Time) (time.Time, bool, error) {
 	today := util.Midnight(now, j.loc)
 	yesterday := util.Midnight(today.Add(-time.Hour), j.loc)
-	fresh, err := j.st.Retention().HasData(ctx, yesterday.Unix()/storage.SlotSeconds,
-		today.Unix()/storage.SlotSeconds)
-	if err != nil || !fresh {
-		return time.Time{}, false, err
+	// Two weeks around "a month ago", so that an outage does not stop the purge for long.
+	const monthFrom, monthTo = -37, -23
+	for _, w := range [][2]time.Time{
+		{yesterday, today},
+		{today.AddDate(0, 0, monthFrom), today.AddDate(0, 0, monthTo)},
+	} {
+		found, err := j.st.Retention().HasData(ctx, w[0].Unix()/storage.SlotSeconds,
+			w[1].Unix()/storage.SlotSeconds)
+		if err != nil || !found {
+			return time.Time{}, false, err
+		}
 	}
 	slot, ok, err := j.st.Retention().OldestSlot(ctx)
 	return time.Unix(slot*storage.SlotSeconds, 0).In(j.loc), ok, err
