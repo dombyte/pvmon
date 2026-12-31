@@ -61,6 +61,18 @@ func (p *Profile) channelValue(c Channel, raw Raw) Value {
 	if c.Invert {
 		n = -n
 	}
+	return p.bounded(c.Unit, n)
+}
+
+// spikeFactor is how far above max_power a power reading may be: beyond it, it is a bad
+// reading. App netting and integration would store it as energy.
+const spikeFactor = 10
+
+// bounded is finite(n), and a missing value for an impossible power.
+func (p *Profile) bounded(unit string, n float64) Value {
+	if p.MaxPower > 0 && powerUnits()[unit] > 0 && math.Abs(n) > spikeFactor*p.MaxPower {
+		return Value{}
+	}
 	return finite(n)
 }
 
@@ -118,7 +130,7 @@ func (p *Profile) productValue(c Channel, raw Raw) Value {
 	if c.Invert {
 		n = -n
 	}
-	return finite(n)
+	return p.bounded(c.Unit, n)
 }
 
 func (p *Profile) rawChannel(c Channel, raw Raw) (Value, error) {
