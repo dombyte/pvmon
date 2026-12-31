@@ -41,8 +41,18 @@ type Clock interface {
 	// Uptime is the time the process has run, more than 0. A step of the wall clock does
 	// not change it.
 	Uptime() time.Duration
+	// Machine tells what the machine knows about its time.
+	Machine() Machine
 	NewTimer(d time.Duration) Timer
 	NewTicker(d time.Duration) Ticker
+}
+
+// Machine is the time knowledge of the machine.
+type Machine struct {
+	Boot string        // changes with every boot; "" when unknown
+	Up   time.Duration // time since the boot, suspend included; not changed by clock steps
+	// Synced reports that the kernel says its clock is synchronised.
+	Synced bool
 }
 
 // Timer mirrors time.Timer behind an interface.
@@ -59,14 +69,28 @@ type Ticker interface {
 	Reset(d time.Duration)
 }
 
-type realClock struct{ start time.Time }
+type realClock struct {
+	start time.Time
+	boot  string // read once: it does not change while pvmon runs
+}
 
 // NewRealClock returns the Clock backed by the system time.
-func NewRealClock() Clock { return realClock{start: time.Now()} }
+func NewRealClock() Clock { return realClock{start: time.Now(), boot: readBootID()} }
 
 func (realClock) Now() time.Time { return time.Now() }
 
 func (r realClock) Uptime() time.Duration { return time.Since(r.start) }
+
+func (r realClock) Machine() Machine { return r.complete(readMachine()) }
+
+// complete adds what the kernel did not tell.
+func (r realClock) complete(m Machine) Machine {
+	m.Boot = r.boot
+	if m.Up == 0 {
+		m.Up = r.Uptime()
+	}
+	return m
+}
 
 func (realClock) NewTimer(d time.Duration) Timer { return realTimer{time.NewTimer(d)} }
 

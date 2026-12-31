@@ -50,6 +50,10 @@ type deviceRun struct {
 	answered time.Time     // last successful fetch of this run, booked or not (lastOK: booked)
 	heard    time.Duration // uptime of the last successful poll of this run, 0 = none
 	failed   bool
+	// waiting is the oldest reading that waits for a confirmed clock; nil: none does.
+	waiting  *storage.PendingPoll
+	replayed int64 // ID up to which waiting readings are booked
+	unstored bool  // the last waiting reading could not be stored: it is lost
 	next     time.Time
 	state    string
 }
@@ -172,7 +176,7 @@ func (r *deviceRun) restoreCounter(cp counterPlan, st storage.CounterState,
 	if st.Raw != nil {
 		rs.base, rs.at, rs.seen = st.Raw, time.UnixMilli(st.At), time.UnixMilli(st.Seen)
 		// The last read, not the last change: a coarse counter may not move for hours.
-		r.lastOK = maxTime(r.lastOK, maxTime(rs.at, rs.seen))
+		r.lastOK = maxTime(r.lastOK, lastRead(st))
 		c.read = rs.seen
 		if np := r.plan.netting; np != nil && np.imp == cp.ref {
 			r.netAt = rs.seen // a daily base is older: it dates from its last change
@@ -393,4 +397,13 @@ func flagsOf(d Delta) int {
 		f |= storage.FlagGap
 	}
 	return f
+}
+
+// lastRead is when a stored counter was read last. Its base can be newer: it keeps the time
+// of a clock that ran ahead for as long as the counter does not move.
+func lastRead(st storage.CounterState) time.Time {
+	if st.Seen == 0 {
+		return time.UnixMilli(st.At)
+	}
+	return time.UnixMilli(st.Seen)
 }

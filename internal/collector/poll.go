@@ -17,7 +17,8 @@ func (c *Collector) poll(ctx context.Context, r *deviceRun) (pollResult, error) 
 	budget := max(r.dev.Interval-pollBudgetMargin, pollBudgetMargin)
 	pctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
-	start := c.d.Clock.Now()
+	// Read before the request: a sync during it must not vouch for the old poll time.
+	start, m := c.d.Clock.Now(), c.d.Clock.Machine()
 	sample, err := r.src.Fetch(pctx)
 	var raw profile.Raw
 	if err == nil {
@@ -28,34 +29,21 @@ func (c *Collector) poll(ctx context.Context, r *deviceRun) (pollResult, error) 
 		At: start, Took: c.d.Clock.Now().Sub(start), OK: err == nil,
 	})
 	if err != nil {
+		// Waiting readings must not wait for the device: it can sleep until morning.
+		res, _ := c.release(ctx, r, start, m)
 		r.failed = true
-		return pollResult{}, err
+		return res, err
 	}
 	r.answered = sample.At
-	if c.holding(r) {
-		c.publishLive(r, decodeAll(r.dev.Profile.Profile, r.plan.needs, raw), sample.At)
-		r.failed = false
-		return pollResult{statusEvents: r.statusChanges(raw, sample.At)}, nil
-	}
-	return c.process(r, raw, sample.At), nil
-}
-
-// holding reports whether the energy readings of r are only shown, not booked. Right after
-// a start the server clock can still be wrong (no battery clock, time not yet set). The
-// counters keep the energy: the first booking is as after a longer stop. A device with
-// energy from power (netting, integration, no counter) is booked at once, or that energy
-// would be lost.
-func (c *Collector) holding(r *deviceRun) bool {
-	p := r.plan
-	return len(p.counters) > 0 && len(p.integrates) == 0 && p.netting == nil &&
-		c.d.Clock.Uptime() < c.s.BookAfter
+	now := polled{raw, decodeAll(r.dev.Profile.Profile, r.plan.needs, raw), sample.At}
+	c.publishLive(r, now.vals, now.at)
+	return c.confirmed(ctx, r, now, m), nil
 }
 
 // process books one successful poll.
-func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollResult {
+func (c *Collector) process(r *deviceRun, p polled, up time.Duration) pollResult {
 	res := pollResult{}
-	vals := decodeAll(r.dev.Profile.Profile, r.plan.needs, raw)
-	up := c.d.Clock.Uptime()
+	vals, at := p.vals, p.at
 	r.catchUp(at, up)
 	gap := r.isGap(at)
 	r.hear(up)
@@ -88,8 +76,7 @@ func (c *Collector) process(r *deviceRun, raw profile.Raw, at time.Time) pollRes
 	r.bookIntegrations(b)
 	r.bookNetting(b)
 	r.bookGauges(b)
-	c.publishLive(r, vals, at)
-	res.statusEvents = r.statusChanges(raw, at)
+	res.statusEvents = r.statusChanges(p.raw, at)
 	r.lastOK, r.failed = at, false
 	return res
 }

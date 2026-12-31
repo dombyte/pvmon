@@ -37,9 +37,8 @@ func olderDB(t *testing.T) *app.Loaded {
 	require.NoError(t, err)
 	require.NoError(t, database.Migrate(ctx, db, nil, time.Unix(0, 0)))
 	setSchema(t, db, database.LatestVersion()-1)
-	// What 0008 creates.
-	_, err = db.ExecContext(ctx, `DROP TABLE series_source;
-		ALTER TABLE counter_state DROP COLUMN source`)
+	// What 0009 creates.
+	_, err = db.ExecContext(ctx, `DROP TABLE pending_poll`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 	return loadWithDB(t, path)

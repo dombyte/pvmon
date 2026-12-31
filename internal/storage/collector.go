@@ -137,6 +137,9 @@ const progressRows = 1000
 // added to stored buckets, gauges are merged by covered seconds (spec 5.1, 5.3).
 func (c *collectorStore) Flush(ctx context.Context, b Batch) error {
 	tables := []string{"b15_gauge", "b15_energy", "unplaced_energy", "counter_state"}
+	if len(b.Replayed) > 0 {
+		tables = append(tables, "pending_poll")
+	}
 	return c.s.write(ctx, DomainCollector, tables, func(tx *sql.Tx) error {
 		slots, err := writeBuckets(ctx, tx, b)
 		if err != nil {
@@ -147,6 +150,9 @@ func (c *collectorStore) Flush(ctx context.Context, b Batch) error {
 			return err
 		}
 		if err := saveCounters(ctx, tx, b.Counters); err != nil {
+			return err
+		}
+		if err := dropReplayed(ctx, tx, b.Replayed); err != nil {
 			return err
 		}
 		return c.s.invalidate(ctx, tx, slots, b.TodayStart)

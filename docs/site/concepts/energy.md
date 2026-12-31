@@ -14,6 +14,12 @@ total values from these intervals.
 | `daily_reset` | a counter that the device resets each day | the difference, and the new value after a reset |
 | `none` | power only | power × time between two good polls |
 
+## A wrong server clock
+
+A board without a battery clock can start with a wrong time. Until the clock is
+synchronised, pvmon stores the readings and books them later with their true times. This
+takes at most 2 hours. A reboot in this time loses the energy of devices without counters.
+
 ## Incorrect counter values
 
 - After an outage, pvmon books the next counter step only when the reading after it

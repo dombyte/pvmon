@@ -47,7 +47,7 @@ func domainTables() map[Domain][]string {
 		DomainCollector: {
 			"series", "series_source", "b15_gauge", "b15_energy", "unplaced_energy",
 			"counter_state",
-			"status_event",
+			"status_event", "pending_poll",
 		},
 		DomainDerive: {"derived_cache"},
 		DomainRetention: {

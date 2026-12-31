@@ -57,7 +57,8 @@ type Settings struct {
 	Connection string            // connection address key
 	Sources    map[string]Source // per device ID
 	Location   *time.Location    // site time zone (TZ)
-	// BookAfter is the process uptime before which devices with counters are not booked.
+	// BookAfter is the process uptime before which readings wait, unless the kernel says
+	// that its clock is synchronised.
 	BookAfter time.Duration
 }
 
@@ -153,6 +154,9 @@ func (c *Collector) setup(ctx context.Context) error {
 			states: states, loc: c.s.Location, rollover: rollover(dev),
 		})
 		r.seedStatus(last)
+		if err := c.resume(ctx, r); err != nil {
+			return fmt.Errorf("collector: %s: %w", id, err)
+		}
 		r.next, r.state = now, ""
 		c.devs = append(c.devs, r)
 	}
@@ -399,14 +403,15 @@ func (c *Collector) logState(r *deviceRun, err error) {
 }
 
 // updateState is Recovering while a device does not answer or the database refuses the
-// buckets: they are only in memory then, so /health must not report ok.
+// buckets (they are only in memory then) or a waiting reading: /health must not report ok.
 func (c *Collector) updateState() {
 	state := health.Healthy
 	if c.unwritten {
 		state = health.Recovering
 	}
 	for _, r := range c.devs {
-		if r.state != health.DeviceOnline && r.state != health.DeviceStale {
+		online := r.state == health.DeviceOnline || r.state == health.DeviceStale
+		if !online || r.unstored {
 			state = health.Recovering
 		}
 	}

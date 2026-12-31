@@ -3,12 +3,12 @@ package collector
 import "time"
 
 // catchUp moves every instant that was taken with a clock that was behind up to the true
-// time of the previous poll, which the uptime tells. The correction of the clock is no time
-// in which energy flowed or was missed (spec 5.2). The uptime stops during a suspend, which
-// therefore looks the same: the counters keep its energy, and it is booked at this poll.
+// time of the previous poll, which the time since the boot tells. The correction of the
+// clock is no time in which energy flowed or was missed (spec 5.2). A suspend counts in
+// that time: it is a time without a reading.
 //
-// shortcut: the times are only those of this run; a restart between the boot with a wrong
-// clock and its correction still books over the recorded history.
+// shortcut: this only covers a clock that pvmon already trusted (see wait.go), and only
+// the times of this run: after a restart, what it booked with that clock stays.
 func (r *deviceRun) catchUp(at time.Time, up time.Duration) {
 	if r.heard == 0 {
 		return

@@ -192,7 +192,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 | Writer | May write | Through |
 | --- | --- | --- |
-| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series), `series_source` | collector store interface, `livecache` |
+| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series), `series_source`, `pending_poll` | collector store interface, `livecache` |
 | derive service | `derived_cache` | derive store interface |
 | retention job | purges of `b15_*`, `unplaced_energy`, `status_event`, `audit_log`, `derived_cache`; `carry`; `meta` | retention store interface |
 | config service | `config_*`, `audit_log` | config store interface |
@@ -548,5 +548,6 @@ Known limits. These are accepted:
 ### 12.3 Deviations
 
 - Section 9, no network, real clock or sleeps: `TestReportsGetMoreTime` in `internal/http/server` uses all three. The time limits of `net/http` take no injected clock.
+- Section 9, no real clock: `TestRealClockMachine` in `internal/util` reads the machine clock. Only the real clock has this code.
 
 A MUST deviation in this file is valid only when this section lists it. When the code and this document disagree, fix one of them in the same change.

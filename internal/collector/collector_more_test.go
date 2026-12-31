@@ -503,6 +503,7 @@ func TestStartFailsWhenStoreFails(t *testing.T) {
 func mockStore(t *testing.T) *storagemocks.MockCollectorStore {
 	t.Helper()
 	st := storagemocks.NewMockCollectorStore(t)
+	st.EXPECT().Pending(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 	st.EXPECT().EnsureSeries(mock.Anything, mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, _ int64, defs []storage.SeriesDef) (map[storage.SeriesKey]int64,
 			error,
@@ -516,7 +517,7 @@ func mockStore(t *testing.T) *storagemocks.MockCollectorStore {
 	st.EXPECT().CounterStates(mock.Anything, mock.Anything).
 		Return(map[int64]storage.CounterState{}, nil)
 	st.EXPECT().SeriesID(mock.Anything, mock.Anything).
-		Return(int64(0), storage.ErrNotFound)
+		Return(int64(0), storage.ErrNotFound).Maybe()
 	st.EXPECT().LastStatus(mock.Anything, mock.Anything).
 		Return(map[string]storage.StatusEvent{}, nil)
 	return st
@@ -685,4 +686,27 @@ func TestStatusStoresOnlyChanges(t *testing.T) {
 		storage.ConnectionOnline, storage.ConnectionStopped,
 		storage.ConnectionOnline, storage.ConnectionStopped,
 	}, codes[storage.ConnectionRegister])
+}
+
+// A waiting reading that cannot be stored is lost, and health says so.
+func TestUnstoredWaitingReadingIsRecovering(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	e.clock.SetSynced(false)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return map[int]uint16{100: 1, 101: 2300}, nil
+	}}
+	st := mockStore(t)
+	st.EXPECT().AddStatus(mock.Anything, mock.Anything).Return(nil).Maybe()
+	st.EXPECT().AddPending(mock.Anything, mock.Anything).Return(errors.New("disk full"))
+	c, err := collector.New(collector.Settings{
+		Site: s, Connection: onlyConnection(s), Location: berlin,
+		Sources: map[string]collector.Source{"d1": src}, BookAfter: time.Hour,
+	}, e.deps(t, st, quietReporter(t)))
+	require.NoError(t, err)
+	require.NoError(t, c.Start(context.Background()))
+	e.runUntil(moreStart.Add(time.Minute), pollInterval)
+	assert.Equal(t, health.Recovering, c.State())
+	require.NoError(t, c.Stop())
 }

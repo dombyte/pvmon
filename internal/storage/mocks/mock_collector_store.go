@@ -47,6 +47,63 @@ func (_m *MockCollectorStore) EXPECT() *MockCollectorStore_Expecter {
 	return &MockCollectorStore_Expecter{mock: &_m.Mock}
 }
 
+// AddPending provides a mock function for the type MockCollectorStore
+func (_mock *MockCollectorStore) AddPending(ctx context.Context, p storage.PendingPoll) error {
+	ret := _mock.Called(ctx, p)
+
+	if len(ret) == 0 {
+		panic("no return value specified for AddPending")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, storage.PendingPoll) error); ok {
+		r0 = returnFunc(ctx, p)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockCollectorStore_AddPending_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddPending'
+type MockCollectorStore_AddPending_Call struct {
+	*mock.Call
+}
+
+// AddPending is a helper method to define mock.On call
+//   - ctx context.Context
+//   - p storage.PendingPoll
+func (_e *MockCollectorStore_Expecter) AddPending(ctx any, p any) *MockCollectorStore_AddPending_Call {
+	return &MockCollectorStore_AddPending_Call{Call: _e.mock.On("AddPending", ctx, p)}
+}
+
+func (_c *MockCollectorStore_AddPending_Call) Run(run func(ctx context.Context, p storage.PendingPoll)) *MockCollectorStore_AddPending_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 storage.PendingPoll
+		if args[1] != nil {
+			arg1 = args[1].(storage.PendingPoll)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCollectorStore_AddPending_Call) Return(err error) *MockCollectorStore_AddPending_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockCollectorStore_AddPending_Call) RunAndReturn(run func(ctx context.Context, p storage.PendingPoll) error) *MockCollectorStore_AddPending_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // AddStatus provides a mock function for the type MockCollectorStore
 func (_mock *MockCollectorStore) AddStatus(ctx context.Context, events []storage.StatusEvent) error {
 	ret := _mock.Called(ctx, events)
@@ -367,6 +424,74 @@ func (_c *MockCollectorStore_LastStatus_Call) Return(stringToStatusEvent map[str
 }
 
 func (_c *MockCollectorStore_LastStatus_Call) RunAndReturn(run func(ctx context.Context, device string) (map[string]storage.StatusEvent, error)) *MockCollectorStore_LastStatus_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Pending provides a mock function for the type MockCollectorStore
+func (_mock *MockCollectorStore) Pending(ctx context.Context, device string) ([]storage.PendingPoll, error) {
+	ret := _mock.Called(ctx, device)
+
+	if len(ret) == 0 {
+		panic("no return value specified for Pending")
+	}
+
+	var r0 []storage.PendingPoll
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) ([]storage.PendingPoll, error)); ok {
+		return returnFunc(ctx, device)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string) []storage.PendingPoll); ok {
+		r0 = returnFunc(ctx, device)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]storage.PendingPoll)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string) error); ok {
+		r1 = returnFunc(ctx, device)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockCollectorStore_Pending_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Pending'
+type MockCollectorStore_Pending_Call struct {
+	*mock.Call
+}
+
+// Pending is a helper method to define mock.On call
+//   - ctx context.Context
+//   - device string
+func (_e *MockCollectorStore_Expecter) Pending(ctx any, device any) *MockCollectorStore_Pending_Call {
+	return &MockCollectorStore_Pending_Call{Call: _e.mock.On("Pending", ctx, device)}
+}
+
+func (_c *MockCollectorStore_Pending_Call) Run(run func(ctx context.Context, device string)) *MockCollectorStore_Pending_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockCollectorStore_Pending_Call) Return(pendingPolls []storage.PendingPoll, err error) *MockCollectorStore_Pending_Call {
+	_c.Call.Return(pendingPolls, err)
+	return _c
+}
+
+func (_c *MockCollectorStore_Pending_Call) RunAndReturn(run func(ctx context.Context, device string) ([]storage.PendingPoll, error)) *MockCollectorStore_Pending_Call {
 	_c.Call.Return(run)
 	return _c
 }

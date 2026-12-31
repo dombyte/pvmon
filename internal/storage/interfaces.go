@@ -115,6 +115,25 @@ type Batch struct {
 	// TodayStart is the first slot of the current local day; writes to earlier slots
 	// invalidate the derived cache of their periods in the same transaction.
 	TodayStart int64
+	// Replayed removes the waiting readings that this batch books.
+	Replayed []Replayed
+}
+
+// PendingPoll is a reading that waits until the server clock is confirmed (spec 5.2).
+type PendingPoll struct {
+	ID     int64
+	Device string
+	Boot   string // boot of the machine it was taken in
+	Up     int64  // ms since that boot
+	At     int64  // unix ms of the unconfirmed clock
+	Source string // what was read and how; another one cannot decode Raw
+	Raw    []byte
+}
+
+// Replayed names the waiting readings of a device up to and including ID UpTo.
+type Replayed struct {
+	Device string
+	UpTo   int64
 }
 
 // ConnectionRegister is the status register that holds the connection of a device; it
@@ -144,6 +163,9 @@ type CollectorStore interface {
 	// SeriesID returns the active series of a meter channel, or ErrNotFound.
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
 	Flush(ctx context.Context, b Batch) error
+	AddPending(ctx context.Context, p PendingPoll) error
+	// Pending returns the waiting readings of a device, oldest first.
+	Pending(ctx context.Context, device string) ([]PendingPoll, error)
 	AddStatus(ctx context.Context, events []StatusEvent) error
 	LastStatus(ctx context.Context, device string) (map[string]StatusEvent, error)
 }

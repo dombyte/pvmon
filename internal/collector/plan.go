@@ -82,6 +82,7 @@ type devicePlan struct {
 	live       []livePlan
 	defs       []storage.SeriesDef
 	needs      profile.Needs // channels decoded per poll: configured blocks + dependencies
+	reads      string        // what a poll reads and how: a waiting reading of another is no use
 }
 
 // hiddenMeter names the hidden input series of a block that no meter uses.
@@ -109,7 +110,17 @@ func buildPlan(s *site.Site, d *site.Device) *devicePlan {
 		planGrid(pl, d, m)
 	}
 	addSources(pl, s, d)
+	pl.reads = reads(pl, d)
 	return pl
+}
+
+func reads(pl *devicePlan, d *site.Device) string {
+	parts := []any{d.Profile.ID, d.Profile.Version, d.Unit}
+	for _, c := range pl.counters {
+		parts = append(parts, c.source)
+	}
+	b, _ := json.Marshal(parts) //nolint:errcheck // strings and numbers always marshal
+	return string(b)
 }
 
 // planGrid adds what only the grid meter needs.

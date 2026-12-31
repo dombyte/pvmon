@@ -350,11 +350,16 @@ Pvmon balances energy **for each meter** from its own counters. It then sums the
 - Buckets are slots of 900 s in UTC (`slot = unix_seconds / 900`). Pvmon forms local days, months and years only when it reads, with the `TZ` of the site. Every real time zone offset is a multiple of 15 min. Slots therefore never cross local boundaries. DST days have 92 or 100 slots.
 - All timestamps come from the server clock, never from devices.
 - A clock jump of more than 5 min (NTP correction) closes the open bucket. Pvmon logs it once. The next poll is a gap poll.
-- When the clock moved forward more than 5 min further than the machine uptime since the last poll of a device, the clock was behind. Pvmon then takes the times of that poll from the uptime before it books, so the correction marks no gap and no span. The uptime stops while the server is suspended, so a suspend looks the same: its energy goes into the slot of the next poll. A step that `max_power` cannot explain in 25 h is dropped.
+- When the clock moved forward more than 5 min further than the machine uptime since the last poll of a device, the clock was behind. Pvmon then takes the times of that poll from the uptime before it books, so the correction marks no gap and no span. On Linux the uptime is the time since the machine booted and includes a suspend: a suspend is a time without a reading. A step that `max_power` cannot explain in 25 h is dropped.
 - A time before 2020 comes from a clock that was never set. Pvmon spreads no energy from such a time: the energy goes into the slot of the poll.
 - When the clock goes back while a counter drop waits for its confirmation, the 15 min start again (5.3).
 - After a backwards clock step, the time since the last reading is unknown. The `max_power` limit of 5.3 then allows 25 h. Pvmon books the energy in the slot of the poll.
-- For 5 min after the machine booted, the server only shows the readings of devices with energy counters. It books nothing for them, so that the server can get the time first. A device with netting or with energy from power is booked at once. Status changes are recorded as always. A daily reset in these 5 min can lose the end of the old day, and of a small counter also the start of the new day. The first booking is then as after a longer stop. A restart on a running machine does not wait. Only Linux waits.
+- While the server clock may be wrong, pvmon shows the readings and books nothing. It stores each reading in `pending_poll` with the time since the machine booted. The clock may be wrong while the kernel does not report it as synchronised, and one of these is true: the machine booted less than 5 min ago, or the clock is before the last booked reading.
+  - On a successful or a failed poll, pvmon books the stored readings when the clock is synchronised, when the clock jumps forward past the last booked reading, or when both conditions above end. It does this at the latest after 2 h.
+  - Each stored reading gets the time that the clock now gives it: now minus the time since the reading. For a device whose energy comes only from counters, readings that are still not after the last booked reading are left out, except on a synchronised clock or after 2 h. Their energy stays in the counters. A device with netting or energy from power books all of them.
+  - A restart of pvmon keeps the stored readings. A reboot of the machine removes them, because their times cannot be known. Counters keep their energy. Energy that comes only from power is lost.
+  - A stored reading of other device settings or registers is left out.
+  - Only Linux waits.
 - A board without a battery clock can boot with a wrong time. Until pvmon accepts a reading after a restart, it books a held Δ (see 5.3) that the next reading confirms. This applies when `max_power` can produce it in 25 h. The slot of that energy can be wrong.
 - No `time.Now()` inside the pipeline. Components receive the injected `Clock`.
 
@@ -603,6 +608,14 @@ CREATE TABLE series_source (             -- what a series is read from, a row pe
   PRIMARY KEY (series_id, slot)
 ) WITHOUT ROWID;
 
+CREATE TABLE pending_poll (              -- readings that wait for a confirmed clock (5.2)
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  device TEXT NOT NULL, boot TEXT NOT NULL,
+  up INTEGER NOT NULL, at INTEGER NOT NULL, -- ms since boot, unix ms of the clock
+  source TEXT NOT NULL,                  -- settings and registers that raw was read with
+  raw BLOB NOT NULL                      -- JSON of the raw device data
+);
+
 CREATE TABLE status_event (
   device_id TEXT NOT NULL, register TEXT NOT NULL, at INTEGER NOT NULL,
   code INTEGER NOT NULL,                 -- raw code; level and texts from the profile
@@ -684,7 +697,7 @@ Each writer has its own write domain. A writer MUST NOT write outside its domain
 
 | Writer | May write | Through |
 | --- | --- | --- |
-| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series), `series_source` | collector store interface, `livecache` |
+| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (new series), `series_source`, `pending_poll` | collector store interface, `livecache` |
 | derive service | `derived_cache` | derive store interface |
 | retention job | purges of `b15_*`, `unplaced_energy`, `status_event`, `audit_log`, `derived_cache`; `carry`; `meta` | retention store interface |
 | config service | `config_*`, `audit_log` | config store interface |
