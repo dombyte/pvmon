@@ -164,6 +164,7 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	if err != nil {
 		return err
 	}
+	logNewWarnings(log, o.Loaded, loaded) // those of the devices set up in the UI
 	o.Loaded = loaded
 	root, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)

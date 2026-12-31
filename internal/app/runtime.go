@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -152,6 +153,7 @@ func (r *runtime) setHub() {
 // always (they carry the site and the settings), and clients get site_changed.
 func (r *runtime) apply(prev, next *Loaded) {
 	r.cur.Store(next)
+	logNewWarnings(r.log, prev, next)
 	if siteChanged(prev, next) {
 		r.setCollectors(prev, next)
 		r.setSitecalc(next)
@@ -166,6 +168,15 @@ func (r *runtime) apply(prev, next *Loaded) {
 	}
 	r.d.bus.Publish(eventbus.SiteChanged{Rev: next.Site.Rev, Keys: next.Site.LiveKeys()})
 	r.log.Info().Int64("config_rev", next.Site.Rev).Msg("configuration applied")
+}
+
+// logNewWarnings logs the warnings of next that prev did not have.
+func logNewWarnings(log zerolog.Logger, prev, next *Loaded) {
+	for _, w := range next.Result.Warnings {
+		if !slices.Contains(prev.Result.Warnings, w) {
+			log.Warn().Msg(w)
+		}
+	}
 }
 
 // siteChanged reports whether anything the collectors or sitecalc use has changed.

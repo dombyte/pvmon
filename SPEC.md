@@ -225,7 +225,7 @@ modbus: { byte_order: big, word_order: big, function: input }   # input (04) | h
 read:
   mode: range                     # range | direct
   ranges: [[33000, 33124], [33125, 33180]]   # each <= 125 registers, checked on a real device
-max_power: 15000                  # W, REQUIRED when any counter is lifetime
+max_power: 15000                  # W, REQUIRED when any counter is lifetime, else warned
 netting: app                      # default for grid blocks (section 6)
 blocks:                           # one block per meter the device can provide
   pv1:

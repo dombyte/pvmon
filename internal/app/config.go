@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/config"
@@ -63,9 +65,25 @@ func loadConfig(src config.Source, builtin fs.FS, profileDir func(device string)
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
+	res.Warnings = append(res.Warnings, powerWarnings(built)...)
 	return &Loaded{
 		Result: res, Site: built, src: src, builtin: builtin, loader: loader,
 	}, nil
+}
+
+// powerWarnings names the devices whose readings nothing checks for plausibility.
+func powerWarnings(s *site.Site) []string {
+	if s == nil {
+		return nil
+	}
+	var out []string
+	for _, id := range slices.Sorted(maps.Keys(s.Devices)) {
+		if p := s.Devices[id].Profile; p != nil && p.MaxPower == 0 {
+			out = append(out, fmt.Sprintf("devices.%s: profile %s has no max_power: "+
+				"a garbled reading is stored as it is", id, p.ID))
+		}
+	}
+	return out
 }
 
 // WithDB loads the same file and env layers again over the UI configuration layer of
