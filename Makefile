@@ -123,3 +123,15 @@ e2e-update:
 .PHONY: check
 check:
 	./scripts/pre-commit.sh
+
+# The fuzz targets of the core (AGENTS.md section 5.1), FUZZTIME each.
+FUZZTIME ?= 1m
+.PHONY: fuzz bench
+fuzz:
+	go test -run '^$$' -fuzz '^FuzzHonestCounter$$' -fuzztime $(FUZZTIME) ./internal/collector
+	go test -run '^$$' -fuzz '^FuzzAnyCounter$$' -fuzztime $(FUZZTIME) ./internal/collector
+	go test -run '^$$' -fuzz '^FuzzDecodedValuesAreStorable$$' -fuzztime $(FUZZTIME) ./internal/profile
+
+# The benchmarks of the core; compare them before and after a core change.
+bench:
+	go test -run '^$$' -bench . -benchmem ./internal/storage ./internal/profile
