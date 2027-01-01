@@ -113,11 +113,16 @@ func nextMonth(t time.Time) time.Time {
 	return util.Day(t.Year(), t.Month()+1, 1, t.Location())
 }
 
-// warmUp computes yesterday's day, month and year, which fills the derived cache.
+// warmUp computes yesterday's day, month and year, which fills the derived cache. It
+// first drops what a wrong clock cached for periods that are not over.
 func (j *dailyJob) warmUp(ctx context.Context, l *Loaded, now time.Time) error {
 	dv, err := derive.New(l.Site, j.st.Read(), j.st.Derive(), j.clock, j.loc)
 	if err != nil {
 		return fmt.Errorf("app: %w", err)
+	}
+	today := now.In(j.loc).Format(time.DateOnly)
+	if err := j.st.Derive().CacheDropOpen(ctx, today); err != nil {
+		return fmt.Errorf("app: warm up: %w", err)
 	}
 	day := util.Midnight(now, j.loc).Add(-time.Hour)
 	for _, level := range []derive.Level{derive.LevelDay, derive.LevelMonth, derive.LevelYear} {

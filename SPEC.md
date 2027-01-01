@@ -695,7 +695,7 @@ CREATE TABLE audit_log (
 - The cache keeps a generation that every invalidation bumps. A cache write is dropped when its computation started under an older generation. A value that was computed before a past-slot write is therefore not stored after it.
 - A row is the sum of one stored series; site formulas apply after the cache. A configuration change therefore keeps the rows valid.
 - The key starts with the time zone, so another `TZ` computes its periods again.
-- An hourly job warms the cache for the day, month and year of yesterday.
+- An hourly job warms the cache for the day, month and year of yesterday. Before that, it deletes the rows of periods that are not over: only a clock that ran ahead stores them.
 
 ### 7.4 Retention
 

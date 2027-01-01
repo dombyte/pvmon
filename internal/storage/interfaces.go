@@ -254,6 +254,9 @@ type DeriveStore interface {
 	// CachePut stores values (JSON), replacing older entries, unless a past
 	// slot was written since gen (the values may be stale then).
 	CachePut(ctx context.Context, gen int64, entries map[string]string) error
+	// CacheDropOpen deletes the entries of the periods that are not over on today
+	// ("2006-01-02"): a clock that ran ahead stored them.
+	CacheDropOpen(ctx context.Context, today string) error
 }
 
 // RetentionStore is the write interface of the retention job (spec 7.4).

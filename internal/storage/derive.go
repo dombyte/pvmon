@@ -75,3 +75,22 @@ func (d *deriveStore) CachePut(ctx context.Context, gen int64,
 		return nil
 	})
 }
+
+// CacheDropOpen deletes the entries of periods that are not over: the server stores only
+// finished ones, so they come from a clock that ran ahead.
+// shortcut: a clock that is set right less than an hour before midnight can leave a row of
+// that day, which the next correction or purge drops.
+func (d *deriveStore) CacheDropOpen(ctx context.Context, today string) error {
+	const month, year = len("2006-01"), len("2006")
+	return d.s.write(ctx, DomainDerive, []string{"derived_cache"}, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM derived_cache WHERE
+			(key LIKE '%|day|%' AND substr(key, -10) >= ?1) OR
+			(key LIKE '%|month|%' AND substr(key, -7) >= ?2) OR
+			(key LIKE '%|year|%' AND substr(key, -4) >= ?3)`,
+			today, today[:month], today[:year])
+		if err != nil {
+			return fmt.Errorf("storage: drop open periods: %w", err)
+		}
+		return nil
+	})
+}
