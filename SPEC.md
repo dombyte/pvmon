@@ -658,6 +658,7 @@ CREATE TABLE config_object (
   PRIMARY KEY (kind, id)
 ) WITHOUT ROWID;
 CREATE TABLE config_setting (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+-- snapshot is empty: a copy of the configuration would keep old secrets
 CREATE TABLE config_history (rev INTEGER PRIMARY KEY, at INTEGER NOT NULL, by TEXT, snapshot TEXT NOT NULL);
 
 CREATE TABLE user (

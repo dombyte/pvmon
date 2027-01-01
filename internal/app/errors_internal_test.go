@@ -178,8 +178,8 @@ func TestOpenConfigErrors(t *testing.T) {
 	}
 	store := func(e *uiEnv, body string) {
 		_, err := e.rt.d.st.Config().ApplyConfig(ctx, storage.ConfigChange{
-			Put:      []storage.ConfigObject{{Kind: "device", ID: "two", Body: body}},
-			Snapshot: "{}", Audit: storage.AuditEntry{Action: "test"},
+			Put:   []storage.ConfigObject{{Kind: "device", ID: "two", Body: body}},
+			Audit: storage.AuditEntry{Action: "test"},
 		})
 		require.NoError(t, err)
 	}
@@ -422,7 +422,7 @@ func TestUnusableStoredConfigurationIsAnError(t *testing.T) {
 		Put: []storage.ConfigObject{{
 			Kind: "device", ID: "two", Body: `{"address":"http://10.0.0.32","profile":"nope"}`,
 		}},
-		Snapshot: "{}", Audit: storage.AuditEntry{Action: "test"},
+		Audit: storage.AuditEntry{Action: "test"},
 	})
 	require.NoError(t, err)
 	_, _, _, err = openConfig(ctx, e.rt.o, e.rt.d.st, zerolog.New(e.logs))

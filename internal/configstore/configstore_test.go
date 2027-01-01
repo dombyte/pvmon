@@ -472,17 +472,6 @@ func TestCommitChange(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "topsecret", plain)
 
-	assert.NotContains(t, got.Snapshot, "topsecret")
-	var snap struct {
-		Objects  map[string]map[string]json.RawMessage `json:"objects"`
-		Settings map[string]any                        `json:"settings"`
-	}
-	require.NoError(t, json.Unmarshal([]byte(got.Snapshot), &snap))
-	assert.JSONEq(t, put.Body, string(snap.Objects["devices"]["wr1"]))
-	assert.JSONEq(t, `{"kept":true}`, string(snap.Objects["devices"]["lost"]))
-	assert.NotContains(t, snap.Objects, "meters")
-	assert.Equal(t, map[string]any{"site.name": "Flat"}, snap.Settings)
-
 	assert.Equal(t, "config_change", got.Audit.Action)
 	assert.Equal(t, "alice", got.Audit.Actor)
 	assert.Equal(t, t0.UnixMilli(), got.Audit.At)

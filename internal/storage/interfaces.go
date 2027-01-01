@@ -413,15 +413,14 @@ type ConfigState struct {
 // ConfigChange is one saved UI change. It is written with revision BaseRev+1, its history
 // snapshot and its audit entry in one transaction.
 type ConfigChange struct {
-	BaseRev  int64 // ErrConflict when the stored revision differs
-	Put      []ConfigObject
-	Delete   []ConfigKey
-	Set      map[string]string // setting key → JSON value
-	Unset    []string
-	At       int64 // unix ms
-	By       string
-	Snapshot string // JSON of the whole UI configuration after the change
-	Audit    AuditEntry
+	BaseRev int64 // ErrConflict when the stored revision differs
+	Put     []ConfigObject
+	Delete  []ConfigKey
+	Set     map[string]string // setting key → JSON value
+	Unset   []string
+	At      int64 // unix ms
+	By      string
+	Audit   AuditEntry
 }
 
 // ConfigStore is the interface of the config service and the config CLI jobs.

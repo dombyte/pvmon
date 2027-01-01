@@ -91,7 +91,7 @@ func (c *configStore) ApplyConfig(ctx context.Context, ch ConfigChange) (int64, 
 		}
 		rev = cur + 1
 		if _, err := tx.ExecContext(ctx, `INSERT INTO config_history(rev, at, by, snapshot)
-			VALUES(?,?,NULLIF(?,''),?)`, rev, ch.At, ch.By, ch.Snapshot); err != nil {
+			VALUES(?,?,NULLIF(?,''),'')`, rev, ch.At, ch.By); err != nil {
 			return fmt.Errorf("storage: config history: %w", err)
 		}
 		return insertAudit(ctx, tx, ch.Audit)

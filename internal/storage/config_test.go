@@ -37,7 +37,7 @@ func TestConfigApply(t *testing.T) {
 			cfgObj("device", "a", `{}`, "alice"),
 		},
 		Set: map[string]string{"site.name": `"Home"`, "site.tz": `"UTC"`},
-		At:  200, By: "alice", Snapshot: `{"v":1}`,
+		At:  200, By: "alice",
 		Audit: AuditEntry{At: 200, Actor: "alice", Action: "config_change", Detail: "{}"},
 	})
 	require.NoError(t, err)
@@ -64,7 +64,7 @@ func TestConfigApply(t *testing.T) {
 		`SELECT at, by, snapshot FROM config_history WHERE rev=1`).Scan(&at, &by, &snap))
 	assert.EqualValues(t, 200, at)
 	assert.Equal(t, "alice", by.String)
-	assert.JSONEq(t, `{"v":1}`, snap)
+	assert.Empty(t, snap, "no configuration is copied: it holds secrets")
 	assert.Equal(t, 1, countRows(t, db, "audit_log"))
 
 	// upsert, delete, unset
@@ -74,7 +74,7 @@ func TestConfigApply(t *testing.T) {
 		Delete:  []ConfigKey{{Kind: "device", ID: "z"}},
 		Set:     map[string]string{"site.name": `"Flat"`},
 		Unset:   []string{"site.tz"},
-		At:      300, Snapshot: `{}`, Audit: audit("config_change", 300),
+		At:      300, Audit: audit("config_change", 300),
 	})
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, rev)
@@ -95,13 +95,13 @@ func TestConfigApplyConflict(t *testing.T) {
 	s, db := newStorage(t)
 	c := s.Config()
 	_, err := c.ApplyConfig(ctx, ConfigChange{
-		Set: map[string]string{"k": "1"}, Snapshot: `{}`, Audit: audit("config_change", 1),
+		Set: map[string]string{"k": "1"}, Audit: audit("config_change", 1),
 	})
 	require.NoError(t, err)
 
 	_, err = c.ApplyConfig(ctx, ConfigChange{
 		BaseRev: 0, Put: []ConfigObject{cfgObj("device", "d", `{}`, "")},
-		Set: map[string]string{"k": "2"}, Snapshot: `{}`, Audit: audit("config_change", 2),
+		Set: map[string]string{"k": "2"}, Audit: audit("config_change", 2),
 	})
 	require.ErrorIs(t, err, ErrConflict)
 
@@ -121,7 +121,7 @@ func TestConfigErrors(t *testing.T) {
 	ok := ConfigChange{
 		Put: []ConfigObject{cfgObj("device", "a", `{}`, "")}, Delete: []ConfigKey{{"meter", "m"}},
 		Set: map[string]string{"site.name": `"x"`}, Unset: []string{"site.tz"},
-		Snapshot: `{}`, Audit: AuditEntry{At: 1, Action: "config_change"},
+		Audit: AuditEntry{At: 1, Action: "config_change"},
 	}
 	for _, table := range []string{
 		"config_history", "config_object", "config_setting", "audit_log",
