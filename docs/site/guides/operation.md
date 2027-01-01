@@ -61,7 +61,10 @@ approximately 22 MB each year.
 ## Update
 
 1. Replace the program file, or download the new image.
-2. Start pvmon.
+2. Run `pvmon config validate` with the new version. Correct the errors that it shows.
+3. Start pvmon.
+
+Pvmon does not start with an invalid configuration, and then it does not change the database.
 
 Before pvmon changes the database structure, it makes a backup. An older version does not
 open a newer database.
