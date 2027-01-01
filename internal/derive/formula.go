@@ -4,7 +4,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"sort"
 
 	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
@@ -218,14 +217,7 @@ func members(s *site.Site, past []storage.StoredSeries) map[string][]string {
 	return out
 }
 
-func sortedMeters(s *site.Site) []string {
-	ids := make([]string, 0, len(s.Meters))
-	for id := range s.Meters {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	return ids
-}
+func sortedMeters(s *site.Site) []string { return slices.Sorted(maps.Keys(s.Meters)) }
 
 func terms(names []string) []Term {
 	out := make([]Term, 0, len(names))

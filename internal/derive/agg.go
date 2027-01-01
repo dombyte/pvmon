@@ -2,7 +2,6 @@ package derive
 
 import (
 	"slices"
-	"sort"
 
 	"github.com/dombyte/pvmon/internal/storage"
 )
@@ -40,18 +39,9 @@ func union(a, b []string) []string {
 	if len(a) == 0 {
 		return b
 	}
-	seen := map[string]bool{}
-	out := make([]string, 0, len(a)+len(b))
-	for _, list := range [][]string{a, b} {
-		for _, d := range list {
-			if !seen[d] {
-				seen[d] = true
-				out = append(out, d)
-			}
-		}
-	}
-	sort.Strings(out)
-	return out
+	out := slices.Concat(a, b)
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // dayAgg turns the grouped sum of a day into an Agg: complete when every closed slot

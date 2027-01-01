@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -108,12 +107,7 @@ func New(s *site.Site, read Reader, cache Cache, clock util.Clock, loc *time.Loc
 
 // Names returns every name Energy accepts, sorted.
 func (s *Service) Names() []string {
-	out := make([]string, 0, len(s.cat))
-	for n := range s.cat {
-		out = append(out, n)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(s.cat))
 }
 
 // Energy returns names per period of level for the local days from..to.
