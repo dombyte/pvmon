@@ -76,3 +76,12 @@ func TestProfileValidate(t *testing.T) {
 	code, _, _ = runArgs("profile", "plan")
 	assert.Equal(t, exitUsage, code)
 }
+
+func TestHelpPrintsTheUsage(t *testing.T) {
+	t.Parallel()
+	for _, arg := range []string{"help", "-h", "--help"} {
+		code, out, errOut := runArgs(arg)
+		assert.Equal(t, exitOK, code, errOut)
+		assert.Contains(t, out, "usage: pvmon", arg)
+	}
+}
