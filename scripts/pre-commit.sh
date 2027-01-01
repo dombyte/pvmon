@@ -129,10 +129,15 @@ print_result $? "simulation"
 # test files or without statements are not gated; mocks are generated code; `cmd` is
 # not gated (main() calls os.Exit and cannot be tested; its logic lives in run() and app).
 echo "Running tests..."
-TEST_OUT=$(go test -race -cover "${PKGS[@]}" 2>&1)
+PROFILE=$(mktemp)
+TEST_OUT=$(go test -race -cover -coverprofile="$PROFILE" "${PKGS[@]}" 2>&1)
 TEST_RC=$?
 echo "$TEST_OUT"
 print_result $TEST_RC "tests"
+# The core (AGENTS.md section 5.1) has no statement without a test.
+./scripts/core-coverage.sh "$PROFILE"
+print_result $? "core coverage 100%"
+rm -f "$PROFILE"
 LOW=$(echo "$TEST_OUT" | awk -v min="$MIN_COVERAGE" '
     /^ok/ && /coverage:/ && !/\/mocks/ && !/pvmon\/cmd\t/ && !/no statements/ {
         for (i = 1; i <= NF; i++) if ($i == "coverage:") {
