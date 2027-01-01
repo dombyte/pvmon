@@ -34,6 +34,9 @@ const (
 	simInterval = 30 * time.Second
 	simLead     = 2 * time.Hour // run before the first midnight
 	simTail     = time.Hour     // run after the last midnight: its reset gets confirmed
+	simBump     = 3000.0        // Wh, plausible after an hour without a reading
+	young       = 50_000.0      // Wh, less than max_power makes in a few hours
+	rebootLoss  = 550.0         // Wh
 )
 
 // stressProfile has every counter feature of the core that built-in profiles lack.
@@ -86,16 +89,24 @@ type scenario struct {
 	start  time.Time // first local midnight
 	drift  time.Duration
 	netted bool
-	down   [2]time.Duration // polls fail in this window after the first midnight
-	every  time.Duration    // one poll fails every so often
-	glitch time.Duration    // one poll reads nonsense counters then (after the first midnight)
-	zero   time.Duration    // one poll reads all counters 0 then
-	swap   time.Duration    // the lifetime meters are replaced then
-	wrap   bool             // u32 lifetime counters overflow during the run
-	night  bool             // a quiet evening and full power after the first midnight
+	down   []window      // polls fail in these, after the first midnight
+	every  time.Duration // one poll fails every so often
+	glitch time.Duration // one poll reads nonsense counters then (after the first midnight)
+	zero   time.Duration // one poll reads all counters 0 then
+	swap   time.Duration // the lifetime meters are replaced then
+	wrap   bool          // u32 lifetime counters overflow during the run
+	spike  time.Duration // one poll reads nonsense power then
+	bump   time.Duration // one poll reads every counter a bit too high then
+	night  bool          // a quiet evening and full power after the first midnight
+	zeros  window        // the lifetime counters read 0 in this time
+	reboot time.Duration // the lifetime counters restart from a saved value then
+	young  bool          // lifetime counters hold little, so a jump from 0 looks plausible
 	stops  []stop
 	flush  int // every n-th flush fails
 }
+
+// window is a time after the first midnight.
+type window [2]time.Duration
 
 // stop is a pvmon stop (or crash) for some time.
 type stop struct {
@@ -114,11 +125,28 @@ func scenarios() []scenario {
 		{name: "DST to winter", start: time.Date(2026, 10, 25, 0, 0, 0, 0, berlin)},
 		{name: "DST to summer", start: time.Date(2026, 3, 29, 0, 0, 0, 0, berlin)},
 		{name: "failed polls", start: july, every: 47 * m},
-		{name: "outage", start: july, down: [2]time.Duration{10 * h, 11 * h}},
-		{name: "outage over midnight", start: july, down: [2]time.Duration{23 * h, 25 * h}},
+		{name: "outage", start: july, down: []window{{10 * h, 11 * h}}},
+		{name: "outage over midnight", start: july, down: []window{{23 * h, 25 * h}}},
 		{name: "glitch", start: july, glitch: 9 * h},
+		{name: "power spike", start: july, spike: 9 * h},
+		{
+			name: "bad first read after outage", start: july, down: []window{{10 * h, 11 * h}},
+			bump: 11 * h,
+		},
+		{name: "netting power spike", start: july, netted: true, spike: 9 * h},
 		{name: "zero read", start: july, zero: 9 * h},
 		{name: "meter replaced", start: july, swap: 9 * h},
+		{name: "long zeros", start: july, zeros: window{9 * h, 10 * h}},
+		{
+			name: "zeros before a night offline", start: july, young: true,
+			zeros: window{9 * h, 9*h + 30*m}, down: []window{{9*h + 30*m, 30 * h}},
+		},
+		{
+			name: "restart while zeros", start: july, young: true,
+			zeros: window{9 * h, 14 * h}, stops: []stop{{at: 10 * h, down: m}, {at: 13 * h, down: 2 * h}},
+		},
+		{name: "netting long zeros", start: july, netted: true, zeros: window{9 * h, 12 * h}},
+		{name: "reboot from a saved counter", start: july, reboot: 9 * h},
 		{name: "counter overflow", start: july, wrap: true},
 		{name: "night charging", start: july, night: true},
 		{name: "quick restart", start: july, stops: []stop{{at: 12 * h, down: m}}},
@@ -201,6 +229,10 @@ func simSeed() uint64 {
 func (s *sim) faults() {
 	sc := s.sc
 	s.dev.down, s.dev.garble = sc.pollFails, sc.garble
+	s.dev.life = sc.lifetime
+	if sc.young {
+		s.dev.setLifetime(young)
+	}
 	if sc.night {
 		s.dev.night = sc.start
 	}
@@ -210,6 +242,9 @@ func (s *sim) faults() {
 	if sc.wrap {
 		s.dev.wrapSoon()
 	}
+	if sc.spike > 0 {
+		s.dev.spike = sc.start.Add(sc.spike)
+	}
 }
 
 // pollFails reports whether the poll at now fails.
@@ -218,7 +253,7 @@ func (sc scenario) pollFails(now time.Time) bool {
 	if sc.every > 0 && d.Truncate(sc.every) == d {
 		return true
 	}
-	return d >= sc.down[0] && d < sc.down[1]
+	return slices.ContainsFunc(sc.down, func(w window) bool { return d >= w[0] && d < w[1] })
 }
 
 // garble is what a counter register that holds v reads at now.
@@ -226,10 +261,34 @@ func (sc scenario) garble(now time.Time, v float64) float64 {
 	switch {
 	case sc.glitch > 0 && now.Equal(sc.start.Add(sc.glitch)):
 		return v*3 + simStart
+	case sc.bump > 0 && now.Equal(sc.start.Add(sc.bump)):
+		return v + simBump
 	case sc.zero > 0 && now.Equal(sc.start.Add(sc.zero)):
 		return 0
 	}
 	return v
+}
+
+// lifetime is what a lifetime counter register that holds v reads at now.
+func (sc scenario) lifetime(now time.Time, v float64) float64 {
+	d := now.Sub(sc.start)
+	switch {
+	case d >= sc.zeros[0] && d < sc.zeros[1]:
+		return 0
+	case sc.reboot > 0 && d >= sc.reboot:
+		return v - rebootLoss
+	}
+	return v
+}
+
+// unseenReboot reports a reboot from a saved counter while pvmon did not read the device.
+func (sc scenario) unseenReboot() bool {
+	unseen := func(from, to time.Duration) bool {
+		return sc.reboot >= from-simInterval && sc.reboot < to+collector.ResetConfirm
+	}
+	return sc.reboot > 0 &&
+		(slices.ContainsFunc(sc.down, func(w window) bool { return unseen(w[0], w[1]) }) ||
+			slices.ContainsFunc(sc.stops, func(x stop) bool { return unseen(x.at, x.at+x.down) }))
 }
 
 // flakyStore fails every n-th flush.
@@ -320,37 +379,62 @@ func (s *sim) run(t *testing.T) *sim {
 	return s
 }
 
-// disturbed reports whether pvmon missed polls for longer than a slow cycle near slot.
-func (s *sim) disturbed(slot int64) bool {
-	near := func(from, to time.Duration) bool {
-		return slot >= collector.Slot(s.sc.start.Add(from))-1 &&
-			slot <= collector.Slot(s.sc.start.Add(to))+1
+// outage reports whether pvmon may have been away for longer than it bridges: a crash also
+// loses what was not flushed, and a failed poll on either side adds to the stop.
+func (x stop) outage() bool {
+	away := x.down + 2*simInterval
+	if x.crash {
+		away += collector.FlushInterval
 	}
-	if s.sc.down[1] > 0 && near(s.sc.down[0], s.sc.down[1]) {
-		return true
+	return away > collector.GapAfter
+}
+
+// counterFaults are the times in which the lifetime counters did not tell the truth.
+func (s *sim) counterFaults() []window {
+	var out []window
+	if s.sc.zeros[1] > 0 {
+		out = append(out, s.sc.zeros)
 	}
+	if s.sc.reboot > 0 {
+		out = append(out, window{s.sc.reboot, s.sc.reboot + collector.ResetConfirm})
+	}
+	return out
+}
+
+// unwatched are the times in which pvmon did not know the counters.
+func (s *sim) unwatched() []window {
+	out := append(s.counterFaults(), s.sc.down...)
 	for _, x := range s.sc.stops {
-		if x.down > collector.GapAfter && near(x.at, x.at+x.down) {
-			return true
+		if x.outage() {
+			out = append(out, window{x.at, x.at + x.down})
 		}
 	}
-	return false
+	return out
+}
+
+// disturbed reports whether pvmon missed readings for longer than a slow cycle near slot.
+func (s *sim) disturbed(slot int64) bool {
+	return slices.ContainsFunc(s.unwatched(), func(w window) bool {
+		return slot >= collector.Slot(s.sc.start.Add(w[0]))-1 &&
+			slot <= collector.Slot(s.sc.start.Add(w[1]))+1
+	})
 }
 
 // afterOutage reports whether an outage started before slot.
 func (s *sim) afterOutage(slot int64) bool {
-	after := func(d time.Duration) bool { return slot >= collector.Slot(s.sc.start.Add(d))-1 }
-	for _, x := range s.sc.stops {
-		if x.down > collector.GapAfter && after(x.at) {
-			return true
-		}
-	}
-	return s.sc.down[1] > 0 && after(s.sc.down[0])
+	return slices.ContainsFunc(s.unwatched(), func(w window) bool {
+		return slot >= collector.Slot(s.sc.start.Add(w[0]))-1
+	})
 }
 
 // interrupted reports whether any poll is missed.
 func (s *sim) interrupted() bool {
-	return s.sc.every > 0 || s.sc.down[1] > 0 || len(s.sc.stops) > 0
+	return s.sc.every > 0 || len(s.sc.down) > 0 || len(s.sc.stops) > 0 || s.sc.spike > 0
+}
+
+// hasOutage reports whether pvmon was away for longer than it bridges.
+func (s *sim) hasOutage() bool {
+	return len(s.sc.down) > 0 || slices.ContainsFunc(s.sc.stops, stop.outage)
 }
 
 // series is one checked energy series.
@@ -487,14 +571,31 @@ func (s *sim) checkSlot(bad *problems, sr series, slot int64) {
 	if b.Flags&storage.FlagUnplaced != 0 {
 		return // part of what flowed here is in a span; the totals check it
 	}
-	// A share splits a delta by the power of one poll (spec 4.2): an estimate. An
-	// integrator misses the energy of a gap.
-	if s.mayGap(sr) || sr.shared || !sr.shaped || s.late(sr, slot) {
+	if s.onlyEstimate(sr, slot) {
 		return
 	}
 	want := s.dev.truth[sr.key][slot]
 	bad.addf(math.Abs(b.Wh-want) > 2*sr.tolerance(), "%s booked %.0f Wh, truth %.0f",
 		at, b.Wh, want)
+}
+
+// onlyEstimate reports slots whose energy nothing tells exactly. A share splits a delta by
+// the power of one poll (spec 4.2). An integrator misses the energy of a gap.
+func (s *sim) onlyEstimate(sr series, slot int64) bool {
+	return s.mayGap(sr) || sr.shared || !sr.shaped || s.late(sr, slot) || s.restartedInReset(slot)
+}
+
+// restartedInReset reports the slots around a reset that pvmon had not confirmed when it
+// restarted: their energy is split by time only (AGENTS.md 12.2).
+func (s *sim) restartedInReset(slot int64) bool {
+	return slices.ContainsFunc(s.sc.stops, func(x stop) bool {
+		at := s.sc.start.Add(x.at)
+		y, m, d := at.In(berlin).Date()
+		reset := time.Date(y, m, d, 0, 0, 0, 0, berlin).Add(s.sc.drift)
+		since := at.Sub(reset)
+		return since >= 0 && since <= collector.ResetConfirm+simInterval &&
+			slot >= collector.Slot(reset)-1 && slot <= collector.Slot(reset)+1
+	})
 }
 
 // checkFlags: gap and estimated only where spec 5.3 sets them.
@@ -597,8 +698,8 @@ func (s *sim) resetPower(sr series, d closedDay) float64 {
 // checkTotal: a lifetime, netted, shared or integrated series loses and invents nothing.
 func (s *sim) checkTotal(t *testing.T, sr series) {
 	t.Helper()
-	if sr.integrated && s.interrupted() || sr.shared {
-		return // a gap stays a gap; shares are estimates
+	if !s.totalKnown(sr) {
+		return
 	}
 	from, to := collector.Slot(s.first)+1, collector.Slot(s.end.Add(-2*time.Hour))
 	got, want := sr.booked(from, to), 0.0
@@ -609,6 +710,18 @@ func (s *sim) checkTotal(t *testing.T, sr series) {
 	assert.InDelta(t, want, got, tol, "%s: total", sr.key)
 }
 
+// totalKnown is false for series that a fault can rightly leave short: a gap stays a gap,
+// netted over it only the net is left, and shares are estimates.
+func (s *sim) totalKnown(sr series) bool {
+	switch {
+	case sr.integrated:
+		return !s.interrupted()
+	case sr.netted:
+		return !s.hasOutage() && s.sc.zeros[1] == 0
+	}
+	return !sr.shared
+}
+
 // totalTolerance: both ends of a total cut through a step.
 func (s *sim) totalTolerance(sr series, want float64) float64 {
 	tol := 2 * sr.tolerance()
@@ -616,6 +729,12 @@ func (s *sim) totalTolerance(sr series, want float64) float64 {
 		// A clear decrease is a new meter (spec 5.3): the reading that drops, the held
 		// one and the one that confirms it book nothing.
 		tol += 3 * sr.maxPower * simInterval.Hours()
+	}
+	if s.sc.reboot > 0 {
+		tol += 3 * sr.maxPower * simInterval.Hours()
+	}
+	if s.sc.unseenReboot() {
+		tol += rebootLoss // what the device lost, and no reading showed the fall
 	}
 	if sr.integrated || sr.netted {
 		tol += 0.002 * want // trapezoids of single polls

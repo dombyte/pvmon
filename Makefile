@@ -64,7 +64,7 @@ test:
 	go test -race $(GO_PKGS)
 
 # Full simulation: every profile in every scenario. PVMON_SIM_SEED=<n> repeats a run.
-SIM_TEST := PVMON_SIM=full go test -race -tags simulation -run Simulation -count=1 \
+SIM_TEST := PVMON_SIM=full go test -race -tags simulation -run Simulation -count=1 -timeout 30m \
 	./internal/collector
 
 .PHONY: sim
