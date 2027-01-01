@@ -863,9 +863,8 @@ LastBeat() time.Time              // atomic, updated by the component's own loop
 SIGINT and SIGTERM start a single-phase shutdown. This is the order:
 
 1. HTTP stops accepting requests.
-2. Collectors stop and flush their open buckets.
-3. The application joins the derive and backup jobs.
-4. Storage closes.
+2. All components stop at the same time, so a running backup does not delay a collector. The collectors flush their open buckets.
+3. Storage closes.
 
 One hard deadline of 30 s applies. There is no second-signal force mode.
 

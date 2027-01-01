@@ -1,6 +1,7 @@
 package health
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
@@ -285,14 +286,27 @@ func (s *Supervisor) stopAll() error {
 	s.mu.Lock()
 	s.ctx = nil
 	s.mu.Unlock()
+	return s.stopTogether(s.snapshotEntries())
+}
+
+// stopTogether stops all components at once: a slow one, such as a running backup, must
+// not delay the flush of a collector.
+func (s *Supervisor) stopTogether(entries []*entry) error {
+	errs := make(chan error, len(entries))
+	for _, e := range entries {
+		go func() {
+			var err error
+			if e.comp != nil {
+				if err = s.stop(e.comp); err != nil {
+					err = fmt.Errorf("health: %s: %w", e.name, err)
+				}
+			}
+			errs <- err
+		}()
+	}
 	var firstErr error
-	for _, e := range s.snapshotEntries() {
-		if e.comp == nil {
-			continue
-		}
-		if err := s.stop(e.comp); err != nil && firstErr == nil {
-			firstErr = fmt.Errorf("health: %s: %w", e.name, err)
-		}
+	for range entries {
+		firstErr = cmp.Or(firstErr, <-errs)
 	}
 	return firstErr
 }
