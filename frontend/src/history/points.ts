@@ -149,13 +149,21 @@ function keptShare(points: PeriodPoint[], of: HistoryKey, loss: HistoryKey): num
 }
 
 /** Sums of the range over the periods with data. */
-export function rangeSum(points: PeriodPoint[], keys: HistoryKey[]): RangeSum {
+export function rangeSum(points: PeriodPoint[], keys: HistoryKey[], today?: LocalDate): RangeSum {
   const values = Object.fromEntries(order.map((k) => [k, null])) as RangeSum['values']
   for (const p of points) {
     for (const k of keys) {
       const v = p.values[k]
       if (v !== null) values[k] = (values[k] ?? 0) + v
     }
+  }
+  // A period with grid energy but no consumption (hidden or unknown): a sum without it would
+  // read as the consumption of the whole range. The running day does not count: its PV
+  // meters can have no data yet.
+  for (const k of ['consumption', 'house'] as const) {
+    const lacks = (p: PeriodPoint) =>
+      p.start !== today && p.values.gridIn !== null && p.values[k] === null
+    if (points.some(lacks)) values[k] = null
   }
   // A site without the other side has no such ratio.
   const ratio = (of: HistoryKey, loss: HistoryKey) =>

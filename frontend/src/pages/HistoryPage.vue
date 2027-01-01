@@ -49,7 +49,7 @@ const { series, error } = useEnergy(() =>
     : null,
 )
 const points = computed(() => (range.value ? periodPoints(series.value, range.value) : []))
-const sum = computed(() => rangeSum(points.value, keys.value))
+const sum = computed(() => rangeSum(points.value, keys.value, today.value))
 
 const hidden = ref(new Set<HistoryKey>())
 const visible = computed(() => keys.value.filter((k) => !hidden.value.has(k)))
