@@ -52,6 +52,9 @@ func (p *Profile) channelValue(c Channel, raw Raw) Value {
 	}
 	if c.Type == "enum" || c.Type == "string" {
 		v.Num = normalise(c, v.Num)
+		if !finite(v.Num).Valid {
+			return Value{}
+		}
 		return v
 	}
 	n, ok := p.applySign(c, normalise(c, v.Num), raw)
