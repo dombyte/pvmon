@@ -194,3 +194,13 @@ func TestServeDatabaseErrors(t *testing.T) {
 	require.NoError(t, os.MkdirAll(path, 0o750), "a directory is not a database")
 	require.Error(t, app.Serve(context.Background(), h.opts))
 }
+
+// A fresh installation with a damaged key file does not start.
+func TestServeRefusesADamagedSecretKey(t *testing.T) {
+	t.Parallel()
+	h := newServe(t, fakeSources(t))
+	dir := filepath.Dir(h.opts.Loaded.Result.Config.Storage.Path)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "secret.key"), []byte("?"), 0o600))
+	require.ErrorContains(t, app.Serve(context.Background(), h.opts), "secret key")
+}

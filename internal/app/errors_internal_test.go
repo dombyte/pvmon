@@ -323,6 +323,8 @@ func TestDailyJobErrors(t *testing.T) {
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 	require.ErrorContains(t, e.job.warmUp(canceled, l, e.now), "app: warm up")
+	e.drop(t, "b15_energy")
+	require.ErrorContains(t, e.job.warmUp(ctx, l, e.now), "app: warm up")
 	e.job.loc = nil
 	require.ErrorContains(t, e.job.warmUp(ctx, l, e.now), "location")
 }
@@ -410,4 +412,25 @@ func TestSaveRefusesShortRetention(t *testing.T) {
 	assert.Equal(t, "storage.retention", ve.Problems[0].Path)
 	_, err = r.PutSettings(ctx, "cli", map[string]any{"storage.retention": "2y"})
 	require.NoError(t, err)
+}
+
+func TestUnusableStoredConfigurationIsAnError(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newUIEnv(t)
+	_, err := e.rt.d.st.Config().ApplyConfig(ctx, storage.ConfigChange{
+		Put: []storage.ConfigObject{{
+			Kind: "device", ID: "two", Body: `{"address":"http://10.0.0.32","profile":"nope"}`,
+		}},
+		Snapshot: "{}", Audit: storage.AuditEntry{Action: "test"},
+	})
+	require.NoError(t, err)
+	_, _, _, err = openConfig(ctx, e.rt.o, e.rt.d.st, zerolog.New(e.logs))
+	require.ErrorContains(t, err, "UI configuration")
+
+	// Removed meters that cannot be ended are reported.
+	require.NoError(t, e.stop())
+	e.rt.retireSeries(e.rt.current().Site)
+	assert.Contains(t, e.logs.String(), "removed meters not ended")
+	assert.Empty(t, siteWarnings(nil))
 }

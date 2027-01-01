@@ -336,6 +336,11 @@ func TestImportFaults(t *testing.T) {
 		}}}
 	}
 	ok := one(EnergyBucket{Slot: 5, Wh: 1}, 2)
+	classedImport := ImportBatch{Series: []ImportSeries{{
+		Def: SeriesDef{
+			SeriesKey: SeriesKey{"m", "energy_in"}, Class: SeriesClass{Role: "consumer"},
+		}, Carry: 1, Before: 5,
+	}}}
 	status := ImportBatch{Status: []StatusEvent{{Device: "d", Register: "r", At: 9}}}
 	run(t, []fault{
 		{"source", drop("meta"), source, "import source"},
@@ -361,6 +366,8 @@ func TestImportFaults(t *testing.T) {
 		{"record", fail("INSERT", "meta"), imp(ok), "record import"},
 		{"audit", fail("INSERT", "audit_log"), imp(ok), "storage: audit"},
 		{"cache", drop("derived_cache"), imp(ok), "drop derived cache"},
+		{"replaced meters", drop("b15_energy"), imp(classedImport), "replaced meters"},
+		{"class", fail("UPDATE", "series"), imp(classedImport), "class of series"},
 	})
 }
 
@@ -439,6 +446,9 @@ func TestCorrectionFaults(t *testing.T) {
 		{"swap", fail("UPDATE", "b15_energy"), correct(swap), "storage: correct"},
 		{"audit", fail("INSERT", "audit_log"), correct(exclude), "storage: audit a"},
 		{"refused", `DELETE FROM series WHERE id=2`, correct(swap), ErrNoSeries.Error()},
+		{"generation in range", `INSERT INTO series(id, meter_id, channel, kind, origin, hidden,
+			unit, active_from, active_to) VALUES (4,'m','energy_in',2,1,0,'Wh',1,50);
+			DROP TABLE b15_gauge`, preview(swap), "data of series"},
 	})
 }
 
@@ -506,4 +516,124 @@ func TestCounterDirectionRoundTrip(t *testing.T) {
 		require.NotNil(t, got[1].Reversed)
 		assert.Equal(t, reversed, *got[1].Reversed)
 	}
+}
+
+// classed gives the series of meter "m" a class, as the collector does.
+const classed = `UPDATE series SET role='consumer', category='wallbox', nested=0`
+
+func ensureAs(category string) func(ctx context.Context, s *Storage) error {
+	return func(ctx context.Context, s *Storage) error {
+		_, err := s.Collector().EnsureSeries(ctx, minClockSlot, []SeriesDef{{
+			SeriesKey: SeriesKey{Meter: "m", Channel: "energy_in"}, Kind: 2, Origin: 1,
+			Unit: "Wh", Source: "a",
+			Class: SeriesClass{Role: "consumer", Category: category},
+		}})
+		return err
+	}
+}
+
+// failSecondRow replaces table by a view whose second row fails while it is read.
+func failSecondRow(table, columns, second string) string {
+	return `ALTER TABLE ` + table + ` RENAME TO kept; CREATE VIEW ` + table + `(` + columns +
+		`) AS SELECT ` + columns + ` FROM kept UNION ALL SELECT ` + second
+}
+
+func retired(ctx context.Context, s *Storage) error {
+	return s.Collector().Retire(ctx, minClockSlot, nil)
+}
+
+func TestSeriesWriteFaults(t *testing.T) {
+	t.Parallel()
+	same, other := ensureAs("wallbox"), ensureAs("other")
+	reclass := func(ctx context.Context, s *Storage) error {
+		_, err := s.Correction().Reclassify(ctx, "m",
+			SeriesClass{Role: "consumer", Category: "other"}, &AuditEntry{Action: "x"})
+		return err
+	}
+	run(t, []fault{
+		{"source", classed + "; " + drop("series_source"), same, "source of series"},
+		{"data of a series", classed + "; " + drop("b15_gauge"), other, "data of"},
+		{"close a series", classed + "; " + fail("UPDATE", "series"), other, "close series"},
+		{"create a series", classed + "; " + fail("INSERT", "series"), other, "create series"},
+		{
+			"counter moves on", classed + "; " + fail("UPDATE", "counter_state"), other,
+			"counter of",
+		},
+		{"fill in a class", fail("UPDATE", "series"), same, "class of series"},
+		{"class without data", classed + "; DELETE FROM b15_energy; " +
+			fail("UPDATE", "series"), other, "class of series"},
+		{"retire", fail("UPDATE", "series"), retired, "retire series"},
+		{"retire list", failSecondRow("series", "id, meter_id, channel, hidden, active_to",
+			"json('{'), 'm', 'x', 0, NULL"), retired, "retire"},
+		{"reclassify", classed + "; " + fail("UPDATE", "series"), reclass, "class of series"},
+		{"replayed readings", drop("pending_poll"), func(ctx context.Context, s *Storage) error {
+			return s.Collector().Flush(ctx,
+				Batch{Replayed: []Replayed{{Device: "d", UpTo: 1}}})
+		}, "drop pending polls"},
+		{"add pending", drop("pending_poll"), func(ctx context.Context, s *Storage) error {
+			return s.Collector().AddPending(ctx, PendingPoll{Device: "d"})
+		}, "add pending poll"},
+		{"drop open periods", drop("derived_cache"), func(ctx context.Context, s *Storage) error {
+			return s.Derive().CacheDropOpen(ctx, "2026-11-19")
+		}, "drop open periods"},
+	})
+}
+
+func TestSeriesReadFaults(t *testing.T) {
+	t.Parallel()
+	pending := func(ctx context.Context, s *Storage) error {
+		_, err := s.Collector().Pending(ctx, "d")
+		return err
+	}
+	series := func(ctx context.Context, s *Storage) error {
+		_, err := s.Read().ClassedSeries(ctx)
+		return err
+	}
+	list := func(ctx context.Context, s *Storage) error {
+		_, err := s.Correction().Reclassify(ctx, "m", SeriesClass{Role: "consumer"}, nil)
+		return err
+	}
+	const add = `INSERT INTO pending_poll(device, boot, up, at, source, raw)
+		VALUES('d', 'b', 1, 1, 's', x'00')`
+	run(t, []fault{
+		{"no pending table", drop("pending_poll"), pending, "pending polls of"},
+		{
+			"damaged pending", add + `; UPDATE pending_poll SET up='x'`, pending,
+			"pending polls of",
+		},
+		// A generated column fails for the second row only, after the first was read.
+		{
+			"pending rows", `DROP TABLE pending_poll; CREATE TABLE pending_poll (id INTEGER PRIMARY
+			KEY, device TEXT, boot TEXT, up INTEGER, source TEXT, raw BLOB);
+			INSERT INTO pending_poll VALUES (1,'d','b',1,'s',x'00'), (2,'d','b',1,'s',x'00');
+			ALTER TABLE pending_poll ADD COLUMN at INTEGER GENERATED ALWAYS AS (CASE id
+			WHEN 2 THEN abs(-9223372036854775807 - 1) ELSE 0 END) VIRTUAL`,
+			pending, "pending polls of",
+		},
+		{"damaged retire list", `UPDATE series SET hidden='x'`, retired, "retire"},
+		{"no series to retire", drop("series"), retired, "retire"},
+		{"no carry table", classed + "; " + drop("carry"), series, "series"},
+		{"damaged series", classed + ", nested='x'", series, "series"},
+		{"no series table", drop("series"), list, "series of"},
+		{"damaged class", classed + ", nested='x'", list, "series of"},
+		{"closed database", "", func(ctx context.Context, s *Storage) error {
+			_ = s.db.Close() // the read only transaction cannot begin
+			return list(ctx, s)
+		}, "reclassify"},
+		{"class rows", classed + "; " + failSecondRow("series",
+			"id, meter_id, channel, role, category, nested, hidden",
+			"json('{'), 'm', 'energy_in', 'consumer', '', 0, 0"), list, "series of"},
+	})
+}
+
+// A source is recorded once, until it changes.
+func TestSeriesSource(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, db := seeded(t)
+	require.NoError(t, ensureAs("wallbox")(ctx, s))
+	require.NoError(t, ensureAs("wallbox")(ctx, s))
+	var n int
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*) FROM series_source`).Scan(&n))
+	assert.Equal(t, 1, n)
 }

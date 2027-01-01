@@ -37,6 +37,7 @@ type retentionEnv struct {
 	now     time.Time
 	backups int
 	rows    func(query string) int
+	drop    func(t *testing.T, table string)
 }
 
 func slotAt(t time.Time) int64 { return t.Unix() / storage.SlotSeconds }
@@ -65,6 +66,11 @@ func newRetentionEnv(t *testing.T) *retentionEnv {
 	e.rows = func(query string) (n int) {
 		require.NoError(t, db.QueryRowContext(ctx, query).Scan(&n))
 		return n
+	}
+	e.drop = func(t *testing.T, table string) {
+		t.Helper()
+		_, err := db.ExecContext(ctx, `DROP TABLE `+table)
+		require.NoError(t, err)
 	}
 	var defs []storage.SeriesDef
 	for _, k := range []storage.SeriesKey{
