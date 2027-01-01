@@ -317,3 +317,29 @@ func TestDeadUnitBacksOffWhenTheCallerGivesUp(t *testing.T) {
 	_, err = c.Read(context.Background(), 2, modbus.FuncInput, 100, 2)
 	require.ErrorContains(t, err, "backoff")
 }
+
+// A serial line never retries at once: a late RTU reply would answer the retry.
+func TestSerialLineBacksOffInsteadOfRetrying(t *testing.T) {
+	t.Parallel()
+	client := mocks.NewMockClient(t)
+	opener := mocks.NewMockOpener(t)
+	opener.EXPECT().Open(mock.Anything, mock.Anything).Return(client, nil).Once()
+	client.EXPECT().Close().Return(nil).Once()
+	c, err := modbus.New(modbus.Settings{Address: "rtu:///dev/ttyUSB0", Timeout: time.Second},
+		clocktest.New(t0), opener, zerolog.Nop())
+	require.NoError(t, err)
+	c.Start()
+	t.Cleanup(c.Stop)
+
+	answer := client.EXPECT().ReadRegisters(mock.Anything, uint8(1), modbus.FuncInput,
+		uint16(100), uint16(2))
+	answer.Return([]byte{0, 1, 0, 2}, nil).Once()
+	_, err = read(c)
+	require.NoError(t, err)
+	client.EXPECT().ReadRegisters(mock.Anything, uint8(1), modbus.FuncInput, uint16(100),
+		uint16(2)).Return(nil, errors.New("timeout")).Once()
+	_, err = read(c)
+	require.ErrorIs(t, err, modbus.ErrUnavailable)
+	_, err = read(c)
+	require.ErrorContains(t, err, "backoff", "the late reply meets a closed port")
+}

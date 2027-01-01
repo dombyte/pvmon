@@ -81,11 +81,13 @@ func New(s Settings, clock util.Clock, opener Opener, log zerolog.Logger) (*Conn
 }
 
 func maxTimeout(address string) time.Duration {
-	if strings.HasPrefix(address, "rtu://") {
+	if serial(address) {
 		return MaxSerialTimeout
 	}
 	return MaxTimeout
 }
+
+func serial(address string) bool { return strings.HasPrefix(address, "rtu://") }
 
 // Start runs the worker until Stop. Calling it again has no effect.
 func (c *Conn) Start() {
@@ -221,16 +223,18 @@ func (c *Conn) open(ctx context.Context) error {
 }
 
 // lost records a transport error (no Modbus exception): a fresh connection backs the unit
-// off, a reused one is worth a retry.
+// off, a reused one is worth a retry. A serial line never retries at once: an RTU reply
+// names no register, so a late one would answer the retry and shift every later reply.
 func (c *Conn) lost(unit uint8, err error, reused bool) bool {
 	var mbErr *gridx.Error
 	if errors.As(err, &mbErr) {
 		return false
 	}
-	if !reused {
+	retry := reused && !serial(c.settings.Address)
+	if !retry {
 		c.failUnit(unit)
 	}
-	return reused
+	return retry
 }
 
 // classify maps an error: exceptions keep the connection, everything else drops it.
