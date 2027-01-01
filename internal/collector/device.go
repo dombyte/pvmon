@@ -42,7 +42,6 @@ type deviceRun struct {
 	netPend  float64   // Wh of power measured while a counter was held
 	netAt    time.Time // last netted poll; restored from the last read of the import counter
 	netMode  string
-	drift    drift
 	stale    bool             // a PV counter is frozen
 	status   map[string]int64 // last stored code per status register
 	conn     int64            // last stored connection code, -1 none

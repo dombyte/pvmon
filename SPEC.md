@@ -495,7 +495,7 @@ If the grid block has only one of the two counters, there is nothing to net. Pvm
 
 When the counters become too coarse, the device switches to method 2 and logs it once. Solis 0.1 kWh dailies and 0.01 kWh meter totals are coarse counters. They rarely move between 5 s polls. They step at *different* polls. Method 1 would then book both sides.
 
-The difference of the two counters stays the exact net over a long span. At the change of the local day, the app compares this difference with the net that it booked and logs the drift. These sums are only in memory, so a restart starts them again. An automatic correction will be built only if measurements show that it is necessary.
+The difference of the two counters stays the exact net over a long span.
 
 **State.** With `app`, the device counters are inputs. They are the hidden series `grid_import_raw` and `grid_export_raw` (`series.hidden = 1`). They have their own `counter_state` and the counter rules of 5.3. Their buckets hold the energy of the device counters, so a netting error can be repaired later. No site quantity and no view uses them. Pvmon commits them in the same transaction as the netted `energy_in` and `energy_out` buckets. A data correction does not change them.
 

@@ -314,9 +314,7 @@ func (r *deviceRun) bookNetting(b *booking) {
 	}
 	method := r.nettingMethod(b, np)
 	net, ok := r.netAmount(b, np, method)
-	r.drift.raw += b.deltas[np.imp].Wh - b.deltas[np.exp].Wh
 	if ok {
-		r.drift.booked += net
 		from := r.bookNet(b, np, net)
 		r.markEstimated(b, np.imp, from, np.in, np.out)
 	}
