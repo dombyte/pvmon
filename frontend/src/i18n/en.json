@@ -522,7 +522,11 @@
     "devices": {
       "count": "{n} device | {n} devices",
       "remove": "Remove device",
-      "confirmRemove": "Remove device “{name}”?"
+      "confirmRemove": "Remove device “{name}”?",
+      "removeNamed": "Remove {name}",
+      "removeStops": "Recording stops for: {meters}.",
+      "removeKeeps": "Past totals keep their energy.",
+      "removeHides": "Their own history is no longer shown. A meter with the same name and role shows it again."
     },
     "app": {
       "notifications": "Fault notifications",

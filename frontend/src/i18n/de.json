@@ -522,7 +522,11 @@
     "devices": {
       "count": "{n} Gerät | {n} Geräte",
       "remove": "Gerät entfernen",
-      "confirmRemove": "Gerät „{name}“ entfernen?"
+      "confirmRemove": "Gerät „{name}“ entfernen?",
+      "removeNamed": "{name} entfernen",
+      "removeStops": "Die Aufzeichnung endet für: {meters}.",
+      "removeKeeps": "Frühere Summen behalten ihre Energie.",
+      "removeHides": "Der eigene Verlauf wird nicht mehr angezeigt. Ein Zähler mit gleichem Namen und gleicher Rolle zeigt ihn wieder."
     },
     "app": {
       "notifications": "Benachrichtigung bei Störungen",

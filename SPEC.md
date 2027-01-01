@@ -1302,6 +1302,7 @@ defineWidget({
 4. **Meters, hierarchy and categories:** The wizard names a meter by its label, or by its ID without a label. pvmon proposes meters from the profile (hybrid inverter → PV strings, battery, grid, backup). If a dedicated meter exists, it proposes it as `grid`, and the inverter grid channel becomes diagnostic. Each consumer gets a category and a parent.
 5. **Plausibility check with live values:** "PV delivers 3.2 kW now – correct?". The balance PV + grid + battery ≈ consumption ± tolerance must hold. The user can select "Reverse direction" per grid or consumer meter in step 4. It sets `meters.<id>.reverse`, which swaps `energy_in` and `energy_out` and inverts `power`. It does not change stored data. The counters of the meter start again: the first reading after the change books no energy. This step also shows the netting check for grid meters.
 6. **Save:** to the DB layer, as one revision. More devices can join the draft first, because a save needs exactly one grid meter. File-owned objects are locked and marked. `pvmon config export` produces the matching YAML at any time.
+7. **Remove a device:** the app asks first. It names the meters that stop, and says that past totals keep their energy and their own history is hidden.
 
 Steps 2 to 6 are the four steps of "Add device" under Settings. The first start links to it. A stored device is edited in its row of the device list.
 
