@@ -12,7 +12,7 @@ http:
     - { id: ids,    url: "/meters/0/value_ids", interval: 1h }
     - { id: values, url: "/meters/0/values" }
     - { id: evse,   url: "/evse/state" }
-max_power: 23000          # W (3 x 32 A x 230 V, rounded up)
+max_power: 30000          # W (3 x 32 A x 230 V, rounded up)
 
 blocks:
   charger:

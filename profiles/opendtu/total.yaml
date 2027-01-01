@@ -10,7 +10,7 @@ http:
   auth: basic             # only when the read-only API is protected (user admin)
   endpoints:
     - { id: live, url: "/api/livedata/status" }
-max_power: 10000          # W, sum of all micro inverters behind one DTU
+max_power: 100000         # W, sum of all micro inverters behind one DTU
 
 blocks:
   pv:
