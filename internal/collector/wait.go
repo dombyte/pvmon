@@ -155,6 +155,7 @@ func (c *Collector) bookStored(r *deviceRun, stored []byte, at time.Time, up tim
 func (p *pollResult) add(next pollResult) {
 	p.statusEvents = append(p.statusEvents, next.statusEvents...)
 	p.logs = append(p.logs, next.logs...)
+	p.warns = append(p.warns, next.warns...)
 }
 
 // resume takes over the readings that waited when pvmon stopped. Those of an earlier boot

@@ -413,7 +413,7 @@ Pvmon writes the state in the same transaction as the bucket upsert. The raw bas
 - in proportion to the power of the same block in the direction of the counter (section 2), integrated per slot (trapezoid between polls, bridged over failed polls). A coarse step (for example 0.1 kWh) then lands where the power flowed. An outage is not bridged. When the delta differs from the measured energy and no time is unmeasured, the measured slots are scaled.
 - A shared counter (section 4.2) is split into its shares by the power of the poll that books it. Each share is placed like its counter.
 
-**Power guard.** A power value of more than 10 × `max_power`, in either direction, is a bad reading. Pvmon treats it as missing, because app netting and integration would store it as energy. Without `max_power` there is no guard.
+**Power guard.** A power value of more than 10 × `max_power`, in either direction, is a bad reading. Pvmon treats it as missing, because app netting and integration would store it as energy. It logs a warning once while the bad readings last. A counter that is replaced or jumps is also a warning. Without `max_power` there is no guard.
 
 **First step after an outage.** When a `lifetime` or `daily_reset` counter was not read for longer than the outage limit, pvmon holds the next higher reading. It books the step when the reading after it confirms it: not lower, and no further up than `max_power` permits. Else that reading waits in the same way. This also applies to the value of a group that was silent for more than 25 h. For a counter on an HTTP endpoint with an `interval`, the limit is longer by that interval.
 

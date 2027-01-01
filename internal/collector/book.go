@@ -28,8 +28,7 @@ func (r *deviceRun) bookCounters(b *booking) {
 	for _, c := range r.counters {
 		d, read := b.deltas[c.ref]
 		if d.Event != "" {
-			b.res.logs = append(b.res.logs,
-				fmt.Sprintf("%s %s: counter %s", r.dev.ID, c.ref, d.Event))
+			b.res.event(d.Event, fmt.Sprintf("%s %s: counter %s", r.dev.ID, c.ref, d.Event))
 		}
 		base, baseAt := c.base()
 		if base == nil {
@@ -41,6 +40,15 @@ func (r *deviceRun) bookCounters(b *booking) {
 		c.settle(d, baseAt, b.at)
 		b.acc.SetCounter(r.counterState(c, base, baseAt, c.seenAt(b.at)))
 	}
+}
+
+// event keeps a counter event for the log. Only an overflow is normal.
+func (p *pollResult) event(kind, msg string) {
+	if kind == EventOverflow {
+		p.logs = append(p.logs, msg)
+		return
+	}
+	p.warns = append(p.warns, msg)
 }
 
 // target is one series that a counter delta is booked into.

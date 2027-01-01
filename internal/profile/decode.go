@@ -20,6 +20,7 @@ type Value struct {
 	Num   float64
 	Text  string // string and enum channels
 	Valid bool
+	Spike bool // an impossible power, so not valid
 }
 
 // ErrMissing marks a value absent from the raw data.
@@ -74,7 +75,7 @@ const spikeFactor = 10
 // bounded is finite(n), and a missing value for an impossible power.
 func (p *Profile) bounded(unit string, n float64) Value {
 	if p.MaxPower > 0 && powerUnits()[unit] > 0 && math.Abs(n) > spikeFactor*p.MaxPower {
-		return Value{}
+		return Value{Spike: true}
 	}
 	return finite(n)
 }

@@ -309,6 +309,9 @@ func (c *Collector) afterPoll(ctx context.Context, r *deviceRun, res pollResult,
 	for _, msg := range res.logs {
 		log.Info().Msg(msg) // each is reported once per occurrence
 	}
+	for _, msg := range res.warns {
+		log.Warn().Msg(msg)
+	}
 	events := res.statusEvents
 	if e, ok := c.reportDevice(r, now, err); ok {
 		events = append(events, e)

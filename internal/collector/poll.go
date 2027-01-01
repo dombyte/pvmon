@@ -59,6 +59,7 @@ func (c *Collector) process(r *deviceRun, p polled, up time.Duration) pollResult
 		from[cn.ref], gapFrom[cn.ref] = baseAt, cn.gapFrom
 	}
 	r.watchStale(vals, at)
+	r.checkSpikes(vals, &res)
 	r.addPower(vals, at)
 	b := &booking{
 		acc: c.acc, at: at, gap: gap, vals: vals, from: from, res: &res,

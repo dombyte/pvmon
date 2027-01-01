@@ -2,6 +2,7 @@ package collector
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"time"
 
@@ -50,6 +51,7 @@ type deviceRun struct {
 	answered time.Time     // last successful fetch of this run, booked or not (lastOK: booked)
 	heard    time.Duration // uptime of the last successful poll of this run, 0 = none
 	failed   bool
+	spiking  bool // the last poll had an impossible power, which was logged
 	// waiting is the oldest reading that waits for a confirmed clock; nil: none does.
 	waiting  *storage.PendingPoll
 	replayed int64 // ID up to which waiting readings are booked
@@ -123,6 +125,7 @@ type groupRun struct {
 type pollResult struct {
 	statusEvents []storage.StatusEvent
 	logs         []string
+	warns        []string // something may be wrong: a lost or replaced counter, a bad reading
 }
 
 // runInput is what a device run is restored from.
@@ -419,6 +422,23 @@ func (d decoded) without(block string, refs []ref) decoded {
 	}
 	out[block] = channels
 	return out
+}
+
+// checkSpikes warns once when a power becomes impossible: it is treated as missing.
+func (r *deviceRun) checkSpikes(vals decoded, res *pollResult) {
+	spike := ""
+	for block, channels := range vals {
+		for name, v := range channels {
+			if v.Spike {
+				spike = block + "." + name
+			}
+		}
+	}
+	if spike != "" && !r.spiking {
+		res.warns = append(res.warns, fmt.Sprintf(
+			"%s %s: power above 10 × max_power ignored", r.dev.ID, spike))
+	}
+	r.spiking = spike != ""
 }
 
 // flagsOf maps a counter delta to bucket flags. The estimated flag of an outage is set by
