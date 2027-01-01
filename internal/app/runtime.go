@@ -159,9 +159,6 @@ func (r *runtime) apply(prev, next *Loaded) {
 		r.setCollectors(prev, next)
 		r.setSitecalc(next)
 	}
-	if prev.Result.Config.Storage != next.Result.Config.Storage {
-		r.setBackup(next)
-	}
 	r.mux.Store(r.routes(next))
 	// After the new routes: a client that reconnects must log in.
 	if prev.Result.Config.Auth.PublicRead && !next.Result.Config.Auth.PublicRead {
@@ -286,13 +283,14 @@ func (r *runtime) setSitecalc(l *Loaded) {
 	}, graceIntervals*sitecalc.Refresh)
 }
 
+// setBackup registers the backup job once: it reads the settings at every run. A rebuild
+// would have to wait for a running backup, and a stop that takes too long ends pvmon.
 func (r *runtime) setBackup(l *Loaded) {
 	r.sup.Set("backup", func() (health.Component, error) {
 		return &backupJob{
 			slot:   r.backups,
 			hourly: hourly{clock: r.o.Clock}, dbPath: l.Result.Config.Storage.Path,
-			s: backupSettings(l), interval: l.Result.Config.Storage.BackupInterval.D(),
-			log: r.log.With().Str("component", "backup").Logger(),
+			current: r.current, log: r.log.With().Str("component", "backup").Logger(),
 		}, nil
 	}, backupCheck*graceIntervals)
 }

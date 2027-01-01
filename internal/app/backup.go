@@ -75,10 +75,10 @@ func (h *hourly) LastBeat() time.Time { return h.beat.Last() }
 type backupJob struct {
 	slot chan struct{} // size 1, shared by all jobs of one directory
 	hourly
-	dbPath   string
-	s        database.BackupSettings
-	interval time.Duration
-	log      zerolog.Logger
+	dbPath  string
+	current func() *Loaded          // the configuration of a scheduled run
+	s       database.BackupSettings // of this run
+	log     zerolog.Logger
 }
 
 func (b *backupJob) Start(ctx context.Context) error {
@@ -87,9 +87,10 @@ func (b *backupJob) Start(ctx context.Context) error {
 }
 
 func (b *backupJob) maybeBackup(ctx context.Context) {
-	now := b.clock.Now()
+	now, l := b.clock.Now(), b.current()
+	b.s = backupSettings(l)
 	newest, err := database.Newest(b.s.Dir, now)
-	if err == nil && now.Sub(newest) < b.interval {
+	if err == nil && now.Sub(newest) < l.Result.Config.Storage.BackupInterval.D() {
 		return
 	}
 	path, err := b.backup(ctx, now)

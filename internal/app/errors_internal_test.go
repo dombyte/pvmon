@@ -158,13 +158,14 @@ func TestCommitAppliesWithoutReadBack(t *testing.T) {
 	assert.Equal(t, "X", r.current().Site.Name)
 }
 
-func TestStorageSettingRebuildsTheBackupJob(t *testing.T) {
+// The backup job reads the settings at every run, so nothing is rebuilt for them.
+func TestStorageSettingApplies(t *testing.T) {
 	t.Parallel()
 	r := newUIEnv(t).rt
 	_, err := r.PutSettings(context.Background(), "cli",
 		map[string]any{"storage.max_backups": 9})
 	require.NoError(t, err)
-	assert.Contains(t, r.sup.Names(), "backup")
+	assert.NotContains(t, r.sup.Names(), "backup", "not registered in this test, not rebuilt")
 	assert.Equal(t, 9, r.current().Result.Config.Storage.MaxBackups)
 }
 
