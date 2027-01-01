@@ -108,7 +108,6 @@ internal/
   http/{handler,middleware,router,server}/
   maintenance/       CLI jobs: flock, backup, import-solis, data correction
   simulate/          household model + fake sources for `pvmon simulate` (encoded via profiles)
-  export/            interface only (future MQTT, webhooks); no implementation in v1
   logging/           zerolog constructor + optional timberjack file (no global logger)
   util/              math, Clock, Slot[T], RequireAll; util/clocktest = fake Clock
   <pkg>/mocks/       mockery-generated (never hand-edit)
@@ -279,7 +278,7 @@ Shutdown is single-phase with one hard deadline of 30 s. `log.Fatal` and `os.Exi
 - The code MUST NOT read runtime files besides config and data. The UI, docs, profiles, fonts and migrations are embedded. A local profile file is read only when a device names its path.
 - The code MUST NOT contain vendor knowledge in Go. Registers, JSON paths, scales, signs, status maps and counter kinds belong in profiles.
 - The UI MUST NOT flip signs. Profiles normalise signs per role (SPEC.md section 2). The frontend shows what the API delivers.
-- The code MUST NOT write to devices. Version 1 is read-only. The `Commander` interface is reserved and not implemented.
+- The code MUST NOT write to devices. Version 1 is read-only.
 - The code MUST NOT add locks on top of the Modbus library. The per-address FIFO queue serialises requests. Lock only state that you own.
 - The code MUST NOT contain EMS logic, costs, savings, metrics export or telemetry (sections 1 and 17).
 

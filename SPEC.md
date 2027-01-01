@@ -298,7 +298,7 @@ The profiles and their fixtures are in `profiles/`.
 ### 4.4 Read-only guarantee and future write path
 
 - The transport interface `Reader` has no write method. In v1 Modbus uses only function codes 03 and 04, and HTTP uses only `GET`.
-- A separate interface `Commander` is reserved for later single commands (for example `max_soc`). Profiles will declare these commands explicitly with ranges (`commands: { max_soc: { addr: …, range: [10, 100] } }`). Execution will need the token scope `control`. Pvmon will write an audit log entry for it and will never run it in a loop. In v1 `Commander` is neither implemented nor registered.
+- Writing to devices is future work (section 17). Each command will be declared in the profile with its range, need the token scope `control`, write an audit entry and never run in a loop.
 
 ### 4.5 Profile management
 
@@ -754,7 +754,7 @@ Command: `pvmon import-solis --db solis.db --map map.yaml`.
 The import follows these rules:
 
 - **Energy:** each daily value of solis for a mapped series becomes one energy bucket. The bucket is in the last slot of its local day (`estimated|imported`). A day with such a bucket counts as complete. Pvmon skips days from today on. It also skips days from the first local day for which pvmon already stored data. A running installation therefore keeps its own data, and the import fills only the history before it. Pvmon skips negative daily values and reports them.
-- **Lifetime:** the solis total minus Σ all solis daily values that are not negative, of a series (baselines of purged days) becomes `carry` before the first imported slot. Pvmon reports a total that is below the daily sum. It never carries a negative value.
+- **Lifetime:** the solis total minus Σ all solis daily values that are not negative, of a series (baselines of purged days) becomes `carry` before the first imported slot. Pvmon reports a total that is below the daily sum. It never carries a negative value. The energy of the first day of pvmon before its start is not in the lifetime total.
 - **Months and years:** pvmon has only the daily values. A solis month or year can have a stored value that differs from its daily sum by more than 0.05 kWh. Causes are cutover offsets and days without daily rows. Pvmon lists such a month or year in the summary. A zero row without daily values means "no data". It is not a mismatch.
 - **Status:** the status log of solis for mapped keys before the cutoff becomes `status_event` of one device.
 - **Map:**
@@ -1347,7 +1347,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
 - The collector stores a status change as `status_event` only on change, with the raw code. Level and texts come from the profile at read time, so a profile fix also corrects the history. A collector restores the last stored code per register at start, so a restart stores nothing unchanged.
 - The collector stores the connection of each device in the same way under the register `@connection` (online, offline, stale, and stopped when pvmon stops polling). The devices page therefore shows offline times, and shows the time that pvmon did not run as no data.
 - A profile status entry may carry a `label` {de, en}. It is the register name on the device page. Status keys are identifiers (`[a-z][a-z0-9_]*`).
-- Notifications: browser notifications only (section 11.12). Webhooks and MQTT come later through the `export` interface.
+- Notifications: browser notifications only (section 11.12).
 
 ## 13. CLI commands
 
@@ -1450,9 +1450,9 @@ Cross-cutting from Phase 2 on: i18n, the Graphite design system, accessibility c
 
 | Item | Hook in v1 |
 | --- | --- |
-| MQTT import (transport) and export of normalised values | `transport` interface, `export` interface |
-| Webhooks for faults (ntfy, Gotify, Home Assistant) | `export` interface |
-| Single control commands (e.g. max SoC) | `Commander` interface, token scope `control` reserved |
+| MQTT import (transport) and export of normalised values | `transport` interface, event bus |
+| Webhooks for faults (ntfy, Gotify, Home Assistant) | event bus |
+| Single control commands (e.g. max SoC) | token scope `control` reserved |
 | SunSpec discovery with a generic profile | profile schema, `modbus` transport |
 | Utility meter via optical read head (Tasmota SML over HTTP JSON) | HTTP transport, `grid` role |
 | Comparison with utility meter readings (1.8.0 / 2.8.0) entered by an admin | admin auth, report data-quality section |
