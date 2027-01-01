@@ -167,7 +167,8 @@ func (g *guard) hold(v float64, at time.Time) Delta {
 func (g *guard) confirmJump(v float64, at time.Time) Delta {
 	out := Delta{Event: EventJump, Lost: true}
 	switch wh := v - g.base.v; {
-	case g.restored && g.cfg.plausible(wh, ResetOverdue, v):
+	// From a stored 0 this is a counter that read 0 and is back, not a day's energy.
+	case g.restored && g.base.v > 0 && g.cfg.plausible(wh, ResetOverdue, v):
 		out = Delta{Wh: wh}
 	// A step of a slowly refreshed counter stays; a bad reading does not.
 	case g.cfg.plausible(wh, g.since(at), v):
@@ -188,6 +189,8 @@ type Lifetime struct {
 	// reading of 0 is safe: it replaces nothing for ResetOverdue.
 	old    *reading
 	booked float64
+	// swapped: the other counter of a netted meter was replaced, so a 0 is the new meter.
+	swapped bool
 }
 
 // NewLifetime returns a tracker; base restores the persisted raw value (nil = none).
@@ -289,14 +292,14 @@ func (l *Lifetime) decrease(v float64, at time.Time, d float64) Delta {
 		return Delta{Held: true}
 	}
 	l.rose = l.rose || v > first.v
-	if at.Sub(first.at) < confirmAfter(v) {
+	if at.Sub(first.at) < l.confirmAfter(v) {
 		return Delta{Held: true}
 	}
 	// The new meter's energy since its first reading is real and is booked.
 	if l.old == nil {
 		l.old, l.booked = &reading{l.base.v, l.seen}, 0
 	}
-	l.base, l.held, l.drop, l.rose = &reading{v, at}, nil, nil, false
+	l.base, l.held, l.drop, l.rose, l.swapped = &reading{v, at}, nil, nil, false, false
 	return Delta{Wh: max(0, v-first.v), Event: EventReplaced, From: first.at}
 }
 
@@ -308,8 +311,8 @@ func (l *Lifetime) restartsWait(first *reading, v float64, at time.Time) bool {
 // confirmAfter is how long a low reading v must persist before it is a new meter. A device
 // can read 0 for hours: as long as the old value stays the base, its return is a plain
 // step, also after a restart.
-func confirmAfter(v float64) time.Duration {
-	if v == 0 {
+func (l *Lifetime) confirmAfter(v float64) time.Duration {
+	if v == 0 && !l.swapped {
 		return ResetOverdue
 	}
 	return ResetConfirm
@@ -327,18 +330,26 @@ func (l *Lifetime) firstDrop(at time.Time) *reading {
 // Integrator integrates power between two consecutive successful polls (trapezoid).
 type Integrator struct {
 	prev *reading
+	read bool // it had a reading once
 }
 
 // Update returns the signed energy in Wh since the previous poll; ok is false when there
 // is no previous poll or the poll followed a gap (the gap stays a gap).
 func (i *Integrator) Update(p float64, at time.Time, gap bool) (wh float64, ok bool) {
 	prev := i.prev
-	i.prev = &reading{p, at}
+	i.prev, i.read = &reading{p, at}, true
 	if prev == nil || gap || !at.After(prev.at) {
 		return 0, false
 	}
 	return (prev.v + p) / 2 * at.Sub(prev.at).Hours(), true
 }
 
-// Reset forgets the previous poll (after a failed poll).
+func (i *Integrator) polled() bool { return i.prev != nil }
+
+// older reports that the previous reading is more than limit back.
+func (i *Integrator) older(at time.Time, limit time.Duration) bool {
+	return i.polled() && at.Sub(i.prev.at) > limit
+}
+
+// Reset forgets the previous poll (after an invalid value).
 func (i *Integrator) Reset() { i.prev = nil }

@@ -372,3 +372,25 @@ func TestNettingDailyRestartKeepsTime(t *testing.T) {
 	assert.InDelta(t, 500, got.Wh, 1)
 	assert.Zero(t, got.Flags&storage.FlagUnplaced)
 }
+
+// A failed poll is integrated: the coarse counters step at different polls, so their
+// difference over that poll would book one side only.
+func TestNettingIntegratesAcrossAFailedPoll(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, nettingProfile(10),
+		site.DeviceSpec{Unit: 1, Netting: "app", Interval: 5 * time.Second}, "grid")
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		sec := int(now.Sub(moreStart).Seconds())
+		if sec%40 == 35 { // the next poll alone sees the import step
+			return nil, errors.New("no answer")
+		}
+		// 900 W in both directions, net 0, the export steps 20 s before the import.
+		return gridWords(uint32(10*(sec/40))+500, uint32(10*((sec+20)/40))+300, 0), nil
+	}}
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}),
+		moreStart.Add(time.Hour))
+	from, to := moreStart.Add(-time.Hour), moreStart.Add(2*time.Hour)
+	assert.InDelta(t, 0, e.total(t, "grid", "energy_in", from, to).Wh, 11)
+	assert.InDelta(t, 0, e.total(t, "grid", "energy_out", from, to).Wh, 11)
+}

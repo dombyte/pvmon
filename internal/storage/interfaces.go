@@ -164,6 +164,9 @@ const (
 	ConnectionOffline int64 = 1
 	ConnectionStopped int64 = 2 // pvmon stopped polling: no data until the next change
 	ConnectionStale   int64 = 3 // the device answers, but a PV counter is frozen
+	// ConnectionStoppedDown is a stop while the last reading was already older than the
+	// stop: the next run must not bridge from it.
+	ConnectionStoppedDown int64 = 4
 )
 
 // StatusEvent is a status change of a device register.

@@ -122,19 +122,75 @@ func TestPowerOnlySmallStepBackLeavesNoGap(t *testing.T) {
 	assert.InDelta(t, 250, tot.Wh, 5, "15 min at 1 kW")
 }
 
-// Polls that failed are missed, also when the clock then steps back behind the last one.
-func TestPowerOnlyFailedPollBeforeStepBackLeavesAGap(t *testing.T) {
+// A short failure is bridged like a counter's, a longer one stays a gap (spec 5.3).
+func TestPowerOnlyBridgesAShortFailureOnly(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		down time.Duration
+		gap  bool
+	}{{time.Minute, false}, {8 * time.Minute, true}} {
+		e := newEnv(t, moreStart)
+		s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+		src := &fnSource{clock: e.clock, f: func(at time.Time) (map[int]uint16, error) {
+			if !at.Before(minutes(18)) && at.Before(minutes(18).Add(tc.down)) {
+				return nil, errors.New("no answer")
+			}
+			return map[int]uint16{100: 1}, nil
+		}}
+		e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}), minutes(45))
+		tot := e.total(t, "main", "energy_out", minutes(15), minutes(30))
+		assert.Equal(t, tc.gap, tot.Flags&storage.FlagGap != 0, "%v down", tc.down)
+		if !tc.gap {
+			assert.InDelta(t, 250, tot.Wh, 2, "15 min at 1 kW")
+		}
+	}
+}
+
+// A clean restart within the limit leaves no hole: the first reading reaches back to it.
+func TestPowerOnlyRestartIsBridged(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return map[int]uint16{100: 1}, nil
+	}}
+	srcs := map[string]collector.Source{"d1": src}
+	e.runStopped(t, e.build(t, s, srcs), minutes(20))
+	e.clock.Advance(time.Minute)
+	e.runStopped(t, e.build(t, s, srcs), minutes(45))
+	tot := e.total(t, "main", "energy_out", minutes(15), minutes(30))
+	assert.Zero(t, tot.Flags&storage.FlagGap)
+	assert.InDelta(t, 250, tot.Wh, 2, "15 min at 1 kW")
+}
+
+// A power value that is invalid from the start of a run leaves its slots as a gap.
+func TestPowerOnlyInvalidFromTheStartIsAGap(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return map[int]uint16{}, nil
+	}}
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}), minutes(45))
+	tot := e.total(t, "main", "energy_out", minutes(15), minutes(30))
+	assert.NotZero(t, tot.Flags&storage.FlagGap)
+}
+
+// A stop while the device does not answer says nothing about the last reading, so the
+// first reading of the next run does not bridge from it.
+func TestPowerOnlyStopDuringAFailureLeavesAGap(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, moreStart)
 	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
 	src := &fnSource{clock: e.clock, f: func(at time.Time) (map[int]uint16, error) {
-		if !at.Before(minutes(20).Add(-5*time.Second)) && at.Before(minutes(20)) {
-			return nil, errors.New("no answer")
+		if !at.Before(minutes(31)) && at.Before(minutes(43)) {
+			return nil, errors.New("down")
 		}
 		return map[int]uint16{100: 1}, nil
 	}}
-	srcs := map[string]collector.Source{"d1": backSource{src, minutes(20)}}
-	e.runStopped(t, e.build(t, s, srcs), minutes(45))
-	tot := e.total(t, "main", "energy_out", minutes(15), minutes(30))
+	srcs := map[string]collector.Source{"d1": src}
+	e.runStopped(t, e.build(t, s, srcs), minutes(42))
+	e.runStopped(t, e.build(t, s, srcs), minutes(50))
+	tot := e.total(t, "main", "energy_out", minutes(30), minutes(45))
 	assert.NotZero(t, tot.Flags&storage.FlagGap)
 }

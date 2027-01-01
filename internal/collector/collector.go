@@ -338,7 +338,7 @@ func (c *Collector) storeStatus(ctx context.Context, r *deviceRun,
 func (c *Collector) storeStopped(ctx context.Context, now time.Time) {
 	var events []storage.StatusEvent
 	for _, r := range c.devs {
-		if e, ok := r.connectionChange(storage.ConnectionStopped, now); ok {
+		if e, ok := r.connectionChange(r.stopCode(), now); ok {
 			events = append(events, e)
 		}
 	}

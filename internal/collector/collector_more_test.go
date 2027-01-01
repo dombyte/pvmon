@@ -594,7 +594,7 @@ func TestOfflineDeviceIsReported(t *testing.T) {
 	assert.False(t, c.LastBeat().Before(moreStart.Add(time.Minute-pollInterval)))
 	last, err := e.store.Collector().LastStatus(context.Background(), "d1")
 	require.NoError(t, err)
-	assert.Equal(t, storage.ConnectionStopped, last[storage.ConnectionRegister].Code)
+	assert.Equal(t, storage.ConnectionStoppedDown, last[storage.ConnectionRegister].Code)
 	ev, err := e.store.Read().StatusEvents(context.Background(), "d1", 0,
 		moreStart.Add(time.Hour).UnixMilli(), 10)
 	require.NoError(t, err)

@@ -39,13 +39,14 @@ type deviceRun struct {
 	integ    map[ref]*Integrator  // per integrated power channel
 	netInt   Integrator
 	netHeld  float64   // Wh of method 1 net below nettingDeadband, not booked yet
-	netPend  float64   // Wh of power measured while a counter was held
+	netPend  netSum    // power measured while a counter was held
 	netAt    time.Time // last netted poll; restored from the last read of the import counter
 	netMode  string
 	stale    bool             // a PV counter is frozen
 	status   map[string]int64 // last stored code per status register
 	conn     int64            // last stored connection code, -1 none
 	lastOK   time.Time
+	downStop time.Time     // a stop of an earlier run that followed no answer
 	answered time.Time     // last successful fetch of this run, booked or not (lastOK: booked)
 	heard    time.Duration // uptime of the last successful poll of this run, 0 = none
 	failed   bool
@@ -342,9 +343,44 @@ func (r *deviceRun) unpaired(np *nettingPlan, vals decoded, at time.Time) []ref 
 	case impHeld == expHeld:
 		return nil
 	case impHeld:
-		return []ref{np.exp}
+		return r.hidden(np.imp, iv.Num, np.exp, ev.Num, at)
 	}
-	return []ref{np.imp}
+	return r.hidden(np.exp, ev.Num, np.imp, iv.Num, at)
+}
+
+// hidden is what to hide while the counter x is held and other is not: other, unless both
+// are a replaced meter now.
+func (r *deviceRun) hidden(x ref, v float64, other ref, ov float64, at time.Time) []ref {
+	if r.swap(x, v, other, ov, at) {
+		return nil
+	}
+	return []ref{other}
+}
+
+// swap lets the counter x, which waits at 0, be replaced now when the other counter of the
+// meter is confirmed as replaced: a meter that never counts one direction stays at 0, and
+// netting would wait for it.
+func (r *deviceRun) swap(x ref, v float64, other ref, ov float64, at time.Time) bool {
+	if v != 0 || !r.replaces(other, ov, at) {
+		return false
+	}
+	c := r.byRef[x].life // x is held, so it is a lifetime counter
+	c.swapped = true
+	if !r.holds(x, v, at) {
+		return true
+	}
+	c.swapped = false // it has read 0 for less than ResetConfirm
+	return false
+}
+
+// replaces reports whether the reading v confirms x as a replaced meter (a dry run). A
+// daily counter never does.
+func (r *deviceRun) replaces(x ref, v float64, at time.Time) bool {
+	var dry Lifetime
+	if c := r.byRef[x]; c.life != nil {
+		dry = *c.life
+	}
+	return dry.Update(v, at).Event == EventReplaced
 }
 
 // holds reports whether the lifetime tracker of x would hold the reading v: a dry run on
