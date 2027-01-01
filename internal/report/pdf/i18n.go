@@ -21,7 +21,7 @@ const (
 	thousands = 3
 	// apiDecimals: values are rounded like the JSON answer first, so the PDF and the
 	// Reports page never differ in the last digit (spec 12).
-	apiDecimals = 2
+	apiDecimals = 3
 	oneDecimal  = 1
 )
 

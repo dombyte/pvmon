@@ -162,7 +162,10 @@ type ReportQuality struct {
 	EstimatedDays int    `json:"estimated_days"`
 }
 
-func kwh(wh float64) float64 { return util.Round(wh/whPerKWh, decimals) }
+// kwhDecimals keeps 1 Wh, so the UI and the PDF round a day once, as history does.
+const kwhDecimals = 3
+
+func kwh(wh float64) float64 { return util.Round(wh/whPerKWh, kwhDecimals) }
 
 func kwhp(wh *float64) *float64 {
 	if wh == nil {

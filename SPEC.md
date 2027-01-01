@@ -1335,7 +1335,7 @@ Reports keep the definitions of solis. They compute on site quantities from 15-m
 - A day counts only with data for every series of the section. The report lists missing days and never counts them as 0 kWh. Ratios that need stable data (battery quotient, balance difference) appear only from 28 complete days.
 - The report keeps standard figures apart from the estimates of this app (≈; CSV columns `_est_kwh`).
 
-**Formats:** JSON preview, CSV and PDF (A4; summary, flows, patterns + comparison, table, method page. A report of one period leaves out the charts and the table, one with fewer than 2 complete days the patterns. A comparison without a common day is one sentence). Rounding: API 2 decimals, PDF and UI 1 decimal, identical digits. The PDF palette is a print palette. It is independent of the UI theme and readable in greyscale. The language comes from `lang`.
+**Formats:** JSON preview, CSV and PDF (A4; summary, flows, patterns + comparison, table, method page. A report of one period leaves out the charts and the table, one with fewer than 2 complete days the patterns. A comparison without a common day is one sentence). Rounding: the report API gives kWh with 3 decimals (1 Wh) and percent with 2. PDF and UI show 1 decimal with identical digits. The PDF palette is a print palette. It is independent of the UI theme and readable in greyscale. The language comes from `lang`.
 
 **Status:**
 
