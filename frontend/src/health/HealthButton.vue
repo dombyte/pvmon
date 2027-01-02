@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Sheet from '@/components/Sheet.vue'
 import { useLayout } from '@/layout/mode'
-// The data quality of the page, top right (spec 11.6): five rising bars for the
+// The data quality of the page, top right (spec 11.2): five rising bars for the
 // share of the expected 15-minute values, and a popover with the details.
 import { RefreshCw } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref } from 'vue'

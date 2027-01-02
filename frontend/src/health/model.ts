@@ -1,4 +1,4 @@
-// Data quality as the header shows it (spec 11.6): shares of the expected 15-minute slots.
+// Data quality as the header shows it (spec 11.2): shares of the expected 15-minute slots.
 import type { QualityResponse, QualitySeries } from '@/api/types'
 
 export type Level = 'excellent' | 'good' | 'patchy' | 'poor'

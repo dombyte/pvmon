@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// UI visual and accessibility tests (spec 15): the built UI from `vite preview` against a
+// UI visual and accessibility tests (AGENTS.md section 9): the built UI from `vite preview` against a
 // mocked API (e2e/mock.ts), so no backend, network or real clock is involved.
 const port = 4173
 

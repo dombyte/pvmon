@@ -24,7 +24,7 @@ import ProbeView from './ProbeView.vue'
 import ProblemList from './ProblemList.vue'
 import { useWizard } from './state'
 
-// One device (spec 11.14 step 2): its connection, which the profile limits; "Test" reads
+// One device (spec 11.14): its connection, which the profile limits; "Test" reads
 // it once before it goes into the draft. `device` is the ID of a device of the draft to
 // edit, empty for a new one with `profile`.
 const props = defineProps<{ device?: string; profile?: string }>()

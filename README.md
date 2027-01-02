@@ -254,8 +254,9 @@ numbers.
 
 ## Development
 
-- [SPEC.md](SPEC.md) is the specification of the application: behaviour, configuration,
-  profiles, storage, API, user interface and acceptance gates.
+- [SPEC.md](SPEC.md) is the specification of the backend: behaviour, configuration,
+  profiles, storage and API.
+- [UI.md](UI.md) is the specification of the web UI.
 - [AGENTS.md](AGENTS.md) gives the rules for the codebase: structure, architecture, code
   rules, tests, dependencies and the Git workflow. It applies to persons and to coding
   agents.

@@ -9,7 +9,7 @@ import { usePreferencesStore } from '@/stores/preferences'
 import { useSessionStore } from '@/stores/session'
 import { useSiteStore } from '@/stores/site'
 
-// First start (spec 11.14 step 1): setup code from the log, first admin, language.
+// First start (spec 11.14): setup code from the log, first admin, language.
 const { t } = useI18n()
 const router = useRouter()
 const session = useSessionStore()

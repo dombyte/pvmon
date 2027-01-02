@@ -415,7 +415,7 @@ const isString = (b: BlockInfo) =>
 const inverterGrid = (b: BlockInfo | undefined) => b?.roles_allowed.includes('inverter') ?? false
 
 /**
- * The meters proposed for a device (spec 11.14 step 3): one per block of the profile,
+ * The meters proposed for a device (spec 11.14): one per block of the profile,
  * phases left out. A second grid block becomes `inverter` (diagnostic) when its profile
  * allows it, a `consumer` otherwise. PV strings sit below the device's PV total and are
  * suggested only when the probe shows them delivering.
@@ -543,7 +543,7 @@ interface Balance {
 }
 
 /**
- * The live balance of the draft (spec 11.14 step 5, signs as in spec 2): consumption =
+ * The live balance of the draft (spec 11.14, signs as in spec 2): consumption =
  * PV + grid + battery; it must not be negative, and the consumers directly under the site
  * must fit into it, both within a tolerance.
  */

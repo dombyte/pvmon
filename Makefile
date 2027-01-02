@@ -101,7 +101,7 @@ clean:
 run: build
 	./$(BINARY_NAME)
 
-# UI screenshots + axe (spec 15) in the same Playwright image as CI, so local baselines
+# UI screenshots + axe (AGENTS.md section 9) in the same Playwright image as CI, so local baselines
 # match CI pixel for pixel. The version follows @playwright/test (Renovate groups both).
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.66.1-noble
 # Rootless podman maps --user to another host user, who cannot write the results. keep-id

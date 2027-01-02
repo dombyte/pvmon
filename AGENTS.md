@@ -1,136 +1,101 @@
 # Agent instructions
 
-This file is the complete rule set for the pvmon codebase: structure, architecture, code,
-tests, dependencies and workflow. [SPEC.md](SPEC.md) describes what the application does.
+The rules for work on the pvmon code. Read the other documents when the task needs them:
 
-- **MUST** means the rule is required. A MUST deviation is valid only when section 12.3 lists it.
-- **SHOULD** means the rule is required unless a written reason exists.
-- **MAY** means the rule is optional.
+| File | Content |
+| --- | --- |
+| [SPEC.md](SPEC.md) | behaviour and design of the backend |
+| [UI.md](UI.md) | behaviour and design of the web UI |
 
-When the code and this file do not agree, fix one of them in the same change. For behaviour,
-SPEC.md wins. For code rules, this file wins. References to "SPEC.md section N" point to the
-specification; all other section numbers point to this file.
-
-Write all documentation and comments in English and in ASD-STE100 Simplified Technical
-English. Only the German translation file of the UI is German.
-
-Documentation MUST contain only information that the reader needs. Do not add marketing
-text, slogans, repeated summaries or filler. In ASD-STE100, a procedural sentence has at
-most 20 words and one instruction. A descriptive sentence has at most 25 words. Examine
-each technical statement against the code before you write it.
+- **MUST** means required. A MUST deviation is valid only when section 12 lists it.
+- **SHOULD** means required unless a written reason exists. **MAY** means optional.
+- When the code and a document disagree, fix one of them in the same change. For behaviour,
+  SPEC.md and UI.md win. For code rules, this file wins.
+- Write documentation and comments in ASD-STE100 Simplified Technical English. A procedural
+  sentence has at most 20 words, a descriptive one at most 25. No filler. Check each technical
+  statement against the code. Only the German translation file of the UI is German.
 
 ## 1. Overview
 
-One Go binary is the whole application. The `go:embed` directive puts these parts into the binary:
+One Go binary is the whole application. `go:embed` puts the frontend, Swagger UI, profiles,
+PDF fonts, password list and migrations into it. The code never reads embedded files from disk.
 
-- the frontend (`frontend/dist`)
-- Swagger UI and the OpenAPI document (the documentation site is not embedded)
-- all built-in profiles
-- the PDF fonts
-- the list of common passwords
-- the database migrations
-
-At runtime the application needs only the binary, an optional `config.yaml` and the data directory. Local profile files are optional (SPEC.md section 4.5). The code never reads embedded files from disk.
-
-## 2. Tools
+## 2. Commands
 
 ```bash
-make check                                  # ./scripts/pre-commit.sh, check-only (no mockery)
-golangci-lint fmt --config .golangci.yml    # gofumpt + goimports (prefix github.com/dombyte/pvmon)
+make check                                  # all checks (./scripts/pre-commit.sh)
+golangci-lint fmt --config .golangci.yml
 golangci-lint run --config .golangci.yml
-make sim | sim-rand                         # full simulation with -race; seed 1 | random seed
-go tool deadcode -test ./...
-go tool govulncheck ./...
-go tool mockery                             # regenerate mocks (.mockery.yaml)
-go test -race ./...                         # as in CI
+go test -race ./...
 go test -race -tags integration ./...       # real devices, never in CI
-go test -tags simulation -run Simulation ./internal/collector    # in make check, not in CI
+make sim | sim-rand                         # full simulation, fixed | random seed
+make fuzz | bench                           # core only
 go test -tags simulation -run ProfileSimulation ./internal/collector -profile=<id or file>
-make assets | build | all | docker          # dists; ./pvmon with ldflags; both; dev image
-make docs | docs-site                       # Swagger UI for the binary; documentation site
-make license | license-update               # license check; write the notices file
-make e2e | e2e-update                       # Playwright screenshots + axe in the CI image
-go run ./cmd [-config <path>]               # server (default ./config.yaml)
-go run ./cmd simulate --setup R3            # fake transports for UI work (SPEC.md section 13)
-go run ./cmd dump --device <id>             # record a fixture from a real device
-go run ./cmd profile validate <file>        # profile authoring
-go run ./cmd import-solis --db solis.db --map example/import-solis.map.yaml
-go run ./cmd version                        # build info (also -version)
+go tool mockery                             # regenerate mocks
+make all                                    # assets and binary; `make build` needs the assets
+make docs | e2e | e2e-update | license-update
+go run ./cmd [-config <path>]               # server
+go run ./cmd simulate --setup R3            # fake devices for UI work
 cd frontend && npm run typecheck && npm run lint && npm run knip && npm test
 ```
 
-- `make check` runs the checks of CI and the collector simulation, which CI does not run. CI (`checks.yml`) also runs the tidy check, the mock drift check, the profile golden tests, the frontend checks, the docs build, the i18n key check, the bundle budget and the Playwright e2e tests. Run `make check` before every merge.
-- `.golangci.yml` is the source of the lint and size rules (taken over from solis). Do not relax it without a deviation in section 12.3.
-- The toolchain is Go 1.27.5 (`go` directive in `go.mod`). Pin tool versions. Bump them deliberately. Use the same versions locally and in CI.
-- Go tools (mockery, deadcode, govulncheck, go-licenses) are `tool` directives in `go.mod`. Run them with `go tool <name>`. Bump them with `go get -tool <module>@vX.Y.Z`. A pinned `go run` checks sum.golang.org on every CI run.
-- golangci-lint and goreleaser run as pinned prebuilt binaries. Never use them as Go modules.
-- Use only the dependencies in section 10. A new dependency (Go or npm) needs a row there with version, reason and the stdlib alternative that you considered. Add the row in the same change. Use the stdlib first.
-- Renovate is the only dependency updater. `renovate.json` MUST track every pinned version:
-  - gomod, incl. the Go tools
-  - Dockerfiles and compose files
-  - GitHub Actions
-  - npm in `frontend/` and `docs/`
-  - a regex manager for the golangci-lint `version:`
+SPEC.md section 13 gives the subcommands.
 
-  A change that adds a pin extends `renovate.json`.
-- Licenses: `scripts/licenses.mjs` checks the licenses (Go with `go-licenses`) and writes `LICENSES/THIRD_PARTY_NOTICES.md`. The file has no versions, so a version update alone does not change it. `make check` and CI stop if the file is old. Run `make license-update` after you add or remove a dependency, or when a license text changes. Then commit the file. Texts that no tool finds are in `LICENSES/`. A change that adds such third-party code MUST add its text there and to the script.
-- Syntax grammars: `docs/site/.vitepress/grammars.mjs` removes the grammars that the site does not use, because some have the GPL license. Before you add a grammar, make sure that its license permits it.
-- Documentation site: `docs.yml` publishes only one version, after each stable release or by a manual start. A manual start on `main` publishes `main`. `npm --prefix docs run dev` shows the site and the API pages locally.
-- Release: push a SemVer tag `vX.Y.Z` on `main`. `release.yml` runs the checks again. goreleaser (`make assets` in its before hooks) builds the archives and images. The image tag `latest` exists only for stable releases.
+- Run `make check` before every merge. CI does not run the collector simulation.
+- `.golangci.yml` gives the lint and size rules. Do not relax it without a deviation.
+- Pin tool versions, the same locally and in CI. `go.mod` gives the Go version. Go tools are
+  `tool` directives. golangci-lint and goreleaser are prebuilt binaries, never Go modules.
+- `renovate.json` MUST track every pinned version. A change that adds a pin extends it.
+- Licenses: run `make license-update` after a dependency or license change, and commit
+  `LICENSES/THIRD_PARTY_NOTICES.md`. Add the text of copied third-party code to `LICENSES/` and
+  to `scripts/licenses.mjs`.
+- Docs site grammars: check the license before you add one to `grammars.mjs` (some are GPL).
+- Release: push a tag `vX.Y.Z` on `main`. `release.yml` checks and publishes.
 
 ## 3. Structure
 
-The repository has this structure:
-
 ```
-cmd/                 main.go (dispatch, signal ctx, exit code, ldflags), one file per subcommand
+cmd/                 main.go and one file per subcommand
 internal/
-  app/               composition root: Create* factories, health adapters, logger, config mapping
-  buildinfo/         build info passed down from cmd
-  config/            koanf layering (defaults → DB → file → env), structural Validate()
-  configstore/       UI config persistence, config_rev, history, secret encryption
-  site/              effective site model, series catalogue, capabilities
-  profile/           schema, loader (embedded IDs + explicit local file paths), decoder, status maps
-  transport/modbus/  TCP/RTU client, shared connection + FIFO queue per address, reconnect
-  transport/http/    GET client, basic/digest auth, no cross-host redirects
-  collector/         scheduler, normaliser, counter tracker, integrator, netting, bucket accumulator
-  livecache/         newest value per channel; publishes change events
-  sitecalc/          live site quantities (debounced)
-  derive/            periods, site quantities, ratios, derived_cache
-  eventbus/          typed events; Publish never blocks; a full subscriber loses its oldest event
-  health/            supervisor, component contract, restart budget, ErrHealthFatal, snapshot
-  storage/           sole SQLite owner; write-domain interfaces; read store
-  database/          migrations, backups, integrity checks
-  auth/              users, sessions, API tokens, CSRF, rate limit
-  report/            PURE report model; csv/, pdf/ renderers (signintech/gopdf, embedded Inter)
-  service/           read services for HTTP (site, energy, gauge, devices, report, health)
-  ws/                subscription protocol, per-client diff, same-origin upgrader
-  http/{handler,middleware,router,server}/
-  maintenance/       CLI jobs: flock, backup, import-solis, data correction
-  simulate/          household model + fake sources for `pvmon simulate` (encoded via profiles)
-  logging/           zerolog constructor + optional timberjack file (no global logger)
-  util/              math, Clock, Slot[T], RequireAll; util/clocktest = fake Clock
-  <pkg>/mocks/       mockery-generated (never hand-edit)
-profiles/<vendor>/   built-in YAML profiles (embedded via go:embed); fixtures + golden values next to them
-frontend/            Vue 3 + Vite + Pinia + vue-i18n + Tailwind 4 + @lucide/vue + ECharts
-docs/                openapi.yaml + Swagger UI (built to docs/dist, embedded); site/ = VitePress
-                     guide and API pages (built to docs/dist-site, GitHub Pages only)
-example/             docker-compose (TCP, RTU) and config.yaml templates
-.dev/                local development material (gitignored, not part of the project)
+  app/               composition root
+  buildinfo/         version information
+  config/            configuration layers and validation
+  configstore/       stored configuration and secrets
+  site/              site model, series, capabilities
+  profile/           device profiles: schema, loader, decoder
+  transport/         modbus/ and http/ clients
+  collector/         polling, counters, netting, buckets
+  livecache/         newest value per channel
+  sitecalc/          live site quantities
+  derive/            periods, site quantities, ratios, cache
+  eventbus/          typed events, non-blocking publish
+  health/            supervisor
+  storage/           only SQLite owner
+  database/          migrations, backups
+  auth/              users, sessions, tokens
+  report/            report model, CSV, PDF
+  service/           read services for HTTP
+  ws/                WebSocket protocol
+  http/              handler/ middleware/ router/ server/
+  maintenance/       CLI jobs
+  simulate/          fake household
+  logging/  util/    logger; math, Clock
+  <pkg>/mocks/       generated, never edit
+profiles/<vendor>/   built-in profiles, fixtures, golden values
+frontend/            Vue UI
+docs/                OpenAPI, Swagger UI, documentation site
+example/             compose and config templates
 ```
 
-All Go code lives in `internal/`, at most 3 levels deep. Do not add a `pkg/` directory without the maintainer's confirmation.
-
-These package rules apply:
-
-- **config** imports no domain package. `Validate()` reports every problem with its field path (`meters.grid.device: unknown device "meterr"; …`), never only the first. Domain rules are `config.Rule`s from `app.ConfigRules()`. Examples of domain rules: Modbus address, `rollover` HH:MM, profile/role compatibility, exactly one `grid` meter, parent cycles. `app` maps sections onto the own `Settings` of each package.
-- **profile**: a device names a built-in profile by ID or a local file by path. A path ends in `.yaml` or `.yml` and is relative to the config file. There is no implicit override directory. An invalid file never falls back silently to the built-in profile (SPEC.md section 4.5). Everything vendor-specific is YAML, never Go. Go code is allowed only for a new transport or a special driver behind the same interface (SPEC.md section 4.1).
-- **transport**: it does raw reads and error classification only. Construction never fails on an unreachable device; the transport starts as `Recovering`. A timeout on an open Modbus TCP connection causes an immediate reconnect and one retry. A serial line has no retry. After that, exponential backoff runs from 1 s to 30 s (SPEC.md section 4). The `Reader` interface has no write method. Modbus uses only FC 03/04. HTTP uses only `GET` (SPEC.md section 4.4).
-- **collector**: one instance per connection. It owns polling, normalising, counter tracking, netting and the open buckets of its devices. It never talks to another collector.
-- **derive**: this is the only place that turns buckets into periods and site quantities. Pure period math lives in its own files without I/O, clock or logging.
-- **storage**: one connection, WAL mode. It enforces the write domains (section 5). Sums run in SQL with explicit slot bounds, one grouped query per period.
-- **http**: handlers live in `handler`. They contain no business logic and call `service`. Middleware lives in `middleware` and is never mixed with handlers. All routes are in `router/router.go`. The lifecycle is in `server`.
-- **frontend**: it has no hard-coded device, register or role list. Everything comes from `GET /api/v1/site` (SPEC.md section 11).
+- Go code is in `internal/`, at most 3 levels deep, except `cmd/` and the embed files. A `pkg/` directory needs the
+  maintainer's confirmation.
+- `config` imports no domain package. Domain rules are `config.Rule`s from
+  `app.ConfigRules()`. `app` maps config sections onto the `Settings` of each package.
+- HTTP handlers have no business logic and call `service`. Middleware is not mixed with
+  handlers. All routes are in `router/router.go`.
+- Only `derive` turns buckets into periods and site quantities. Its pure period math has its
+  own files, without I/O, clock or logging.
+- Everything vendor-specific is profile YAML, never Go (SPEC.md section 4).
 
 ## 4. Architecture
 
@@ -150,25 +115,32 @@ These package rules apply:
 - read-only `//go:embed` file systems
 - the linker-set build info in `cmd/main.go`
 
-**Dependency direction.** Dependencies flow down only: `router → handler → service → storage (read interface) / livecache`. Background components (collectors, sitecalc, derive, ws hub) never reference each other. They meet only through the live cache, the event bus and the health supervisor.
+**Dependency direction.** Dependencies flow down only: `router → handler → service → storage
+(read interface) / livecache`. Background components (collectors, sitecalc, ws hub) never
+reference each other. They meet only through the live cache, the event bus and the health
+supervisor. `derive` runs on request.
 
-| Package | May import |
+| Package | May import from `internal/` (and notable modules) |
 |---|---|
-| collector | transport (interfaces), profile, site, eventbus, health (Reporter), storage types, util |
-| transport/* | stdlib, grid-x/modbus (modbus only), util (Clock), injected zerolog.Logger — no config/health |
-| profile | yaml, util |
-| site | profile, util |
-| livecache | eventbus, site |
-| sitecalc | livecache, site, eventbus, health (Reporter), util |
-| derive | site, storage types, eventbus, health (Reporter), util |
-| storage | database, site, util |
+| collector | transport (interfaces, transport/modbus), profile, site, livecache, eventbus, health (Reporter), storage types, util |
+| transport/* | util; grid-x/modbus (modbus only); no config or health |
+| profile | yaml |
+| site | profile |
+| livecache | eventbus, util |
+| sitecalc | livecache, site, profile, eventbus, health (Reporter), util |
+| derive | site, profile, storage types, util |
+| storage | util |
+| database | modernc sqlite |
 | configstore | storage types, util, x/crypto |
 | auth | storage types, util, x/crypto |
+| health | util |
 | ws | eventbus, livecache, site, health (Reporter), util |
-| service | storage (read interfaces), livecache, derive (read interface), health, site, report |
-| handler | service, auth (interfaces), configstore (types), health, site, buildinfo, util, report (+ renderers) |
-| report | util (renderers: report, util) |
-| config | util (only imported by cmd and app) |
+| service | storage (read interfaces), derive (read interface), health, site, profile, report, util |
+| handler | service, auth (interfaces), configstore (types), buildinfo, util, report (+ renderers) |
+| http/middleware | auth |
+| report | none (renderers: report, util) |
+| maintenance | storage, site, profile, util |
+| config | koanf, yaml (only imported by cmd and app) |
 | buildinfo | stdlib |
 | simulate | profile, site, collector (Source, Transport), util |
 | app | everything, incl. frontend/docs/profiles embed packages |
@@ -183,56 +155,48 @@ These imports are forbidden:
 - livecache → ws
 - any package → `cmd` or `app`
 
-Every interface has a mockery mock. Mocks are generated, never hand-edited. Tests use testify `require` and `assert`.
+Every interface has a mockery mock.
 
 ## 5. Write domains
 
-Each writer has its own write domain. A writer MUST NOT write outside its domain. `storage` is the only owner of SQLite. It enforces the domains.
+Only `storage` accesses SQLite and it enforces the write domains (SPEC.md section 7.5). A
+writer MUST NOT write outside its domain.
 
-| Writer | May write | Through |
-| --- | --- | --- |
-| collector | `b15_gauge`, `b15_energy`, `unplaced_energy`, `counter_state`, `status_event`, `series` (create, close, set the class), `series_source`, `pending_poll` | collector store interface, `livecache` |
-| derive service | `derived_cache` | derive store interface |
-| retention job | purges of `b15_*`, `unplaced_energy`, `status_event`, `audit_log`, `derived_cache`; `carry`; `meta` | retention store interface |
-| config service | `config_*`, `audit_log` | config store interface |
-| auth service | `user`, `session`, `api_token`, `audit_log` | auth store interface |
-| CLI jobs (app stopped, flock) | everything, only after a verified backup | `storage` and `maintenance` |
-| all other components | nothing | read-only interfaces |
+### 5.1 Most valuable core
 
-- Storage rejects a write outside the domain of the caller with a typed error. A test covers this.
-- A bucket upsert, its spans and its `counter_state` are written in one transaction. The raw base and the booked energy therefore always match after a crash (5.3).
-- A write to a past slot deletes the affected `derived_cache` keys in the same transaction (7.3).
-- Only `storage` converts bucket values to the fixed-point form (7.2).
-- Sums run in SQL with explicit slot bounds and one grouped query for each period.
-- Pvmon writes only the rows that changed.
+The core is the code that records (SPEC.md section 7.9). It runs between a device register and a commit to a record table, changes or deletes recorded rows, or decides which series exist:
+
+- `internal/`: `transport`, `profile`, `collector`, `site`, `storage`, `database`, `maintenance`, `util`, `config`, `health`
+- `profiles/`
+- `internal/app/`: `config.go`, `runtime.go`, `serve.go`, `sources.go`, `transport.go`, `retention.go`, `backup.go`, `job.go`, `location.go`
+- `cmd/`: `data.go`, `reclass.go`, `importsolis.go`
+
+`derive`, `report`, `service`, `http`, `ws`, `sitecalc`, `livecache`, `eventbus`, `auth`, `configstore` and the frontend are not core: they only show or configure.
+
+These rules apply to a change of the core, in addition to all other rules:
+
+- It MUST have its own commit, without changes outside the core that it does not need.
+- A change of behaviour MUST change SPEC.md first.
+- A bug fix MUST have a test that fails without it.
+- It MUST NOT edit a migration that exists. A new migration adds its hash to `released_internal_test.go` and, when it adds a table, a record to that test.
+- Every statement MUST have a test (`scripts/core-coverage.sh`). Never discard an error or add `//nolint` to reach that.
+- Do not delete or weaken a test of the core. Change an expected value only together with the SPEC.md change that explains it.
+- Before the merge, MUST run: `make check`, `PVMON_SIM=full make sim`, `make sim-rand`, `make fuzz`. Compare `make bench` with the result of `main`.
+- It goes through a pull request with a second review. The maintainer does not commit it to `main` directly.
+
+A new core file or package goes into this list and into `scripts/core-coverage.sh` in the same change.
 
 ## 6. Lifecycle and concurrency
 
-Every goroutine has an owner. The owner starts, stops and waits for the goroutine. Waiting loops use the injected `util.Clock`. Every channel documents its owner (the sender closes it) and its behaviour when full.
+SPEC.md section 8.2 gives the supervisor and the component contract.
 
-The single supervisor is `internal/health`. Restartable components are each collector, the daily job (warm-up and retention), the backup job, sitecalc and the WebSocket hub. Each implements this contract:
-
-```go
-Start(ctx context.Context) error // error only for unrecoverable conditions
-Stop() error                      // idempotent, graceful, bounded
-State() health.State              // Healthy | Recovering | Failed
-LastBeat() time.Time              // atomic, updated by the component's own loop
-```
-
-- Only a `health.Factory` that the supervisor calls builds a component. The component receives its `health.Reporter` in the constructor.
-- There is no `Restart()` method. No component restarts another component. A restart is Stop, then factory, then Start.
-- A config change (`config_rev`) rebuilds the affected collectors in the same way.
-- A component beats from its **loop**, not only after work. The reconnect loop beats on every attempt and while in backoff.
-- The healthy grace is 5 × the longest device interval of that component. A collector gets at least 30 s.
-- The collector handles ordinary failures internally as `Recovering`. Examples are a device timeout, a read error and a lost connection. It uses the transport recovery of SPEC.md section 4 (immediate reconnect, backoff 1 s → 30 s). Such failures never count as restarts.
-- A failed bucket write is not fatal, because a restart loses the data in memory. The collector keeps the data, writes it again and is `recovering` until then.
-- The restart budget is 3 per component. Restarts are at least one sweep apart. The counter resets only after a restarted instance kept beating for the healthy grace.
-- A fatal condition raises `ErrHealthFatal`. It cancels the root context through `context.WithCancelCause`. These conditions are fatal:
-  - the budget is exhausted
-  - a `Stop()` exceeded its timeout
-  - a non-restartable part (HTTP server, event bus) failed
-
-Shutdown is single-phase with one hard deadline of 30 s. `log.Fatal` and `os.Exit` are allowed only in `main`; `cmd` sets the exit codes. SPEC.md sections 8.2 and 8.3 give device health, `/health`, the shutdown order and the exit codes.
+- Every goroutine has an owner that starts, stops and waits for it.
+- Waiting loops use the injected `util.Clock`.
+- Every channel documents its owner (the sender closes it) and its behaviour when full.
+- A component beats from its loop, not only after work, also while in backoff.
+- Only a `health.Factory` builds a component. It gets its `health.Reporter` in the constructor.
+- A component has no `Restart()` method and never restarts another one.
+- `log.Fatal` and `os.Exit` are allowed only in `main`.
 
 ## 7. Code rules
 
@@ -246,7 +210,7 @@ Shutdown is single-phase with one hard deadline of 30 s. `log.Fatal` and `os.Exi
 
 **Logging**
 
-- Use the injected zerolog logger. It writes JSON to stdout. The container runtime or journald rotates the output. An optional log file is rotated by timberjack (SPEC.md section 3).
+- Use the injected zerolog logger.
 - Scope the logger with `component`, and with `device` where it applies. Use context fields, not formatted strings.
 - Use `debug` per cycle, `info` for lifecycle, `warn` for recovered failures and `error` when someone must act.
 - Never log secrets, serials or tokens.
@@ -254,19 +218,9 @@ Shutdown is single-phase with one hard deadline of 30 s. `log.Fatal` and `os.Exi
 **Style**
 
 - Use gofumpt and goimports (prefix `github.com/dombyte/pvmon`).
-- Lines have at most 100 characters. Functions have at most 40 lines and 40 statements. Cyclomatic complexity is below 8. A function has at most 5 parameters. Magic numbers are not allowed. golangci-lint enforces all of this. Do not relax `.golangci.yml` without a deviation in section 12.3.
+- Lines have at most 100 characters. Functions have at most 40 lines and 40 statements. Cyclomatic complexity is below 8. A function has at most 5 parameters. Magic numbers are not allowed. golangci-lint enforces all of this. Do not relax `.golangci.yml` without a deviation in section 12.
 - Use stdlib naming: `ID`, `URL`, one-letter receivers, verb + noun for function names.
 - Doc comments on packages and exported types are MUST. Doc comments on exported functions are SHOULD. Inline comments explain *why*.
-
-**Behaviour rules that are easy to get wrong**
-
-- Energy comes only from counters (Δ Wh per poll). Live power is for display only and is never stored as energy.
-- Lifetime = `carry + Σ wh`.
-- Missing data is never 0. Incomplete periods show `n/m days`. Charts leave gaps.
-- Exactly one meter has the role `grid`. A sub-meter is subtracted from its parent, never added.
-- A profile with `read: direct` MUST NOT switch to `range` by config. The reverse is allowed.
-- The application stores 15-minute buckets as raw data. Everything else is derived and cached in `derived_cache`. The application can drop this cache at any time.
-- Fetch only what you need: sum in SQL with explicit slot bounds, one grouped query per period. Write only what changed.
 
 **Project rules**
 
@@ -274,57 +228,30 @@ Shutdown is single-phase with one hard deadline of 30 s. `log.Fatal` and `os.Exi
 - Dangerous behaviour belongs in CLI jobs, never in config toggles.
 - The code MUST NOT access devices from the HTTP path. Only collectors talk to devices. The setup probe (`POST /api/v1/config/probe`) goes through the collector of that connection, never through a second client on the same bus.
 - The code MUST NOT call `time.Now()` in the pipeline. Capture the poll instant once from the injected `util.Clock`. Derive everything else from it. All timestamps are server time, never device time (SPEC.md section 5.2).
-- The code MUST NOT write outside its write domain (section 5).
-- The code MUST NOT read runtime files besides config and data. The UI, docs, profiles, fonts and migrations are embedded. A local profile file is read only when a device names its path.
-- The code MUST NOT contain vendor knowledge in Go. Registers, JSON paths, scales, signs, status maps and counter kinds belong in profiles.
-- The UI MUST NOT flip signs. Profiles normalise signs per role (SPEC.md section 2). The frontend shows what the API delivers.
-- The code MUST NOT write to devices. Version 1 is read-only.
+- The code MUST NOT write to devices. pvmon is read-only.
 - The code MUST NOT add locks on top of the Modbus library. The per-address FIFO queue serialises requests. Lock only state that you own.
-- The code MUST NOT contain EMS logic, costs, savings, metrics export or telemetry (sections 1 and 17).
+- The code MUST NOT contain EMS logic, costs, savings, metrics export or telemetry (SPEC.md section 1).
 
-**Frontend**
+## 8. Frontend rules
 
-- The frontend MUST NOT flip signs. It shows what the API delivers.
-- Components format numbers and dates only through the formatter module, with the locale of the chosen language. They never use the browser region, `toFixed` or `toLocaleString`.
-- Components use colours only from Graphite tokens, never hex.
-- A rounded container never gets a coloured border.
-- Icons come only from `@lucide/vue`.
-- Components get live data only through `useSubscription(keys)`.
-- The frontend has no hard-coded device, register or role list. It derives everything from `GET /api/v1/site`.
-- The frontend loads no external fonts or CDNs.
-
-## 8. Version
-
-Binary, UI and docs share one version: `<tag without v>-<short commit>`. The version is `dev` without git or tag. The data flows in this order:
-
-1. ldflags set the version.
-2. `buildinfo.Info` carries it.
-3. `pvmon version`, the startup log and `GET /api/v1/version` show it.
-
-The frontend and Swagger UI get `VITE_APP_VERSION` from the same source. The frontend polls `/api/v1/version`. A different version shows the update banner. A `dev` build never reports an update.
+- Never flip signs. Show what the API delivers.
+- No hard-coded device, register or role list. Derive it from `GET /api/v1/site`.
+- Format numbers and dates only through the formatter module.
+- Use colours only from Graphite tokens. A rounded container never gets a coloured border.
+- Icons come only from `@lucide/vue`. Live data comes only from `useSubscription(keys)`.
+- No external fonts or CDNs.
 
 ## 9. Testing
 
-Unit tests use no network, no real clock and no sleeps. Deterministic fixtures pin every behaviour. Tests are table-driven with testify. Mocks come from mockery and are never edited by hand. `make check` runs the checks of CI and the simulation. It MUST pass before every merge.
+Unit tests use no network, no real clock and no sleeps. Tests are table-driven with testify.
 
-| Level | Scope | Tool |
-| --- | --- | --- |
-| Profile golden | recorded or documentation-based fixture → expected normalised channels for every built-in profile | Go |
-| Counter and netting | lifetime overflow, glitch hold, meter replacement, daily reset incl. reset group, integration across gaps, netting methods 1 and 2, resolution switch | Go, table-driven, fake clock |
-| Replay | sample sequences of whole days incl. midnight, DST (Europe/Berlin) and outages → expected buckets and day values per series | Go |
-| Simulation | a virtual device with random power runs through the core with device and pvmon faults: a stress profile in every scenario and with random combined faults, and every built-in profile (build tag `simulation`, in `make check`, not in CI; `-profile=<id or file>` verifies one device template; `PVMON_SIM=full`, `PVMON_SIM_SEED=<n>`) | Go |
-| Reference setups | R1–R7 configs + replay → site quantities, `/api/v1/site`, reports | Go |
-| Storage | write domains, cache invalidation on past writes, retention with carry, migrations, backup verification | Go + SQLite |
-| Transport | Modbus TCP and RTU (virtual serial pair + simulator, shared bus with two unit IDs), HTTP drivers against recorded responses | Go |
-| Auth | password hashing parameters, session expiry, CSRF, rate limit, token scope | Go |
-| API | handlers with `httptest` and mockery mocks of the services; OpenAPI contract test | Go |
-| UI logic | widget `requires`, flow `layout()` for all 64 combinations of PV/battery × category subsets at desktop and phone width (no overlapping boxes, texts inside the viewBox, minimum gaps), balance bars (always 100 % width, totals < 1 kW, single segment, 0 W), formatters per language | Vitest |
-| UI visual | screenshots of overview, day view, history and settings for R1, R3+R4 and PV-only, light and dark, desktop and phone | Playwright |
-| Accessibility | axe checks on every page | Playwright |
+The OpenAPI contract test compares only routes and paths. Change `docs/openapi.yaml` and
+`docs/site` together with the behaviour.
 
 Rules for tests:
 
-- Use `t.Parallel()` where possible. Always run tests with `-race`.
+- Use `t.Parallel()` where possible. Always run tests with `-race`. Use testify `require` and
+  `assert`.
 - Use `util/clocktest` to drive polling, debounce, backoff, graces, rollover and retention.
 - Put real-device tests behind the build tag `integration`. CI never runs them.
 - New code MUST come with tests. A bug fix MUST come with a regression test.
@@ -333,21 +260,21 @@ Rules for tests:
 - Reference setups R1–R7 run as replay tests (site quantities, `/api/v1/site`, reports).
 - Storage tests cover write-domain guards, cache invalidation on past writes, retention with carry and migrations.
 - HTTP tests use `httptest` and the mockery service mocks.
-- Frontend: Vitest covers `layout()` (all capability combinations, desktop and phone width), widget `requires`, balance bars and formatters. Playwright covers screenshots and axe per page.
+- Frontend: Vitest covers `layout()` (all capability combinations, desktop and phone width), balance bars and formatters. Playwright covers screenshots and axe per page.
 
 Manual checks need private data. CI does not run them:
 
-- **Gate 1** (replay of a real recording against the solis database):
+- **Replay of a real recording against the solis database** (`Gate1` test):
   1. Record a dump that starts before one midnight and ends after the next: `pvmon dump --device wr1 --count <n> --interval 10s -o solis.fixture.json`.
   2. Create the expected values from the solis database: `scripts/gate1-expected.sh <solis.db> <day> > expected.json`.
   3. Put both files in one directory.
   4. Run `PVMON_GATE1_DIR=<dir> go test -run Gate1 ./internal/collector`.
-- **Gate 3:** run `import-solis` on a real solis database. Compare each month, year and lifetime total.
+  5. The tolerance is ±0.01 kWh, unless `expected.json` gives a coarser one.
+- **Import:** run `import-solis` on a real solis database. Compare each month, year and lifetime total.
 
-**Gates:**
+**Required to pass:**
 
-- `-race`.
-- Coverage > 90 % per Go package (`cmd` and `app` through a startup test).
+- Coverage > 90 % per Go package (`app` through a startup test; `cmd` only its core files), 100 % for the core (5.1).
 - golangci-lint with the rule set in `.golangci.yml` (taken over from solis; limits in section 7).
 - `deadcode`, `govulncheck`, `vue-tsc`, ESLint and knip.
 - i18n key check and bundle budget.
@@ -355,201 +282,24 @@ Manual checks need private data. CI does not run them:
 
 ## 10. Dependencies
 
-Use the standard library first. Add a third-party module only when the stdlib has no equivalent and a own implementation is large or risky (database engine, Modbus framing, cryptography, PDF). Every dependency MUST be actively maintained. A new dependency needs a row in this section with version, reason and stdlib alternative, in the same change. The versions below were checked against proxy.golang.org and registry.npmjs.org on 2026-11-19. Renovate keeps them current after that date.
-
-### Go (runtime)
-
-The Go toolchain is **1.27.5** (`go 1.27.5` in go.mod, same as solis).
-
-| Module | Version | Released | Why it is needed | Stdlib / alternative considered |
-| --- | --- | --- | --- | --- |
-| `modernc.org/sqlite` | v1.62.0 | 2026-11-07 | SQLite without cgo: required for the `scratch` image and cross-compiling to arm | `mattn/go-sqlite3` needs cgo |
-| `github.com/grid-x/modbus` | v1.5.1 | 2026-09-04 | Modbus TCP, RTU and RTU-over-TCP client; actively maintained, used in production by evcc for hundreds of device types | `simonvetter/modbus` (solis) last released 2025-11 and depends on `goburrow/serial` (2017) |
-| `github.com/coder/websocket` | v1.8.15 | 2026-06-15 | WebSocket server; context-aware, no dependencies (formerly nhooyr.io/websocket) | `gorilla/websocket` (solis) last released 2024-06 |
-| `go.yaml.in/yaml/v3` | v3.0.6 | 2026-10-13 | YAML config and profiles; the official continuation of `gopkg.in/yaml.v3` by the YAML org | `v4.0.0` (2026-11-04) is two weeks old; switch via Renovate once it has settled |
-| `golang.org/x/crypto` | v0.59.0 | 2026-11-11 | Argon2id (passwords), XChaCha20-Poly1305 (secrets in the DB) | not in the stdlib |
-| `github.com/signintech/gopdf` | v0.38.4 | 2026-10-31 | PDF reports with embedded Inter font (as in solis) | no stdlib PDF writer |
-| `github.com/rs/zerolog` | v1.35.1 | 2026-04-20 | structured JSON logging, proven in solis; chosen over `log/slog` to reuse a stable, known library | `log/slog` |
-| `github.com/DeRuina/timberjack` | v1.4.10 | 2026-11-08 | optional log file with size- and time-based rotation and compression; maintained fork of lumberjack with the same API | `natefinch/lumberjack.v2` (last release 2023-02) |
-| `github.com/knadh/koanf/v2` | v2.4.1 | 2026-10-18 | layered configuration: defaults → DB layer → `config.yaml` → `PVMON_` env, merged into typed structs | `spf13/viper` (solis) pulls ~25 extra modules |
-| `github.com/knadh/koanf/parsers/yaml` | v1.1.1 | 2026-08-04 | YAML parser for koanf (uses `go.yaml.in/yaml/v3`) | – |
-| `github.com/knadh/koanf/providers/file` | v1.2.1 | 2025-12-19 | reads `config.yaml` | – |
-| `github.com/knadh/koanf/providers/env/v2` | v2.0.2 | 2026-10-05 | `PVMON_` environment overrides | – |
-| `github.com/knadh/koanf/providers/confmap` | v1.0.1 | 2026-08-04 | feeds defaults and the DB configuration layer into koanf as maps | – |
-
-koanf merges all layers. No own merge code is needed.
-
-`internal/config` also imports `go-viper/mapstructure/v2` (pulled in by koanf) directly. It uses it for its decode hook (unit-checked durations, sizes, energies and secret references).
-
-koanf and timberjack add these indirect modules:
-
-- `knadh/koanf/maps`
-- `go-viper/mapstructure/v2`
-- `mitchellh/copystructure`
-- `mitchellh/reflectwalk`
-- `fsnotify/fsnotify` (file provider)
-- `klauspost/compress` (log compression)
-
-#### Test only (not linked into the binary)
-
-| Module | Version | Released | Why |
-| --- | --- | --- | --- |
-| `github.com/stretchr/testify` | v1.12.1 | 2026-08-17 | `require` / `assert` and `mock`; chosen over plain `testing` to avoid hand-written assertion and fake code |
-| `github.com/vektra/mockery/v3` | v3.9.2 | 2026-11-23 | generates a mock for every interface (`go tool mockery`); CI fails on mock drift |
-
-Indirect only:
-
-- `github.com/grid-x/serial`: serial port access for RTU, pulled in by grid-x/modbus. The code is stable. The last change was in 2021.
-- `modernc.org/libc` and related modules, pulled in by modernc sqlite.
-- `golang.org/x/sys`.
-
-#### Replaced by the standard library
-
-| solis used | pvmon uses | Note |
-| --- | --- | --- |
-| `go-chi/chi` | `net/http` `ServeMux` | method and path patterns since Go 1.22 cover all routes |
-| CBOR for `derived_cache` | `encoding/json` | SPEC.md section 7.1 changes the cache value from CBOR to JSON |
-| JSONPath library | own subset parser (`$.a.b[0]`), about 100 lines | profiles need only dotted paths and indices |
-| flock wrapper | `syscall.Flock` | linux and darwin only, as before |
-| UUID library | `crypto/rand` + `encoding/base32` | tokens and setup codes |
-
-#### Go tools (`tool` directives in go.mod, not linked into the binary)
-
-| Tool | Module | Version |
-| --- | --- | --- |
-| mockery | `github.com/vektra/mockery/v3` | v3.9.2 |
-| govulncheck | `golang.org/x/vuln` | v1.10.0 |
-| go-licenses (license check; the stdlib has none) | `github.com/google/go-licenses/v2` | v2.0.1 |
-| deadcode | `golang.org/x/tools` | v0.53.0 |
-
-golangci-lint and goreleaser run as pinned prebuilt binaries (as in solis). They are not Go modules.
-
-### Frontend (runtime, shipped to the browser)
-
-| Package | Version | Released | Why |
-| --- | --- | --- | --- |
-| `vue` | 3.5.45 | 2026-11-12 | UI framework |
-| `vue-router` | 5.5.1 | 2026-11-13 | routing |
-| `pinia` | 4.1.0 | 2026-10-14 | state (site model, live values, preferences) |
-| `vue-i18n` | 11.4.23 | 2026-11-19 | German and English from day one |
-| `echarts` | 6.1.0 | 2026-05-19 | interactive charts (tooltips, crosshair, zoom, large series); imported tree-shaken from `echarts/core` |
-| `@lucide/vue` | 1.76.0 | 2026-11-19 | icons; `lucide-vue-next` is deprecated in favour of this package |
-
-#### Not used (deliberately)
-
-| Package | Replacement |
-| --- | --- |
-| `vue-echarts` | a composable of about 60 lines around `echarts/core` (init, resize observer, theme switch, dispose) |
-| `@vueuse/core` | `matchMedia`, `ResizeObserver` and `visibilitychange` directly in 3 small composables |
-| `date-fns` | `Intl.DateTimeFormat` / `Intl.NumberFormat` for formatting; local-date arithmetic in a small helper module (days, months, years only) |
-| chart.js, zustand, radix, react-day-picker (solis) | covered by echarts, pinia and own components |
-
-### Documentation (build only, in `docs/`)
-
-| Package | Version | Released | Why | Alternative considered |
-| --- | --- | --- | --- | --- |
-| `swagger-ui-dist` | 5.36.0 | 2026-11-23 | API reference in the binary, static files | an own API page |
-| `vitepress` | 1.6.4 | 2025-08-05 | documentation site: sidebar, local search | plain Markdown on GitHub; 2.0 is still alpha |
-| `vitepress-openapi` | 0.2.21 | 2026-11-26 | API pages inside the documentation site, from `openapi.yaml` | Redoc (separate page with its own design); `@scalar/api-reference` (much larger dependency tree) |
-
-### Frontend (build and test only)
-
-| Package | Version | Note |
-| --- | --- | --- |
-| `vite` | 8.3.8 | |
-| `@vitejs/plugin-vue` | 6.0.11 | |
-| `tailwindcss`, `@tailwindcss/vite` | 4.3.5 | design tokens as CSS variables |
-| `typescript` | 6.0.3 | pinned to 6.x for now: TypeScript 7.0 (native compiler) came out on 2026-11-19, and `vue-tsc` builds on the TypeScript JS API; switch only after `vue-tsc` confirms 7.x support (unchecked) |
-| `vue-tsc` | 3.3.14 | type check of `.vue` files |
-| `eslint` | 10.15.0 | |
-| `typescript-eslint` | 8.73.0 | |
-| `eslint-plugin-vue` | 10.12.1 | |
-| `@intlify/eslint-plugin-vue-i18n` | 4.5.1 | missing or unused translation keys fail CI |
-| `vitest` | 5.1.1 | unit tests |
-| `@vue/test-utils` | 2.6.0 | component tests |
-| `happy-dom` | 21.0.4 | DOM for vitest |
-| `@playwright/test` | 1.66.1 | screenshots and e2e; run in the image `mcr.microsoft.com/playwright:v1.66.1-noble` (same version, grouped by Renovate) so baselines match CI |
-| `@axe-core/playwright` | 4.14.1 | accessibility checks |
-| `knip` | 6.46.1 | unused files, exports and dependencies |
-
-### Totals
-
-- Go: 13 direct runtime modules (6 core + zerolog + timberjack + 5 koanf parts) and about 15 indirect modules (solis: about 60). Tests add testify and mockery.
-- Browser: 6 packages (solis: 20).
-- Build and test: 15 packages.
-- Documentation: 3 packages.
-
-### Logging output
-
-By default, zerolog writes JSON to stdout. Docker or journald rotate it. When `log.file` is set, zerolog also writes to that file through timberjack. These keys control the rotation:
-
-- `log.max_size`: default 50 MB.
-- `log.max_backups`: default 5.
-- `log.max_age`: default 30d.
-- `log.rotate_at`: optional daily times, for example `00:00` (timberjack `RotateAt`).
-- `log.compression`: `gzip` | `zstd` | `none`, default `gzip`.
+- Use the standard library first. Ask before you add a dependency.
+- A dependency MUST be actively maintained.
+- The commit of a new one gives the reason and the stdlib alternative.
 
 ## 11. Git
 
-- Work on a branch named `type/description` and open a pull request. CI MUST be green before the merge. The maintainer MAY commit to `main` directly after `make check`.
+- Work on a branch named `type/description` and open a pull request. CI MUST be green before the merge. The maintainer MAY commit to `main` directly after `make check`, but not a change of the core (5.1).
 - Use regular merges. Use squash or rebase only on request.
 - Several small changes MAY share one batch pull request.
 - Commit subjects (MUST) use the format `<type>(<scope>)!: <imperative lowercase subject>`. The changelog is built from the subjects.
 - Allowed types: `feat`, `fix`, `perf`, `refactor`, `docs`, `chore`, `build`, `ci`, `test`, `style`. Use `<type>(deps)` for dependency bumps.
-- Allowed scopes: `ui`, `api`, `ws`, `auth`, `health`, `collector`, `transport`, `profile`, `site`, `derive`, `storage`, `config`, `report`, `cli`, `docker`, `release`, `ci`, `deps`, `docs`.
-- For a profile change, use the scope `profile` and name the profile ID in the subject.
-- Add `!` when the change breaks upgrading users. Examples: a change to the REST or WS protocol, removed config keys, changed migration paths, profile channel renames, changed runtime requirements. A footer alone is not enough.
+- Allowed scopes: `ui`, `api`, `ws`, `auth`, `health`, `collector`, `transport`, `profile`,
+  `site`, `derive`, `storage`, `config`, `report`, `cli`, `docker`, `release`, `ci`, `deps`,
+  `docs`. For a profile change, name the profile ID.
+- Add `!` when the change breaks upgrading users (API or WS protocol, config keys, migration
+  paths, channel names, runtime requirements).
 
-```
-feat(profile): add eastron/sdm630 with app netting default
-fix(collector)!: book netted grid energy per poll instead of per bucket
-```
-
-## 12. Status
-
-### 12.1 Implementation status
-
-Phases 1, 2 and 3 are implemented. This includes history, reports, status, the day view and `import-solis`.
-
-Of Phase 4, these parts exist:
-
-- the device pages
-- the auth backend (users, sessions, tokens, CSRF, audit)
-- the config store (UI configuration applies without restart, `/api/v1/config/*`)
-- the login, setup and settings pages
-- adding devices with the device probe
-
-Gate 2 is checked by these tests:
-
-- `TestReferenceSetups` in `internal/app` (R1/R3/R4 replay and `/api/v1/site` goldens)
-- the netting tests in `internal/collector`
-- the overview e2e test (`make e2e`)
-
-Gate 3 was checked by hand against a real solis database. Gate 1 was checked by hand against a real recording. Section 9 gives the manual checks and section 12.2 lists what is missing.
-
-### 12.2 Known gaps
-
-Gaps between this document and the repository:
-
-- **Built-in fixtures are documentation-based.** Real dumps of Shelly Pro 3EM, go-e and WARP3 (one sample each) decode plausibly. They do not replace the fixtures yet. The go-e and the WARP were not charging during the dump. The power units of `nrg[11]` and of value ID 74 are not verified.
-
-Known limits. These are accepted:
-
-- **Old databases.** Data that pvmon wrote before v0.5 can be approximate or incomplete around restarts, outages and daily resets. pvmon does not repair it.
-- **Reset in the middle of a slot.** When pvmon did not see the poll before the drop (the reset is placed in an outage or an earlier run, or pvmon restarted before the confirmation), the first slot of a reset booking is split by time only (`shortcut:` in `collector.Shape.after`). When the power changes around the reset, energy can move to the next slot. The total is exact.
-- **Outage before a counter returns.** A meter netted from power read 0 for hours. The device is then offline and comes back with its old counters. The energy of that outage is not in the netted series. The raw series hold it.
-- **Restart while netted counters read 0.** With power netting, the loss needs both: a restart in the first 25 h of the zeros, and zeros that last more than 25 h after that restart. The netted series then miss the time from the first zero until 25 h after the restart, so at most 50 h. Those slots show 0 Wh without a gap flag. The raw series hold the energy when the old counters come back without another restart. At a restart after pvmon accepted the 0, the netted series lose nothing.
-- **One lost power channel.** A stop counts as not clean for all power-only meters of a device when one of them lost its power value. The restart then marks a gap for each of them.
-- **Restarts in short windows.** A pending daily reset and the held net of netting method 1 are not persisted. A restart before the reset is confirmed, after the new day passed the old value, loses the old value. A restart loses less than 2 Wh of held net.
-- **Bridged time across a slot boundary.** pvmon bridges up to the limit of SPEC.md section 5.3. Up to the energy of that time can then be in the adjacent slot. After a restart, pvmon has no earlier power reading. All the energy of the restart then goes into the slots measured after it. At 5 min, this is about 250 Wh at 3 kW. The totals are exact.
-- **Restart during a late reset.** After more than 25 h without a reading, pvmon does not persist which members are still unbooked. A restart in the 15 min confirmation books only the difference for a member that shows no drop.
-- **Fast climb after a reset.** A new day that reaches the old value in one reading counts as a glitch.
-- **Span queries.** `Spans` reads every span of a series before the end of the range. A counter without power adds many spans, so this query grows with its history. A test query over 400 000 spans took 7 ms with the SQLite of the development system, not with the embedded driver. An index on `(series_id, last)` removes the growth if it is necessary.
-- **OpenAPI.** The contract test compares routes and paths only. It does not compare the response schemas with the handlers. `docs/openapi.yaml` and the pages in `docs/site` have no generator. Change them together with the behaviour.
-
-### 12.3 Deviations
+## 12. Deviations
 
 - Section 9, no network, real clock or sleeps: `TestReportsGetMoreTime` in `internal/http/server` uses all three. The time limits of `net/http` take no injected clock.
 - Section 9, no real clock: `TestRealClockMachine` in `internal/util` reads the machine clock. Only the real clock has this code.
-
-A MUST deviation in this file is valid only when this section lists it. When the code and this document disagree, fix one of them in the same change.

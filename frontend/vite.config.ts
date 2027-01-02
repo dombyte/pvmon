@@ -6,7 +6,7 @@ import { entryFileNames, pwa, pwaInput } from './pwa.plugin'
 
 const backend = 'http://localhost:8080'
 
-// Initial bundle budget (spec 14): < 250 KB gzip. Vite warns above this raw chunk size;
+// Initial bundle budget (UI.md 11.1): < 250 KB gzip. Vite warns above this raw chunk size;
 // ECharts is lazy-loaded, so the entry chunk stays well below.
 const chunkWarningKb = 600
 

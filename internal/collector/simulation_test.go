@@ -586,7 +586,7 @@ func (s *sim) onlyEstimate(sr series, slot int64) bool {
 }
 
 // restartedInReset reports the slots around a reset that pvmon had not confirmed when it
-// restarted: their energy is split by time only (AGENTS.md 12.2).
+// restarted: their energy is split by time only (SPEC.md section 15).
 func (s *sim) restartedInReset(slot int64) bool {
 	return slices.ContainsFunc(s.sc.stops, func(x stop) bool {
 		at := s.sc.start.Add(x.at)
