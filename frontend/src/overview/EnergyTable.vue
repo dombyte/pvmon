@@ -36,7 +36,8 @@ const share = (r: EnergyRow) => (list.value && r.ratio ? numberOf(props.value(r.
 const meterColor = (name: string) =>
   name.endsWith('self_consumption') ? 'var(--pv)' : 'var(--battery)'
 // Loadpoints are named by category only; how many there are is the flow's business.
-const label = (r: EnergyRow) => t(r.labelKey)
+const label = (r: EnergyRow) =>
+  r.removed ? t('energy.removedMeter', { name: t(r.labelKey) }) : t(r.labelKey)
 </script>
 
 <template>

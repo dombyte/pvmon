@@ -54,9 +54,27 @@ export function isLoadPart(k: HistoryKey): boolean {
 
 /** The bar keys of a site, in fixed order. */
 export function historyKeys(site: SiteModel): HistoryKey[] {
-  const keys = order.filter((k) => site.site_series.includes(seriesOf[k]))
-  // Without loadpoints the house equals the consumption.
+  const has = [...site.site_series, ...site.past_series]
+  return withHouse(order.filter((k) => has.includes(seriesOf[k])))
+}
+
+/** Without loadpoints the house equals the consumption. */
+function withHouse(keys: HistoryKey[]): HistoryKey[] {
   return keys.some((k) => k !== 'house' && isLoadPart(k)) ? keys : keys.filter((k) => k !== 'house')
+}
+
+/** The keys that only removed meters have. */
+export function removedKeys(site: SiteModel): HistoryKey[] {
+  return order.filter((k) => site.past_series.includes(seriesOf[k]))
+}
+
+/** The keys to show: one of a removed meter only when the range has its energy. */
+export function keysWithData(
+  keys: HistoryKey[],
+  removed: HistoryKey[],
+  points: PeriodPoint[],
+): HistoryKey[] {
+  return withHouse(keys.filter((k) => !removed.includes(k) || points.some((p) => p.values[k])))
 }
 
 /**

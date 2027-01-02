@@ -307,9 +307,9 @@ func handlers(o ServeOptions, sup *health.Supervisor, d liveDeps, ah router.Auth
 		Critical: critical,
 	})
 	//nolint:errcheck // deps set
-	ss, _ := service.NewSite(o.Loaded.Site, o.Location, d.st.Read(), sup)
-	//nolint:errcheck // deps set
 	dv, _ := derive.New(o.Loaded.Site, d.st.Read(), d.st.Derive(), o.Clock, o.Location)
+	//nolint:errcheck // deps set
+	ss, _ := service.NewSite(o.Loaded.Site, o.Location, d.st.Read(), sup, dv)
 	//nolint:errcheck // deps set
 	es, _ := service.NewEnergy(dv, o.Location)
 	//nolint:errcheck // deps set

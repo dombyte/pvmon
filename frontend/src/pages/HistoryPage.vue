@@ -23,8 +23,10 @@ import {
   historyRatios,
   historySeries,
   historySeriesName,
+  keysWithData,
   periodPoints,
   rangeSum,
+  removedKeys,
   tokenOf,
   type HistoryKey,
   type Ratio,
@@ -42,13 +44,15 @@ const { phone } = useLayout()
 
 const today = useToday(() => site.model?.tz)
 const { range, custom, setGranularity, setLength, setCustom, move } = useHistoryRange(today)
-const keys = computed(() => (site.model ? historyKeys(site.model) : []))
+const siteKeys = computed(() => (site.model ? historyKeys(site.model) : []))
+const removed = computed(() => (site.model ? removedKeys(site.model) : []))
 const { series, error } = useEnergy(() =>
   site.model && range.value
     ? { series: historySeries(site.model), level: range.value.gran, ...bounds(range.value) }
     : null,
 )
 const points = computed(() => (range.value ? periodPoints(series.value, range.value) : []))
+const keys = computed(() => keysWithData(siteKeys.value, removed.value, points.value))
 const sum = computed(() => rangeSum(points.value, keys.value, today.value))
 
 const hidden = ref(new Set<HistoryKey>())
@@ -94,7 +98,7 @@ document.addEventListener('keydown', escape)
 onScopeDispose(() => document.removeEventListener('keydown', escape))
 const current = computed(() => points.value[selected.value ?? points.value.length - 1] ?? null)
 
-const names = computed<Record<HistoryKey, string>>(() => ({
+const plainNames = computed<Record<HistoryKey, string>>(() => ({
   pv: t('energy.pv'),
   consumption: t('energy.consumption'),
   house: t('roles.house'),
@@ -105,6 +109,11 @@ const names = computed<Record<HistoryKey, string>>(() => ({
   gridIn: t('energy.gridIn'),
   gridOut: t('energy.gridOut'),
 }))
+const names = computed(() => {
+  const out = { ...plainNames.value }
+  for (const k of removed.value) out[k] = t('energy.removedMeter', { name: out[k] })
+  return out
+})
 const gran = computed<Granularity>(() => range.value?.gran ?? 'day')
 /** Minimum width per bar slot (spec 11.7); wider ranges scroll, starting at the newest. */
 const slotPx: Record<Granularity, number> = { day: 18, month: 24, year: 40 }

@@ -2,7 +2,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSiteStore } from './site'
 
-const model = { name: 'Home', tz: 'Europe/Berlin', devices: [], meters: [], site_series: [] }
+const model = { name: 'Home', tz: 'Europe/Berlin', devices: [], meters: [], site_series: [], past_series: [] }
 
 beforeEach(() => {
   setActivePinia(createPinia())

@@ -120,6 +120,7 @@
     "sum": "total {value}"
   },
   "energy": {
+    "removedMeter": "{name} · former",
     "title": "Energy",
     "pv": "PV",
     "consumption": "Consumption",

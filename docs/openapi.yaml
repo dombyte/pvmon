@@ -881,7 +881,7 @@ components:
         go: { type: string }
     Site:
       type: object
-      required: [name, tz, config_rev, data_since, capabilities, meters, devices, site_series]
+      required: [name, tz, config_rev, data_since, capabilities, meters, devices, site_series, past_series]
       properties:
         name: { type: string }
         tz: { type: string, example: Europe/Berlin }
@@ -921,6 +921,10 @@ components:
               verified: { type: boolean }
               state: { type: string }
         site_series: { type: array, items: { type: string } }
+        past_series:
+          description: Site quantities that past data has and no configured meter has.
+          type: array
+          items: { type: string }
     Energy:
       type: object
       required: [series]

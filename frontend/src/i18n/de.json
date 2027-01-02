@@ -120,6 +120,7 @@
     "sum": "gesamt {value}"
   },
   "energy": {
+    "removedMeter": "{name} · Zähler entfernt",
     "title": "Energie",
     "pv": "PV",
     "consumption": "Verbrauch",

@@ -23,6 +23,11 @@ type FirstSlotSource interface {
 	FirstSlot(ctx context.Context) (slot int64, ok bool, err error)
 }
 
+// PastSource names the site quantities that removed series count in.
+type PastSource interface {
+	PastQuantities(ctx context.Context) ([]string, error)
+}
+
 // SiteModel is the body of GET /api/v1/site (spec 9.1).
 type SiteModel struct {
 	Name         string            `json:"name"`
@@ -33,6 +38,7 @@ type SiteModel struct {
 	Meters       []MeterModel      `json:"meters"`
 	Devices      []DeviceModel     `json:"devices"`
 	SiteSeries   []string          `json:"site_series"`
+	PastSeries   []string          `json:"past_series"` // only removed meters have them
 }
 
 // CapabilitiesModel is what the site has; the UI builds its layout from it.
@@ -71,22 +77,28 @@ type Site struct {
 	loc   *time.Location
 	first FirstSlotSource
 	snap  SnapshotSource
+	past  PastSource
 }
 
 // NewSite builds the service.
 func NewSite(s *site.Site, loc *time.Location, first FirstSlotSource,
-	snap SnapshotSource,
+	snap SnapshotSource, past PastSource,
 ) (*Site, error) {
 	if err := util.RequireAll("site service", util.D("site", s), util.D("location", loc),
-		util.D("first slot source", first), util.D("snapshot source", snap)); err != nil {
+		util.D("first slot source", first), util.D("snapshot source", snap),
+		util.D("past source", past)); err != nil {
 		return nil, err
 	}
-	return &Site{site: s, loc: loc, first: first, snap: snap}, nil
+	return &Site{site: s, loc: loc, first: first, snap: snap, past: past}, nil
 }
 
 // Model returns the current site model.
 func (s *Site) Model(ctx context.Context) (SiteModel, error) {
 	since, err := s.dataSince(ctx)
+	if err != nil {
+		return SiteModel{}, err
+	}
+	past, err := s.pastOnly(ctx)
 	if err != nil {
 		return SiteModel{}, err
 	}
@@ -98,7 +110,25 @@ func (s *Site) Model(ctx context.Context) (SiteModel, error) {
 			Loadpoints: c.Loadpoints,
 		},
 		Meters: s.meters(), Devices: s.devices(), SiteSeries: s.site.Quantities(),
+		PastSeries: past,
 	}, nil
+}
+
+// pastOnly lists the quantities that the site had once and has no meter for now.
+func (s *Site) pastOnly(ctx context.Context) ([]string, error) {
+	names, err := s.past.PastQuantities(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("service: past quantities: %w", err)
+	}
+	now := s.site.Quantities()
+	out := []string{}
+	for _, n := range names {
+		if !slices.Contains(now, n) {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out, nil
 }
 
 func (s *Site) dataSince(ctx context.Context) (*string, error) {
