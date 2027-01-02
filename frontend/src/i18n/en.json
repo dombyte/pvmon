@@ -716,5 +716,22 @@
     "data": "Data per meter",
     "full": "Complete",
     "latest": "Latest"
+  },
+  "problems": {
+    "more": "+{n} more",
+    "openDevices": "Open devices",
+    "openLog": "System log",
+    "device": {
+      "title": "{name} does not answer",
+      "text": "Its energy is not being recorded."
+    },
+    "recording": {
+      "title": "Readings of {name} are not being recorded",
+      "text": "The database cannot be written. The system log shows the reason. Do not restart pvmon: it loses the readings in memory."
+    },
+    "backup": {
+      "title": "The last backup failed",
+      "text": "pvmon tries again. The system log shows the reason."
+    }
   }
 }

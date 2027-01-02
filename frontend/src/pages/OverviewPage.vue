@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import HealthStrip from '@/health/HealthStrip.vue'
 import { RouterLink } from 'vue-router'
 import Card from '@/components/Card.vue'
 import Page from '@/components/Page.vue'
@@ -66,6 +67,7 @@ const selectedLabel = computed(() =>
     <p v-if="errorKey" class="text-sm text-fault" role="alert">
       {{ t(errorKey) }}
     </p>
+    <HealthStrip v-if="!empty" />
     <Card v-if="empty" :title="t('overview.empty.title')">
       <p class="text-sm text-ink-2">{{ t('overview.empty.text') }}</p>
       <RouterLink

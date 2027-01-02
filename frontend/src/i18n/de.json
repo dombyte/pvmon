@@ -120,7 +120,7 @@
     "sum": "gesamt {value}"
   },
   "energy": {
-    "removedMeter": "{name} · Zähler entfernt",
+    "removedMeter": "{name} · früher",
     "title": "Energie",
     "pv": "PV",
     "consumption": "Verbrauch",
@@ -716,5 +716,22 @@
     "data": "Daten je Zähler",
     "full": "Vollständig",
     "latest": "Zuletzt"
+  },
+  "problems": {
+    "more": "+{n} weitere",
+    "openDevices": "Geräte öffnen",
+    "openLog": "Systemprotokoll",
+    "device": {
+      "title": "{name} antwortet nicht",
+      "text": "Die Energie wird nicht aufgezeichnet."
+    },
+    "recording": {
+      "title": "Messwerte von {name} werden nicht aufgezeichnet",
+      "text": "Die Datenbank ist nicht beschreibbar. Der Grund steht im Systemprotokoll. pvmon nicht neu starten: die Messwerte im Speicher gehen sonst verloren."
+    },
+    "backup": {
+      "title": "Die letzte Sicherung ist fehlgeschlagen",
+      "text": "pvmon versucht es erneut. Der Grund steht im Systemprotokoll."
+    }
   }
 }
