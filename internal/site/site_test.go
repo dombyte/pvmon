@@ -167,6 +167,24 @@ func TestSeriesNettingAndOrigins(t *testing.T) {
 	assert.Equal(t, OriginIntegrated, origin(profile.Channel{Unit: "Wh"}))
 }
 
+// A string is calculated from the counter of its total: without a meter for it, the
+// configuration is refused. A stored one of the UI only warns.
+func TestStringNeedsItsTotal(t *testing.T) {
+	t.Parallel()
+	spec := devSpec(t)
+	delete(spec.Meters, "pv")
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1"}
+	_, err := Build(spec)
+	require.ErrorContains(t, err, "meters.pv1.parent: is a string of block \"pv\"")
+
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Adopt: true}
+	s, err := Build(spec)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"pv1"}, s.Loose)
+	require.Len(t, s.Warnings, 1)
+	assert.Contains(t, s.Warnings[0], "meters.pv1.parent")
+}
+
 // An empty site is the first start before the setup wizard; a device without meters is
 // allowed too (the wizard adds the meters later).
 func TestBuildEmptySite(t *testing.T) {

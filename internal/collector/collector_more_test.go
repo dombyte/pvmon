@@ -124,7 +124,8 @@ func oneDevice(t *testing.T, yaml string, dev site.DeviceSpec, meters ...string)
 	t.Helper()
 	ms := map[string]site.MeterSpec{}
 	for _, m := range meters {
-		ms[m] = site.MeterSpec{Device: "d1", Source: m}
+		// Adopt: strings without their total still run when the UI stored them so.
+		ms[m] = site.MeterSpec{Device: "d1", Source: m, Adopt: true}
 	}
 	return buildSite(t, inlineProfile(t, yaml),
 		map[string]site.DeviceSpec{"d1": dev}, ms)
@@ -287,7 +288,7 @@ func TestShareSplitsPVByPower(t *testing.T) {
 	dev := l.Devices["wr1"].Profile
 	s := buildSite(t, dev, map[string]site.DeviceSpec{"wr1": {Unit: 1, Rollover: "23:59"}},
 		map[string]site.MeterSpec{
-			"pv1": {Device: "wr1", Source: "pv1"}, "pv2": {Device: "wr1", Source: "pv2"},
+			"pv1": {Device: "wr1", Source: "pv1", Adopt: true}, "pv2": {Device: "wr1", Source: "pv2", Adopt: true},
 			"grid": {Device: "wr1", Source: "grid"},
 		})
 	e := &env{clock: r.clock, store: r.store}
@@ -611,7 +612,7 @@ func TestShareOneStringGetsOnlyItsPart(t *testing.T) {
 	dev := solisSite(t, "meter").Devices["wr1"].Profile
 	s := buildSite(t, dev, map[string]site.DeviceSpec{"wr1": {Unit: 1, Rollover: "23:59"}},
 		map[string]site.MeterSpec{
-			"pv2":  {Device: "wr1", Source: "pv2"},
+			"pv2":  {Device: "wr1", Source: "pv2", Adopt: true},
 			"grid": {Device: "wr1", Source: "grid"},
 		})
 	e := &env{clock: r.clock, store: r.store}

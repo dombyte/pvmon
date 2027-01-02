@@ -58,6 +58,10 @@ does not add the strings to the PV total. When the energy of a string is a share
 total, as with Solis, the parent is required. If you set up such a string in the web
 interface without a parent, pvmon sets the parent and gives a warning.
 
+Such a string also needs the total meter itself. Without it, `config.yaml` is not valid, and
+the web interface does not save the change. If an older version stored such a string, pvmon
+starts and gives a warning.
+
 ## Changed meters
 
 Your past totals stay when you remove, rename or change a meter. A new role, category or

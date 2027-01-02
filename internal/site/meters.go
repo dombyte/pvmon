@@ -133,7 +133,7 @@ func (d *Device) addBlock(block string) {
 func (m *Meter) Nested() bool { return m.Parent != "" && m.Parent != ParentSite }
 
 // checkStrings: a block whose energy is a share of another block's counter is a string of
-// it. Beside that meter it would count twice in the totals.
+// it. It needs a meter for that total, and beside it the energy would count twice.
 func (b *builder) checkStrings() {
 	for _, id := range sorted(b.site.Meters) {
 		m := b.site.Meters[id]
@@ -141,7 +141,10 @@ func (b *builder) checkStrings() {
 		if !ok || m.Role != profile.RolePV {
 			continue
 		}
-		if total := b.countedTotal(m.Device, of); total != "" && m.Parent != total {
+		switch total := b.countedTotal(m.Device, of); {
+		case total == "":
+			b.looseString(m)
+		case m.Parent != total:
 			b.stringOf(m, total)
 		}
 	}
@@ -172,6 +175,23 @@ func (b *builder) stringOf(m *Meter, total string) {
 	m.Parent = total
 	b.site.Warnings = append(b.site.Warnings, fmt.Sprintf("%s: taken as %q, the total "+
 		"that holds its energy", path, total))
+}
+
+// LooseString says what is wrong with a string of block that has no meter for its total.
+func LooseString(m *Meter) string {
+	block, _, _ := strings.Cut(m.Block.Channels["energy_out"].Of, ".")
+	return fmt.Sprintf("is a string of block %q: add a pv meter with device %s and source %s, "+
+		"and set it as parent", block, m.Device, block)
+}
+
+func (b *builder) looseString(m *Meter) {
+	path, msg := "meters."+m.ID+".parent", LooseString(m)
+	if !b.spec.Meters[m.ID].Adopt {
+		b.addf(true, path, "%s", msg)
+		return
+	}
+	b.site.Loose = append(b.site.Loose, m.ID)
+	b.site.Warnings = append(b.site.Warnings, path+": "+msg)
 }
 
 // checkHierarchy verifies parents exist, have the right role and form no cycle: a

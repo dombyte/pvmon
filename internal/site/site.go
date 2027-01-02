@@ -77,6 +77,7 @@ type Site struct {
 	Devices     map[string]*Device
 	Meters      map[string]*Meter
 	Warnings    []string // what Build changed in the spec
+	Loose       []string // stored strings of the UI without a meter for their total
 }
 
 // Connection is one physical access path shared by its devices.

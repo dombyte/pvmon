@@ -76,6 +76,8 @@ energy flow. Evaluation and storage use only meters and site quantities.
 - A profile can split a string out of the counter of another block (`derive: share`). When
   that total is a meter, the string MUST name it as `parent`. When the total is part of
   another meter, the string MUST name that meter.
+- Such a string MUST have a meter for its total. A configuration file without it is an error,
+  and a save in the UI is refused. A stored configuration without it gets a warning at start.
 - When a dedicated grid meter exists, the grid block of another device MAY become an
   `inverter` meter. It keeps the grid direction: `power` > 0 is import.
 

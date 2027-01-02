@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/config"
@@ -231,11 +232,27 @@ func (r *runtime) validated(next *configstore.Snapshot, cs []configstore.Change,
 		// The database stays open until a restart: backups must copy that one.
 		l.Result.Config.Storage.Path = r.o.Loaded.Result.Config.Storage.Path
 		probs = append(probs, movedSecrets(r.current().Site, l, cs)...)
+		probs = append(probs, newLooseStrings(r.current().Site, l.Site)...)
 	}
 	if len(probs) > 0 {
 		return nil, problemsError(probs)
 	}
 	return l, nil
+}
+
+// newLooseStrings refuses a change that leaves a string without its total. One that is
+// stored so already does not block other changes.
+func newLooseStrings(prev, next *site.Site) config.Problems {
+	var probs config.Problems
+	for _, id := range next.Loose {
+		if !slices.Contains(prev.Loose, id) {
+			m := next.Meters[id]
+			probs = append(probs, config.Problem{
+				Path: "meters." + id + ".parent", Message: site.LooseString(m),
+			})
+		}
+	}
+	return probs
 }
 
 // movedSecrets refuses a password that was not entered for the address it would now be
