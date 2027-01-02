@@ -9,7 +9,6 @@ import (
 	"github.com/dombyte/pvmon/internal/health"
 	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
-	"github.com/dombyte/pvmon/internal/util/clocktest"
 )
 
 func TestStillCounter(t *testing.T) {
@@ -77,26 +76,5 @@ func TestOfflineAfterFailedPoll(t *testing.T) {
 		}
 		state, _ := r.health(now)
 		assert.Equal(t, tc.want, state, name)
-	}
-}
-
-// A device with energy from power is booked at once: waiting would lose that energy.
-func TestHolding(t *testing.T) {
-	t.Parallel()
-	c := &Collector{
-		s: Settings{BookAfter: time.Minute},
-		d: Deps{Clock: clocktest.New(time.Time{})},
-	}
-	counters := []counterPlan{{}}
-	for name, tc := range map[string]struct {
-		plan devicePlan
-		want bool
-	}{
-		"counters":    {devicePlan{counters: counters}, true},
-		"no counter":  {devicePlan{}, false},
-		"netting":     {devicePlan{counters: counters, netting: &nettingPlan{}}, false},
-		"integration": {devicePlan{counters: counters, integrates: []integratePlan{{}}}, false},
-	} {
-		assert.Equal(t, tc.want, c.holding(&deviceRun{plan: &tc.plan}), name)
 	}
 }

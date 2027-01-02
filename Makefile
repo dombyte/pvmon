@@ -64,7 +64,7 @@ test:
 	go test -race $(GO_PKGS)
 
 # Full simulation: every profile in every scenario. PVMON_SIM_SEED=<n> repeats a run.
-SIM_TEST := PVMON_SIM=full go test -race -tags simulation -run Simulation -count=1 \
+SIM_TEST := PVMON_SIM=full go test -race -tags simulation -run Simulation -count=1 -timeout 30m \
 	./internal/collector
 
 .PHONY: sim
@@ -101,7 +101,7 @@ clean:
 run: build
 	./$(BINARY_NAME)
 
-# UI screenshots + axe (spec 15) in the same Playwright image as CI, so local baselines
+# UI screenshots + axe (AGENTS.md section 9) in the same Playwright image as CI, so local baselines
 # match CI pixel for pixel. The version follows @playwright/test (Renovate groups both).
 PLAYWRIGHT_IMAGE := mcr.microsoft.com/playwright:v1.66.1-noble
 # Rootless podman maps --user to another host user, who cannot write the results. keep-id
@@ -123,3 +123,15 @@ e2e-update:
 .PHONY: check
 check:
 	./scripts/pre-commit.sh
+
+# The fuzz targets of the core (AGENTS.md section 5.1), FUZZTIME each.
+FUZZTIME ?= 1m
+.PHONY: fuzz bench
+fuzz:
+	go test -run '^$$' -fuzz '^FuzzHonestCounter$$' -fuzztime $(FUZZTIME) ./internal/collector
+	go test -run '^$$' -fuzz '^FuzzAnyCounter$$' -fuzztime $(FUZZTIME) ./internal/collector
+	go test -run '^$$' -fuzz '^FuzzDecodedValuesAreStorable$$' -fuzztime $(FUZZTIME) ./internal/profile
+
+# The benchmarks of the core; compare them before and after a core change.
+bench:
+	go test -run '^$$' -bench . -benchmem ./internal/storage ./internal/profile

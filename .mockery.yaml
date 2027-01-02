@@ -53,6 +53,7 @@ packages:
     interfaces:
       SnapshotSource:
       FirstSlotSource:
+      PastSource:
       EnergyDeriver:
       QualityDeriver:
       GaugeDeriver:

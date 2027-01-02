@@ -3,7 +3,7 @@ import type { EnergySeries, GaugeSeries, SiteModel } from '@/api/types'
 import { dayRequest, daySlots } from './model'
 
 const site = (series: string[], meters: object[] = []) =>
-  ({ site_series: series, meters }) as unknown as SiteModel
+  ({ site_series: series, past_series: [], meters }) as unknown as SiteModel
 const at = (h: string) => `2026-11-19T${h}:00+01:00`
 const energy = (name: string, wh: (number | null)[]): EnergySeries => ({
   name,

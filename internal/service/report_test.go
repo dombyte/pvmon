@@ -69,6 +69,7 @@ func newReports(t *testing.T, energy func(context.Context, []string, derive.Leve
 ) *service.Reports {
 	t.Helper()
 	d := mocks.NewMockEnergyDeriver(t)
+	d.EXPECT().PastQuantities(mock.Anything).Return(nil, nil).Maybe()
 	d.EXPECT().Names().Return(append(keys(dayWh), "site/self_sufficiency"))
 	d.EXPECT().Energy(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
 		mock.Anything).RunAndReturn(energy).Maybe()
@@ -137,7 +138,7 @@ func TestReportErrors(t *testing.T) {
 		{From: "2026-06-01", To: "2026-06-02", Compare: "always"},
 	} {
 		_, err := svc.Build(t.Context(), q)
-		require.ErrorIs(t, err, service.ErrInvalidReport, "%+v", q)
+		require.ErrorIs(t, err, report.ErrInvalidRange, "%+v", q)
 	}
 	boom := errors.New("boom")
 	for _, failLevel := range []derive.Level{derive.LevelDay, derive.LevelBucket} {

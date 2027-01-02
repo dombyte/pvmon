@@ -161,6 +161,55 @@ func TestEnergyTotalWithCarry(t *testing.T) {
 	assert.Len(t, vs[0].Missing, 2)
 }
 
+// A bucket from a clock that was never set moves no first day, and the lifetime keeps it.
+func TestEnergyUnsetClockBucket(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	e.put(t, 0, 2, 5, nil)
+	vs := e.day(t, "pv/energy_out", LevelTotal, 19, 19)
+	assert.InDelta(t, 250, *vs[0].Value.Value, 1e-9)
+	assert.Len(t, vs[0].Missing, 2, "no day before the 16th counts as missing")
+
+	q, err := e.svc.Quality(context.Background(),
+		time.Date(2026, 11, 1, 0, 0, 0, 0, e.loc), time.Date(2026, 11, 16, 0, 0, 0, 0, e.loc))
+	require.NoError(t, err)
+	assert.Equal(t, 96, q.Slots, "expected slots start at the first real bucket")
+}
+
+// While the clock is still unset, the years cover its bucket: it counts once.
+func TestEnergyTotalWithUnsetClockNow(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	e.put(t, 0, 2, 5, nil)
+	*e.clock = *clocktest.New(time.Unix(5*3600, 0))
+	vs := e.day(t, "pv/energy_out", LevelTotal, 19, 19)
+	// 10 of the unset clock and the 240 stored after the time that the clock shows.
+	assert.InDelta(t, 250, *vs[0].Value.Value, 1e-9)
+}
+
+// The lifetime ignores "to": a past "to" drops no meter that was added later.
+func TestEnergyTotalPastTo(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := fill(t)
+	ids, err := e.st.Collector().EnsureSeries(ctx, e.midnight(2026, 11, 19),
+		[]storage.SeriesDef{{
+			SeriesKey: storage.SeriesKey{Meter: "pv2", Channel: "energy_out"}, Kind: site.KindEnergy,
+		}})
+	require.NoError(t, err)
+	e.pv = ids[storage.SeriesKey{Meter: "pv2", Channel: "energy_out"}]
+	e.put(t, e.midnight(2026, 11, 19), e.midnight(2026, 11, 19)+1, 7, nil)
+	s := buildSiteWith(t, false, false, map[string]site.MeterSpec{
+		"pv2": {Device: "wr2", Source: "pv"},
+	})
+	e.svc, err = New(s, e.st.Read(), e.st.Derive(), e.clock, e.loc)
+	require.NoError(t, err)
+
+	vs := e.day(t, site.QuantityPV, LevelTotal, 1, 1)
+	require.NotNil(t, vs[0].Value.Value)
+	assert.InDelta(t, 247, *vs[0].Value.Value, 1e-9)
+}
+
 func TestEnergyBucketLevel(t *testing.T) {
 	t.Parallel()
 	e := fill(t)
@@ -210,8 +259,8 @@ func TestEnergyCaching(t *testing.T) {
 	first := e.day(t, "pv/energy_out", LevelDay, 16, 19)
 
 	keys := []string{
-		"Europe/Berlin|pv/energy_out|day|2026-11-16", "Europe/Berlin|pv/energy_out|day|2026-11-17",
-		"Europe/Berlin|pv/energy_out|day|2026-11-18", "Europe/Berlin|pv/energy_out|day|2026-11-19",
+		"Europe/Berlin|pv/energy_out@1|day|2026-11-16", "Europe/Berlin|pv/energy_out@1|day|2026-11-17",
+		"Europe/Berlin|pv/energy_out@1|day|2026-11-18", "Europe/Berlin|pv/energy_out@1|day|2026-11-19",
 	}
 	got, err := e.st.Derive().CacheGet(ctx, keys)
 	require.NoError(t, err)
@@ -223,6 +272,7 @@ func TestEnergyCaching(t *testing.T) {
 	// a second service answers the closed days from the cache: the reader mock has no
 	// SumEnergyMany expectation, so a call would fail the test
 	rd := mocks.NewMockReader(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	rd.EXPECT().SeriesID(mock.Anything, storage.SeriesKey{Meter: "pv", Channel: "energy_out"}).
 		Return(e.pv, nil)
 	rd.EXPECT().FirstSlot(mock.Anything).Return(e.midnight(2026, 11, 16), true, nil).Maybe()
@@ -269,7 +319,7 @@ func TestEnergyClosedYearCached(t *testing.T) {
 	assert.NotEmpty(t, res[0].Values[0].Missing)
 	got, err := e.st.Derive().CacheGet(context.Background(),
 		[]string{
-			"Europe/Berlin|pv/energy_out|year|2026", "Europe/Berlin|pv/energy_out|month|2026-11",
+			"Europe/Berlin|pv/energy_out@1|year|2026", "Europe/Berlin|pv/energy_out@1|month|2026-11",
 		})
 	require.NoError(t, err)
 	assert.Len(t, got, 2)
@@ -382,6 +432,7 @@ func TestNewAndNames(t *testing.T) {
 	t.Parallel()
 	e := fill(t)
 	rd, cache := mocks.NewMockReader(t), mocks.NewMockCache(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	loc := berlin(t)
 	for name, fn := range map[string]func() (*Service, error){
 		"site":   func() (*Service, error) { return New(nil, rd, cache, e.clock, loc) },
@@ -481,6 +532,7 @@ func TestEnergyReaderErrors(t *testing.T) {
 			t.Parallel()
 			loc := berlin(t)
 			rd, c := mocks.NewMockReader(t), mocks.NewMockCache(t)
+			rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 			c.EXPECT().CacheGen().Return(0).Maybe()
 			tc.setup(rd, c)
 			svc, err := New(buildSite(t, false, false), rd, c,
@@ -502,6 +554,7 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 	t.Parallel()
 	loc := berlin(t)
 	rd, c := mocks.NewMockReader(t), mocks.NewMockCache(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	rd.EXPECT().SeriesID(mock.Anything, storage.SeriesKey{Meter: "pv", Channel: "energy_out"}).
 		Return(7, nil)
 	rd.EXPECT().FirstSlot(mock.Anything).Return(0, true, nil)
@@ -524,6 +577,7 @@ func TestSeriesIDNotFoundAndCorruptCache(t *testing.T) {
 
 	// ErrNotFound counts as "never stored"
 	rd2 := mocks.NewMockReader(t)
+	rd2.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	rd2.EXPECT().SeriesID(mock.Anything, mock.Anything).Return(0, storage.ErrNotFound)
 	rd2.EXPECT().FirstSlot(mock.Anything).Return(0, false, nil).Maybe()
 	rd2.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
@@ -583,4 +637,15 @@ func TestCacheWrittenOncePerRequest(t *testing.T) {
 			assert.Positive(t, rows)
 		})
 	}
+}
+
+// Data of a later day of the running year, written while the clock was ahead, stays part
+// of the lifetime although no period counts it yet.
+func TestEnergyTotalKeepsDaysAfterToday(t *testing.T) {
+	t.Parallel()
+	e := fill(t)
+	ahead := e.midnight(2026, 11, 29)
+	e.put(t, ahead, ahead+1, 10, nil)
+	vs := e.day(t, "pv/energy_out", LevelTotal, 19, 19)
+	assert.InDelta(t, 250, *vs[0].Value.Value, 1e-9)
 }

@@ -77,4 +77,20 @@ describe('recheckSession', () => {
     expect(router.currentRoute.value.name).toBe('login')
     vi.unstubAllGlobals()
   })
+
+  it('asks an anonymous viewer to log in once public read is switched off', async () => {
+    setActivePinia(createPinia())
+    const answer = (open: boolean) =>
+      new Response(JSON.stringify({ user: null, public_read: open, setup_required: false }))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(answer(true)).mockResolvedValueOnce(answer(false)),
+    )
+    const router = createAppRouter()
+    await useSessionStore().load()
+    await router.push('/day')
+    await recheckSession(router)
+    expect(router.currentRoute.value.name).toBe('login')
+    vi.unstubAllGlobals()
+  })
 })

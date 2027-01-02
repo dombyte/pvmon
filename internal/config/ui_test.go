@@ -1,6 +1,9 @@
 package config
 
 import (
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -59,6 +62,47 @@ connections:
 devices:
   wr1: { connection: lan, unit: 1, profile: solis/s6-hybrid }
 `
+
+// Unknown keys can hold secrets that no mask finds: a variable that a reference reads, or a
+// misspelled secret key.
+func TestUnknownKeysAreNotShown(t *testing.T) {
+	t.Parallel()
+	res, err := Load(Source{
+		DB: map[string]any{
+			"devices.warp.address":      "http://10.0.0.41",
+			"devices.warp.profile":      "tinkerforge/warp3",
+			"devices.warp.auth.pasword": "typo-secret",
+		},
+		Environ: []string{"PVMON_WARP_PASSWORD=env-secret"},
+	})
+	require.NoError(t, err)
+	assert.Len(t, res.Warnings, 2)
+	out, err := Export(res)
+	require.NoError(t, err)
+	obj, ok := res.Object("devices", "warp")
+	require.True(t, ok)
+	for _, shown := range []string{string(out), fmt.Sprint(obj), fmt.Sprint(res.Layers)} {
+		assert.NotContains(t, shown, "secret")
+		assert.Contains(t, shown, "10.0.0.41")
+	}
+}
+
+// The file can give one key dotted and nested; neither value may be shown.
+func TestUnknownKeyGivenTwiceIsNotShown(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(file, []byte(`
+devices:
+  warp:
+    profile: tinkerforge/warp3
+    address: http://10.0.0.41
+    "auth.pasword": first-secret
+    auth: { pasword: second-secret }
+`), 0o600))
+	res, err := Load(Source{File: file})
+	require.NoError(t, err)
+	assert.NotContains(t, fmt.Sprint(res.Layers), "secret")
+}
 
 func TestExport(t *testing.T) {
 	t.Parallel()

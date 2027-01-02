@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/config"
@@ -33,12 +35,15 @@ func LoadConfig(src config.Source, builtin fs.FS) (*Loaded, error) {
 	if src.File != "" {
 		dir = filepath.Dir(src.File)
 	}
-	return loadConfig(src, builtin, func(string) string { return dir })
+	return loadConfig(src, builtin, func(string) string { return dir },
+		func(string) bool { return false })
 }
 
 // loadConfig loads with profileDir giving the base directory of a device's relative
 // profile path.
+// managed reports a meter of the UI whose parent no file or variable sets.
 func loadConfig(src config.Source, builtin fs.FS, profileDir func(device string) string,
+	managed func(meter string) bool,
 ) (*Loaded, error) {
 	loader, err := profile.NewLoader(builtin, os.ReadFile)
 	if err != nil {
@@ -46,7 +51,7 @@ func loadConfig(src config.Source, builtin fs.FS, profileDir func(device string)
 	}
 	var built *site.Site
 	rule := func(cfg *config.Config) config.Problems {
-		s, probs := buildSite(cfg, profileDir, loader)
+		s, probs := buildSite(cfg, profileDir, loader, managed)
 		built = s
 		return probs
 	}
@@ -63,9 +68,30 @@ func loadConfig(src config.Source, builtin fs.FS, profileDir func(device string)
 	if err != nil {
 		return nil, fmt.Errorf("app: %w", err)
 	}
+	res.Warnings = append(res.Warnings, siteWarnings(built)...)
 	return &Loaded{
 		Result: res, Site: built, src: src, builtin: builtin, loader: loader,
 	}, nil
+}
+
+// siteWarnings are the warnings of the built site.
+func siteWarnings(s *site.Site) []string {
+	if s == nil {
+		return nil
+	}
+	return append(slices.Clone(s.Warnings), powerWarnings(s)...)
+}
+
+// powerWarnings names the devices whose readings nothing checks for plausibility.
+func powerWarnings(s *site.Site) []string {
+	var out []string
+	for _, id := range slices.Sorted(maps.Keys(s.Devices)) {
+		if p := s.Devices[id].Profile; p != nil && p.MaxPower == 0 {
+			out = append(out, fmt.Sprintf("devices.%s: profile %s has no max_power: "+
+				"a garbled reading is stored as it is", id, p.ID))
+		}
+	}
+	return out
 }
 
 // WithDB loads the same file and env layers again over the UI configuration layer of
@@ -80,6 +106,13 @@ func (l *Loaded) WithDB(layer map[string]any, rev int64) (*Loaded, error) {
 			return fileDir
 		}
 		return dataDir
+	}, func(meter string) bool {
+		meters, ok := layer["meters"].(map[string]any)
+		if !ok {
+			return false
+		}
+		_, stored := meters[meter]
+		return stored && !l.Result.Locked("meters."+meter+".parent")
 	})
 	if err != nil {
 		return nil, err
@@ -94,7 +127,7 @@ const defaultTimeout = 2 * time.Second
 
 // buildSite resolves profiles and builds the site; problems carry config paths.
 func buildSite(cfg *config.Config, profileDir func(device string) string,
-	loader *profile.Loader,
+	loader *profile.Loader, managed func(meter string) bool,
 ) (*site.Site, config.Problems) {
 	var probs config.Problems
 	spec := site.Spec{
@@ -117,7 +150,9 @@ func buildSite(cfg *config.Config, profileDir func(device string) string,
 		spec.Devices[id] = deviceSpec(d, p, cfg.Site.Interval.D())
 	}
 	for id, m := range cfg.Meters {
-		spec.Meters[id] = meterSpec(m)
+		s := meterSpec(m)
+		s.Adopt = managed(id)
+		spec.Meters[id] = s
 	}
 	s, err := site.Build(spec)
 	var se *site.Error

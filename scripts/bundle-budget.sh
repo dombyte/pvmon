@@ -1,5 +1,5 @@
 #!/bin/bash
-# Initial frontend bundle budget (spec 14): entry JS + CSS < 250 KB gzip. Run after
+# Initial frontend bundle budget (UI.md section 11.1): entry JS + CSS < 250 KB gzip. Run after
 # `npm run build` in frontend/; ECharts is loaded lazily and not part of the entry chunk.
 set -eu
 LIMIT=$((250 * 1024))

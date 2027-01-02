@@ -36,13 +36,16 @@ func TestConfigWithStoredLayer(t *testing.T) {
 
 	db, err := sql.Open("sqlite", filepath.Join(filepath.Dir(cfg), "data", "pvmon.db"))
 	require.NoError(t, err)
-	_, err = db.Exec(`INSERT INTO config_setting (key, value) VALUES ('site.name', '"Stored"');
+	_, err = db.Exec(`INSERT INTO config_setting (key, value) VALUES ('site.name', '"Stored"'),
+		('site.colour', '"typo"');
 		INSERT INTO config_history (rev, at, by, snapshot) VALUES (3, 0, 'test', '{}')`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 
 	code, out, errOut := cli(t, nil, "config", "validate", "-config", cfg)
 	require.Equal(t, exitOK, code, errOut)
+	assert.Contains(t, errOut, "warning: ", "a stored key that does not exist")
+	assert.Contains(t, errOut, "colour")
 	assert.Contains(t, out, "config_rev 3")
 	code, out, errOut = cli(t, nil, "config", "export", "-config", cfg)
 	require.Equal(t, exitOK, code, errOut)

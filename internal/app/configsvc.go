@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/config"
@@ -156,11 +157,30 @@ func (r *runtime) putSettings(ctx context.Context, by string, set map[string]any
 			return configstore.ErrLocked
 		}
 	}
+	if err := checkRetention(set); err != nil {
+		return err
+	}
 	next, err := r.cs.WithSettings(r.snap, set)
 	if err != nil {
 		return err
 	}
 	return r.commit(ctx, next, by)
+}
+
+// checkRetention refuses a new retention below config.MinRetention. A value that does not
+// parse is reported by the validation of the whole configuration.
+func checkRetention(set map[string]any) error {
+	const key = "storage.retention"
+	v, ok := set[key].(string)
+	if !ok {
+		return nil
+	}
+	if d, err := config.ParseDuration(v); err != nil || d.D() >= config.MinRetention {
+		return nil
+	}
+	return &configstore.ValidationError{Problems: []configstore.Problem{{
+		Path: key, Message: "must be >= 1y",
+	}}}
 }
 
 // Export implements handler.ConfigService.
@@ -212,11 +232,27 @@ func (r *runtime) validated(next *configstore.Snapshot, cs []configstore.Change,
 		// The database stays open until a restart: backups must copy that one.
 		l.Result.Config.Storage.Path = r.o.Loaded.Result.Config.Storage.Path
 		probs = append(probs, movedSecrets(r.current().Site, l, cs)...)
+		probs = append(probs, newLooseStrings(r.current().Site, l.Site)...)
 	}
 	if len(probs) > 0 {
 		return nil, problemsError(probs)
 	}
 	return l, nil
+}
+
+// newLooseStrings refuses a change that leaves a string without its total. One that is
+// stored so already does not block other changes.
+func newLooseStrings(prev, next *site.Site) config.Problems {
+	var probs config.Problems
+	for _, id := range next.Loose {
+		if !slices.Contains(prev.Loose, id) {
+			m := next.Meters[id]
+			probs = append(probs, config.Problem{
+				Path: "meters." + id + ".parent", Message: site.LooseString(m),
+			})
+		}
+	}
+	return probs
 }
 
 // movedSecrets refuses a password that was not entered for the address it would now be

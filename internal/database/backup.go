@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -25,6 +26,7 @@ const (
 	stampLayout  = "20060102-150405.000"
 	legacyLayout = "20060102-150405"
 	dirMode      = 0o750
+	keptMonths   = 3
 )
 
 // ErrBackupInvalid means integrity_check of a new backup failed; the file was deleted.
@@ -87,7 +89,36 @@ func vacuumInto(ctx context.Context, db *sql.DB, path string) error {
 	if err := Verify(ctx, tmp); err != nil {
 		return errors.Join(err, removeBackup(tmp))
 	}
-	return wrap("backup", os.Rename(tmp, path))
+	return publish(tmp, path)
+}
+
+// publish gives a verified backup its name. It is on disk before older backups are pruned:
+// SQLite does not sync a VACUUM INTO copy.
+func publish(tmp, path string) error {
+	if err := syncPath(tmp); err != nil {
+		return errors.Join(err, removeBackup(tmp))
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return wrap("backup", err)
+	}
+	// Some network file systems cannot sync a directory; the backup is complete anyway.
+	if err := syncPath(filepath.Dir(path)); err != nil && !cannotSync(err) {
+		return err
+	}
+	return nil
+}
+
+func cannotSync(err error) bool {
+	return errors.Is(err, syscall.EINVAL) || errors.Is(err, errors.ErrUnsupported)
+}
+
+// syncPath writes a file or a directory to disk.
+func syncPath(path string) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return wrap("sync", err)
+	}
+	return wrap("sync "+path, errors.Join(f.Sync(), f.Close()))
 }
 
 // Verify runs PRAGMA integrity_check on a database file.
@@ -168,20 +199,48 @@ func backupTime(path string) (time.Time, error) {
 	return t, wrap("parse backup time", err)
 }
 
-// Prune deletes all but the newest keep backups and their old key copies. A name newer
-// than the backup just written is future-dated (the clock was ahead): those go first.
+// Prune deletes all but the newest keep backups, the first backup of each of the last
+// keptMonths months and their old key copies: an error found late still has a clean copy.
+// A name newer than the backup just written is future-dated (the clock was ahead): those
+// go first.
 func Prune(dir string, keep int, written string) error {
 	list, err := List(dir)
 	if err != nil {
 		return err
 	}
+	all, past := list, list
 	if i := slices.Index(list, written); i > 0 {
-		list = slices.Concat(list[i:], list[:i])
+		past, list = list[i:], slices.Concat(list[i:], list[:i])
 	}
+	// Also of the newer names: with an unset clock every real backup looks like one.
+	monthly := append(firstOfMonths(past), firstOfMonths(all)...)
 	var errs []error
 	for i := max(keep, 1); i < len(list); i++ {
-		errs = append(errs, removeBackup(list[i]),
-			removeBackup(strings.TrimSuffix(list[i], backupExt)+keyExt))
+		if !slices.Contains(monthly, list[i]) {
+			errs = append(errs, removeBackup(list[i]))
+		}
+		errs = append(errs, removeBackup(strings.TrimSuffix(list[i], backupExt)+keyExt))
 	}
 	return errors.Join(errs...)
+}
+
+// firstOfMonths returns the oldest backup of each of the newest keptMonths months in
+// list, which is sorted newest first.
+func firstOfMonths(list []string) []string {
+	var out []string
+	month := ""
+	for _, path := range list {
+		t, err := backupTime(path)
+		if err != nil {
+			continue // List returns only names with a time
+		}
+		if m := t.Format("2006-01"); m != month {
+			if len(out) == keptMonths {
+				break
+			}
+			month, out = m, append(out, path)
+		}
+		out[len(out)-1] = path
+	}
+	return out
 }

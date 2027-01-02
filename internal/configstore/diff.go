@@ -200,33 +200,3 @@ func (sv *Service) encode(k Key, o Object) (storage.ConfigObject, error) {
 		UpdatedAt: o.UpdatedAt.UnixMilli(), UpdatedBy: o.UpdatedBy,
 	}, nil
 }
-
-// snapshotJSON is the history snapshot of next: stored bodies (secrets encrypted), the
-// new bodies of put, and the settings.
-func (sv *Service) snapshotJSON(next *Snapshot, put []storage.ConfigObject) (string, error) {
-	bodies := map[string]map[string]json.RawMessage{}
-	for k, o := range next.Objects {
-		sec, _ := Section(k.Kind) //nolint:errcheck // kinds are checked on edit
-		if bodies[sec] == nil {
-			bodies[sec] = map[string]json.RawMessage{}
-		}
-		stored := o.stored
-		if stored == "" { // built in memory, not loaded
-			enc, err := sv.encode(k, o)
-			if err != nil {
-				return "", err
-			}
-			stored = enc.Body
-		}
-		bodies[sec][k.ID] = json.RawMessage(stored)
-	}
-	for _, p := range put {
-		sec, _ := Section(p.Kind) //nolint:errcheck // kinds are checked on edit
-		bodies[sec][p.ID] = json.RawMessage(p.Body)
-	}
-	raw, err := json.Marshal(map[string]any{"objects": bodies, "settings": next.Settings})
-	if err != nil {
-		return "", fmt.Errorf("configstore: snapshot: %w", err)
-	}
-	return string(raw), nil
-}

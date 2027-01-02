@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"io"
+	"slices"
 
 	"github.com/dombyte/pvmon/internal/app"
 	"github.com/dombyte/pvmon/internal/config"
@@ -49,12 +51,21 @@ func loadEffective(e env) (*app.Loaded, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, w := range l.Result.Warnings {
-		writeLine(e.stderr, "warning: "+w)
-	}
+	printed := l.Result.Warnings
+	warn(e.stderr, printed, nil)
 	l, err = app.LoadStored(e.ctx, l, util.NewRealClock())
 	if err != nil {
 		return nil, fmt.Errorf("config: %w", err)
 	}
+	warn(e.stderr, l.Result.Warnings, printed) // those of the stored UI configuration
 	return l, nil
+}
+
+// warn prints the warnings that are not in printed.
+func warn(w io.Writer, warnings, printed []string) {
+	for _, s := range warnings {
+		if !slices.Contains(printed, s) {
+			writeLine(w, "warning: "+s)
+		}
+	}
 }

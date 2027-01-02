@@ -37,7 +37,9 @@ func olderDB(t *testing.T) *app.Loaded {
 	require.NoError(t, err)
 	require.NoError(t, database.Migrate(ctx, db, nil, time.Unix(0, 0)))
 	setSchema(t, db, database.LatestVersion()-1)
-	_, err = db.ExecContext(ctx, `DROP INDEX status_event_time`) // what 0007 creates
+	// What 0010 adds.
+	_, err = db.ExecContext(ctx, `ALTER TABLE series DROP COLUMN role;
+		ALTER TABLE series DROP COLUMN category; ALTER TABLE series DROP COLUMN nested`)
 	require.NoError(t, err)
 	require.NoError(t, db.Close())
 	return loadWithDB(t, path)

@@ -24,6 +24,7 @@ import type {
   UserInfo,
   VersionInfo,
 } from './types'
+import type { HealthReport } from '@/health/problems'
 import { noteResponse } from '@/pwa/offline'
 
 /** An API error; `code` is the stable machine code that the UI translates (spec 9.2). */
@@ -117,6 +118,11 @@ async function getJSON<T>(path: string, signal?: AbortSignal): Promise<T> {
 }
 
 export const fetchSite = (signal?: AbortSignal) => getJSON<SiteModel>('/api/v1/site', signal)
+
+/** /health answers 503 with the same body when something is broken. */
+export async function fetchHealth(signal?: AbortSignal): Promise<HealthReport> {
+  return (await (await fetch('/health', { signal })).json()) as HealthReport
+}
 
 export const fetchVersion = (signal?: AbortSignal) =>
   getJSON<VersionInfo>('/api/v1/version', signal)

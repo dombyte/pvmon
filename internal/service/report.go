@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -13,9 +15,6 @@ import (
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/util"
 )
-
-// ErrInvalidReport wraps every bad report parameter (400, code invalid_range).
-var ErrInvalidReport = report.ErrInvalidRange
 
 // slotChunkDays keeps one bucket request below derive.MaxBuckets (100 slots on a DST day).
 const slotChunkDays = 100
@@ -58,6 +57,7 @@ func newPlan(s *site.Site, names []string) reportPlan {
 		day: map[string]string{
 			site.QuantityConsumption: report.KeyConsumption,
 			site.QuantityGridIn:      report.KeyImport, site.QuantityGridOut: report.KeyExport,
+			site.QuantityHouseRest: report.KeyHouse,
 		},
 		slot: map[string]string{
 			site.QuantityConsumption: report.KeyConsumption, site.QuantityGridIn: report.KeyImport,
@@ -139,8 +139,62 @@ func (p *reportPlan) addLoadpoint(m report.Meter, known map[string]bool) {
 	p.slot[in] = report.MeterKey(report.KeyLoadpoint, m.ID)
 }
 
+// withPast adds the PV system and the battery that only the history has to the plan.
+func (r *Reports) withPast(ctx context.Context) (*Reports, error) {
+	names, err := r.energy.PastQuantities(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("service: report: %w", err)
+	}
+	out, p := *r, r.plan
+	p.day, p.slot = maps.Clone(p.day), maps.Clone(p.slot)
+	add := func(name, key string, slot bool) {
+		p.day[name] = key
+		if slot {
+			p.slot[name] = key
+		}
+	}
+	if !p.layout.HasPV() && slices.Contains(names, site.QuantityPV) {
+		p.layout.PastPV = true
+		add(site.QuantityPV, report.KeyPV, false)
+	}
+	if !p.layout.HasBattery() && slices.Contains(names, site.QuantityBatteryIn) {
+		p.layout.PastBattery = true
+		add(site.QuantityBatteryIn, report.KeyCharge, true)
+		add(site.QuantityBatteryOut, report.KeyDischarge, true)
+	}
+	out.plan = p
+	return &out, nil
+}
+
+// stored reports whether any series has a value in the period i.
+func stored(res []derive.Result, i int) bool {
+	return slices.ContainsFunc(res, func(s derive.Result) bool {
+		return s.Values[i].Value.Value != nil
+	})
+}
+
+// complete returns the value of a period when it is complete. A PV system or battery that
+// did not exist then, or not any more, has no value and nothing missing: that is 0 in a
+// period that has other values (before the first data, nothing is 0).
+func complete(name string, v derive.PeriodValue, stored bool) (float64, bool) {
+	switch name {
+	case site.QuantityPV, site.QuantityBatteryIn, site.QuantityBatteryOut:
+		if stored && v.Value.Value == nil && len(v.Missing) == 0 {
+			return 0, true
+		}
+	}
+	if v.Complete && v.Value.Value != nil {
+		return *v.Value.Value, true
+	}
+	return 0, false
+}
+
 // Build computes the report of q.
 func (r *Reports) Build(ctx context.Context, q ReportQuery) (report.Report, error) {
+	r, err := r.withPast(ctx)
+	if err != nil {
+		return report.Report{}, err
+	}
 	in, err := r.input(q)
 	if err != nil {
 		return report.Report{}, err
@@ -209,8 +263,8 @@ func (r *Reports) days(ctx context.Context, rng report.Range,
 	for i := range rng.Days() {
 		d := report.Day{Date: rng.From.AddDate(0, 0, i), Values: map[string]float64{}}
 		for _, s := range res {
-			if v := s.Values[i]; v.Complete && v.Value.Value != nil {
-				d.Values[r.plan.day[s.Name]] = *v.Value.Value
+			if v, ok := complete(s.Name, s.Values[i], stored(res, i)); ok {
+				d.Values[r.plan.day[s.Name]] = v
 			}
 		}
 		days = append(days, d)

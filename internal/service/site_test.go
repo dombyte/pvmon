@@ -74,7 +74,11 @@ func newSiteService(t *testing.T, first *mocks.MockFirstSlotSource,
 	t.Helper()
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	require.NoError(t, err)
-	svc, err := service.NewSite(devSite(t), berlin, first, snap)
+	past := mocks.NewMockPastSource(t)
+	// A removed heat pump; PV is still there.
+	past.EXPECT().PastQuantities(mock.Anything).
+		Return([]string{"site/pv", "site/loadpoints/heatpump"}, nil).Maybe()
+	svc, err := service.NewSite(devSite(t), berlin, first, snap, past)
 	require.NoError(t, err)
 	return svc
 }
@@ -110,6 +114,8 @@ func TestSiteModel(t *testing.T) {
 		"site/pv", "site/grid_in", "site/grid_out", "site/battery_in", "site/battery_out",
 		"site/soc", "site/consumption", "site/house_rest", "site/loadpoints/wallbox",
 	}, m.SiteSeries)
+
+	assert.Equal(t, []string{"site/loadpoints/heatpump"}, m.PastSeries)
 
 	require.Len(t, m.Devices, 4)
 	assert.Equal(t, []service.DeviceModel{
@@ -167,6 +173,14 @@ func TestSiteModelErrorsAndDeps(t *testing.T) {
 	_, err := newSiteService(t, first, snap).Model(context.Background())
 	require.ErrorContains(t, err, "service: data since")
 
-	_, err = service.NewSite(nil, nil, nil, nil)
+	_, err = service.NewSite(nil, nil, nil, nil, nil)
 	require.Error(t, err)
+
+	first, past := mocks.NewMockFirstSlotSource(t), mocks.NewMockPastSource(t)
+	first.EXPECT().FirstSlot(mock.Anything).Return(0, false, nil)
+	past.EXPECT().PastQuantities(mock.Anything).Return(nil, errors.New("db"))
+	svc, err := service.NewSite(devSite(t), time.UTC, first, snap, past)
+	require.NoError(t, err)
+	_, err = svc.Model(context.Background())
+	require.ErrorContains(t, err, "service: past quantities")
 }

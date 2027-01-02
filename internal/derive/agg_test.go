@@ -71,7 +71,7 @@ func TestDayAgg(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tc.want, dayAgg("d", tc.sum, tc.expected))
+			assert.Equal(t, tc.want, dayAgg("d", tc.sum, tc.expected, false))
 		})
 	}
 }

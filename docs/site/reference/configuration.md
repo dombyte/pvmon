@@ -16,9 +16,9 @@ The column **UI** shows the settings that you can change in the web interface.
 | `auth.session_idle` | `7d` | | A session stops after this time without use |
 | `auth.session_max` | `30d` | | Maximum life of a session |
 | `storage.path` | `./data/pvmon.db` | | Database file |
-| `storage.retention` | `10y` | yes | Retention time. pvmon deletes older data |
+| `storage.retention` | `10y` | yes | Retention time, at least `1y`. pvmon deletes older data |
 | `storage.backup_interval` | `24h` | yes | Interval of the backups |
-| `storage.max_backups` | `3` | yes | Number of backups that pvmon keeps |
+| `storage.max_backups` | `3` | yes | Number of backups that pvmon keeps, plus one for each of the last 3 months |
 | `status.offline_after` | `15m` | yes | When a meter with `critical: true` is offline for longer than this time, `/health` answers 503 |
 
 ## Log file
@@ -52,7 +52,7 @@ The column **UI** shows the settings that you can change in the web interface.
 | `unit` | `1` | Modbus unit ID |
 | `profile` | | ID of a built-in profile, or the path of a profile file |
 | `interval` | `site.interval` | Poll interval, minimum 1 s |
-| `timeout` | | Time limit of one request |
+| `timeout` | | Time limit of one request. A Modbus device with `connection` uses the `timeout` of the connection |
 | `read` | from the profile | `range` or `direct`. You cannot set `range` for a `direct` profile |
 | `rollover` | `00:00` | Local time at which the device resets its daily counters |
 | `netting` | from the profile | `meter` or `app`. Refer to [Grid netting](/concepts/netting) |

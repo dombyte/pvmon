@@ -3,6 +3,8 @@ package storage
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -179,4 +181,28 @@ func TestCountSlots(t *testing.T) {
 	require.NoError(t, db.Close())
 	_, err = s.Read().CountSlots(ctx, []int64{1}, 0, 1)
 	require.Error(t, err)
+}
+
+// A clock that ran ahead cached periods that are not over: they are dropped.
+func TestCacheDropOpen(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, _ := newStorage(t)
+	d := s.Derive()
+	keys := []string{
+		"UTC|a@1|day|2026-11-18", "UTC|a@1|day|2026-11-19", "UTC|a@1|day|2026-11-20",
+		"UTC|a@1|month|2026-10", "UTC|a@1|month|2026-11",
+		"UTC|a@1|year|2025", "UTC|a@1|year|2026",
+	}
+	entries := map[string]string{}
+	for _, k := range keys {
+		entries[k] = "{}"
+	}
+	require.NoError(t, d.CachePut(ctx, d.CacheGen(), entries))
+	require.NoError(t, d.CacheDropOpen(ctx, "2026-11-19"))
+	got, err := d.CacheGet(ctx, keys)
+	require.NoError(t, err)
+	assert.Equal(t, []string{
+		"UTC|a@1|day|2026-11-18", "UTC|a@1|month|2026-10", "UTC|a@1|year|2025",
+	}, slices.Sorted(maps.Keys(got)))
 }

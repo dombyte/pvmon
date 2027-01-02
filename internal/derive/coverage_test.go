@@ -53,6 +53,7 @@ func TestEnergyReadFailures(t *testing.T) {
 		{"carry", LevelTotal, "Carry"},
 		{"spans of the lifetime", LevelTotal, "lifetime spans"},
 		{"first slot of the lifetime", LevelTotal, "FirstSlot"},
+		{"buckets before the first day", LevelTotal, "unset clock"},
 		{"cache get", LevelDay, "CacheGet"},
 		{"cache put", LevelDay, "CachePut"},
 		{"sum of a month", LevelMonth, "Sum"},
@@ -60,6 +61,7 @@ func TestEnergyReadFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			rd, cache := mocks.NewMockReader(t), mocks.NewMockCache(t)
+			rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 			or := func(step string) error {
 				if tc.fail == step {
 					return boom
@@ -73,7 +75,14 @@ func TestEnergyReadFailures(t *testing.T) {
 			cache.EXPECT().CachePut(mock.Anything, mock.Anything, mock.Anything).
 				Return(or("CachePut")).Maybe()
 			rd.EXPECT().SumEnergyMany(mock.Anything, mock.Anything, mock.Anything, mock.Anything,
-				mock.Anything).Return(nil, or("Sum")).Maybe()
+				mock.Anything).RunAndReturn(
+				func(_ context.Context, _ []int64, from, _, _ int64,
+				) (map[int64]storage.EnergySum, error) {
+					if from == 0 {
+						return nil, or("unset clock")
+					}
+					return nil, or("Sum")
+				}).Maybe()
 			rd.EXPECT().Spans(mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 				RunAndReturn(func(_ context.Context, _ []int64, from, _ int64,
 				) ([]storage.Span, error) {
@@ -116,11 +125,11 @@ func TestStoreNeedsABatch(t *testing.T) {
 	s, err := New(buildSite(t, false, false), mocks.NewMockReader(t), mocks.NewMockCache(t),
 		clocktest.New(time.Now()), loc)
 	require.NoError(t, err)
-	err = s.store(context.Background(), LevelDay, Period{}, nil)
+	err = s.store(context.Background(), LevelDay, Period{}, nil, nil)
 	require.ErrorContains(t, err, "no cache batch")
 	b := &cacheBatch{entries: map[string]string{}}
 	ctx := context.WithValue(context.Background(), batchKey{}, b)
-	err = s.store(ctx, LevelDay, Period{}, map[string]Agg{"x": {Wh: nan()}})
+	err = s.store(ctx, LevelDay, Period{}, map[string]Agg{"x": {Wh: nan()}}, nil)
 	require.ErrorContains(t, err, "encode x")
 }
 
@@ -134,6 +143,7 @@ func TestEnergyFailuresOfLongAndOpenRanges(t *testing.T) {
 	service := func(t *testing.T) (*Service, *mocks.MockReader, *mocks.MockCache) {
 		t.Helper()
 		rd, cache := mocks.NewMockReader(t), mocks.NewMockCache(t)
+		rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 		rd.EXPECT().SeriesID(mock.Anything, mock.Anything).Return(1, nil).Maybe()
 		rd.EXPECT().ActiveFrom(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 		cache.EXPECT().CacheGen().Return(0).Maybe()

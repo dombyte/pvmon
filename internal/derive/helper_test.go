@@ -53,7 +53,17 @@ func buildSiteWith(t *testing.T, battery, car bool, extra map[string]site.MeterS
 	for id, m := range extra {
 		meters[id] = m
 	}
-	s, err := site.Build(site.Spec{
+	spec := siteSpec(t)
+	spec.Meters = meters
+	s, err := site.Build(spec)
+	require.NoError(t, err)
+	return s
+}
+
+// siteSpec is the devices of buildSite without meters.
+func siteSpec(t *testing.T) site.Spec {
+	t.Helper()
+	return site.Spec{
 		Name: "Home",
 		Connections: map[string]site.ConnectionSpec{
 			"c": {Address: "tcp://10.0.0.20", Timeout: 2 * time.Second},
@@ -80,8 +90,5 @@ func buildSiteWith(t *testing.T, battery, car bool, extra map[string]site.MeterS
 				User: "admin", Password: "pw",
 			},
 		},
-		Meters: meters,
-	})
-	require.NoError(t, err)
-	return s
+	}
 }

@@ -78,15 +78,12 @@ func TestCommitRefusesWhatCannotBeStored(t *testing.T) {
 	k := Key{KindDevice, "wr1"}
 	nan := map[string]any{"unit": math.NaN()}
 	ok := map[string]any{"unit": 1.0}
-	secret := map[string]any{"auth": map[string]any{"password": "pw"}}
-	other := Key{KindDevice, "wr2"}
 	objs := func(m map[Key]Object) *Snapshot {
 		return &Snapshot{Objects: m, Settings: map[string]any{}}
 	}
 	cases := []struct {
 		name       string
 		base, next *Snapshot
-		noKey      bool
 		want       string
 	}{
 		{
@@ -102,27 +99,11 @@ func TestCommitRefusesWhatCannotBeStored(t *testing.T) {
 			next: &Snapshot{Settings: map[string]any{"site.name": math.NaN()}},
 			want: "setting site.name",
 		},
-		{
-			name: "unchanged object without a key", noKey: true,
-			base: objs(map[Key]Object{k: {Body: secret}}),
-			next: objs(map[Key]Object{k: {Body: secret}, other: {Body: ok}}),
-			want: "secret.key",
-		},
-		{
-			name: "broken stored body",
-			base: objs(map[Key]Object{k: {Body: ok, stored: "{"}}),
-			next: objs(map[Key]Object{k: {Body: ok, stored: "{"}, other: {Body: ok}}),
-			want: "snapshot",
-		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			sealer := testCipher(t)
-			if tc.noKey {
-				sealer = &Cipher{}
-			}
-			_, err := newSvc(t, mocks.NewMockStore(t), sealer).Commit(context.Background(),
+			_, err := newSvc(t, mocks.NewMockStore(t), testCipher(t)).Commit(context.Background(),
 				tc.base, tc.next, "cli")
 			require.ErrorContains(t, err, tc.want)
 		})

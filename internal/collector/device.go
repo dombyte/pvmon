@@ -2,6 +2,7 @@ package collector
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"time"
 
@@ -39,16 +40,22 @@ type deviceRun struct {
 	integ    map[ref]*Integrator  // per integrated power channel
 	netInt   Integrator
 	netHeld  float64   // Wh of method 1 net below nettingDeadband, not booked yet
+	netPend  netSum    // power measured while a counter was held
 	netAt    time.Time // last netted poll; restored from the last read of the import counter
 	netMode  string
-	drift    drift
 	stale    bool             // a PV counter is frozen
 	status   map[string]int64 // last stored code per status register
 	conn     int64            // last stored connection code, -1 none
 	lastOK   time.Time
+	downStop time.Time     // a stop of an earlier run that followed no answer
 	answered time.Time     // last successful fetch of this run, booked or not (lastOK: booked)
 	heard    time.Duration // uptime of the last successful poll of this run, 0 = none
 	failed   bool
+	spiking  bool // the last poll had an impossible power, which was logged
+	// waiting is the oldest reading that waits for a confirmed clock; nil: none does.
+	waiting  *storage.PendingPoll
+	replayed int64 // ID up to which waiting readings are booked
+	unstored bool  // the last waiting reading could not be stored: it is lost
 	next     time.Time
 	state    string
 }
@@ -80,11 +87,18 @@ func (c *counter) seenAt(at time.Time) time.Time {
 	if c.life != nil {
 		return c.life.seen
 	}
+	if c.daily.stale && c.daily.recheck != nil {
+		return c.daily.seen // a restart must still know of the silence
+	}
 	return at
 }
 
 // settle ends the spans that the booking of d at at closed.
 func (c *counter) settle(d Delta, baseAt, at time.Time) {
+	if !d.To.IsZero() {
+		c.rebase(d.To) // the base moved to an earlier reading
+		return
+	}
 	if d.ResetSeen {
 		// The booking covered any outage, also when the base stays before this poll.
 		c.gapFrom = time.Time{}
@@ -111,6 +125,7 @@ type groupRun struct {
 type pollResult struct {
 	statusEvents []storage.StatusEvent
 	logs         []string
+	warns        []string // something may be wrong: a lost or replaced counter, a bad reading
 }
 
 // runInput is what a device run is restored from.
@@ -142,10 +157,12 @@ func newDeviceRun(in runInput) *deviceRun {
 	return r
 }
 
-// ofDirection drops a state that was read before reverse changed: it belongs to the other
-// register. The reset time is that of the device and stays.
-func ofDirection(st storage.CounterState, reversed bool) storage.CounterState {
-	if st.Reversed != nil && *st.Reversed != reversed {
+// ofRegister drops a state that was read from another register: after reverse, the meter's
+// source or the profile's register or scale changed. The reset time is that of the device
+// and stays. A state of an older release does not name its register and is used.
+func ofRegister(st storage.CounterState, reversed bool, source string) storage.CounterState {
+	if (st.Reversed != nil && *st.Reversed != reversed) ||
+		(st.Source != "" && st.Source != source) {
 		return storage.CounterState{ResetAt: st.ResetAt}
 	}
 	return st
@@ -157,12 +174,12 @@ func (r *deviceRun) restoreCounter(cp counterPlan, st storage.CounterState,
 	loc *time.Location, rollover time.Duration,
 ) {
 	c := &counter{counterPlan: cp}
-	st = ofDirection(st, cp.reversed)
+	st = ofRegister(st, cp.reversed, cp.source)
 	rs := counterRestore{}
 	if st.Raw != nil {
 		rs.base, rs.at, rs.seen = st.Raw, time.UnixMilli(st.At), time.UnixMilli(st.Seen)
 		// The last read, not the last change: a coarse counter may not move for hours.
-		r.lastOK = maxTime(r.lastOK, maxTime(rs.at, rs.seen))
+		r.lastOK = maxTime(r.lastOK, lastRead(st))
 		c.read = rs.seen
 		if np := r.plan.netting; np != nil && np.imp == cp.ref {
 			r.netAt = rs.seen // a daily base is older: it dates from its last change
@@ -285,7 +302,7 @@ func (r *deviceRun) deltas(vals decoded, at time.Time, gap bool) map[ref]Delta {
 	vals = r.pairNetted(vals, at)
 	for _, c := range r.counters {
 		if v, ok := vals.get(c.ref); ok && c.life != nil {
-			out[c.ref] = c.life.Update(v.Num, at, gap)
+			out[c.ref] = c.life.Update(v.Num, at)
 		}
 	}
 	for _, gr := range r.groups {
@@ -329,9 +346,44 @@ func (r *deviceRun) unpaired(np *nettingPlan, vals decoded, at time.Time) []ref 
 	case impHeld == expHeld:
 		return nil
 	case impHeld:
-		return []ref{np.exp}
+		return r.hidden(np.imp, iv.Num, np.exp, ev.Num, at)
 	}
-	return []ref{np.imp}
+	return r.hidden(np.exp, ev.Num, np.imp, iv.Num, at)
+}
+
+// hidden is what to hide while the counter x is held and other is not: other, unless both
+// are a replaced meter now.
+func (r *deviceRun) hidden(x ref, v float64, other ref, ov float64, at time.Time) []ref {
+	if r.swap(x, v, other, ov, at) {
+		return nil
+	}
+	return []ref{other}
+}
+
+// swap lets the counter x, which waits at 0, be replaced now when the other counter of the
+// meter is confirmed as replaced: a meter that never counts one direction stays at 0, and
+// netting would wait for it.
+func (r *deviceRun) swap(x ref, v float64, other ref, ov float64, at time.Time) bool {
+	if v != 0 || !r.replaces(other, ov, at) {
+		return false
+	}
+	c := r.byRef[x].life // x is held, so it is a lifetime counter
+	c.swapped = true
+	if !r.holds(x, v, at) {
+		return true
+	}
+	c.swapped = false // it has read 0 for less than ResetConfirm
+	return false
+}
+
+// replaces reports whether the reading v confirms x as a replaced meter (a dry run). A
+// daily counter never does.
+func (r *deviceRun) replaces(x ref, v float64, at time.Time) bool {
+	var dry Lifetime
+	if c := r.byRef[x]; c.life != nil {
+		dry = *c.life
+	}
+	return dry.Update(v, at).Event == EventReplaced
 }
 
 // holds reports whether the lifetime tracker of x would hold the reading v: a dry run on
@@ -342,7 +394,7 @@ func (r *deviceRun) holds(x ref, v float64, at time.Time) bool {
 		return false
 	}
 	dry := *c.life
-	return dry.Update(v, at, false).Held
+	return dry.Update(v, at).Held
 }
 
 // decoded holds the channel values of every block of a poll.
@@ -372,6 +424,23 @@ func (d decoded) without(block string, refs []ref) decoded {
 	return out
 }
 
+// checkSpikes warns once when a power becomes impossible: it is treated as missing.
+func (r *deviceRun) checkSpikes(vals decoded, res *pollResult) {
+	spike := ""
+	for block, channels := range vals {
+		for name, v := range channels {
+			if v.Spike {
+				spike = block + "." + name
+			}
+		}
+	}
+	if spike != "" && !r.spiking {
+		res.warns = append(res.warns, fmt.Sprintf(
+			"%s %s: power above 10 × max_power ignored", r.dev.ID, spike))
+	}
+	r.spiking = spike != ""
+}
+
 // flagsOf maps a counter delta to bucket flags. The estimated flag of an outage is set by
 // markEstimated on the slots of the outage only.
 func flagsOf(d Delta) int {
@@ -379,5 +448,17 @@ func flagsOf(d Delta) int {
 	if d.ResetSeen {
 		f |= storage.FlagResetSeen
 	}
+	if d.Lost {
+		f |= storage.FlagGap
+	}
 	return f
+}
+
+// lastRead is when a stored counter was read last. Its base can be newer: it keeps the time
+// of a clock that ran ahead for as long as the counter does not move.
+func lastRead(st storage.CounterState) time.Time {
+	if st.Seen == 0 {
+		return time.UnixMilli(st.At)
+	}
+	return time.UnixMilli(st.Seen)
 }

@@ -89,11 +89,15 @@ paths:
           schema: { type: string, enum: [bucket, day, month, year, total] }
         - name: from
           in: query
-          description: First day. You can omit it only for the level `total`.
+          description: >-
+            First day. You can omit it only for the level `total`. That level gives the
+            lifetime: the date does not limit it, but `from` must not be after `to`.
           schema: { type: string, example: "2026-11-01" }
         - name: to
           in: query
-          description: Last day. You can omit it only for the level `total`.
+          description: >-
+            Last day. You can omit it only for the level `total`. That level gives the
+            lifetime: the date does not limit it, but `from` must not be after `to`.
           schema: { type: string, example: "2026-11-18" }
       responses:
         "200":
@@ -275,9 +279,9 @@ paths:
                       properties:
                         register: { type: string }
                         last:
-                          oneOf:
-                            - { $ref: "#/components/schemas/StatusEvent" }
-                            - { type: "null" }
+                          type: object
+                          nullable: true
+                          allOf: [{ $ref: "#/components/schemas/StatusEvent" }]
                         days: { type: array, items: { $ref: "#/components/schemas/StatusDay" } }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/status:
@@ -309,7 +313,8 @@ paths:
                       properties:
                         id: { type: string }
                         last:
-                          type: [object, "null"]
+                          type: object
+                          nullable: true
                           required: [at, level]
                           properties:
                             at: { type: string, format: date-time }
@@ -876,7 +881,7 @@ components:
         go: { type: string }
     Site:
       type: object
-      required: [name, tz, config_rev, data_since, capabilities, meters, devices, site_series]
+      required: [name, tz, config_rev, data_since, capabilities, meters, devices, site_series, past_series]
       properties:
         name: { type: string }
         tz: { type: string, example: Europe/Berlin }
@@ -897,7 +902,7 @@ components:
             required: [id, role, label, device, series]
             properties:
               id: { type: string }
-              role: { type: string, enum: [pv, grid, battery, consumer, backup, inverter] }
+              role: { type: string, enum: [pv, grid, battery, consumer, backup, inverter, phase] }
               category: { type: string, enum: [wallbox, heatpump, heater, other] }
               label: { type: string }
               device: { type: string }
@@ -916,6 +921,10 @@ components:
               verified: { type: boolean }
               state: { type: string }
         site_series: { type: array, items: { type: string } }
+        past_series:
+          description: Site quantities that past data has and no configured meter has.
+          type: array
+          items: { type: string }
     Energy:
       type: object
       required: [series]
@@ -1207,7 +1216,7 @@ components:
               texts: { type: array, items: { type: object, additionalProperties: { type: string } } }
               ms: { type: integer }
     StatusEvent:
-      type: object
+      # No `type`: OpenAPI 3.0 would reject the nullable uses through `allOf`.
       required: [register, at, code, level]
       properties:
         register: { type: string }

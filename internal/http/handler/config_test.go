@@ -240,6 +240,13 @@ func TestConfigPutObjects(t *testing.T) {
 	rec = call(h.PutObjects, http.MethodPut,
 		`{"objects":[{"kind":"meter","id":"a","bdy":{}}]}`, asAdmin)
 	assert.Equal(t, http.StatusBadRequest, rec.Code, "an unknown field is no delete")
+	for _, body := range []string{
+		`{"kind":"meter","id":"a"}`, `{"kind":"meter","id":"a","body":1}`,
+		`{"kind":1,"id":"a","body":null}`,
+	} {
+		rec = call(h.PutObjects, http.MethodPut, `{"objects":[`+body+`]}`, asAdmin)
+		assert.Equal(t, http.StatusBadRequest, rec.Code, body)
+	}
 	svc.EXPECT().PutObjects(mock.Anything, "user:root", mock.Anything, mock.Anything).
 		Return(configstore.Overview{}, &configstore.ValidationError{
 			Problems: []configstore.Problem{{Path: "meters", Message: "no grid"}},

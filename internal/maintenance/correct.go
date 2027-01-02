@@ -12,6 +12,7 @@ import (
 const (
 	actionExclude = "data_exclude"
 	actionSwap    = "data_swap"
+	actionReclass = "data_reclass"
 )
 
 // ApplyCorrection writes a data correction with its audit entry; the CLI is the actor.
@@ -32,4 +33,17 @@ func ApplyCorrection(ctx context.Context, st storage.CorrectionStore, now time.T
 	return st.Correct(ctx, c, storage.AuditEntry{
 		At: now.UnixMilli(), Actor: "cli", Action: action, Detail: string(detail),
 	})
+}
+
+// ApplyReclass gives the history of a meter its class, with an audit entry.
+func ApplyReclass(ctx context.Context, st storage.CorrectionStore, now time.Time,
+	meter string, class storage.SeriesClass,
+) error {
+	detail, _ := json.Marshal(map[string]string{ //nolint:errcheck // strings always encode
+		"meter": meter, "role": class.Role, "category": class.Category,
+	})
+	_, err := st.Reclassify(ctx, meter, class, &storage.AuditEntry{
+		At: now.UnixMilli(), Actor: "cli", Action: actionReclass, Detail: string(detail),
+	})
+	return err
 }

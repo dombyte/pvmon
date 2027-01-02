@@ -19,8 +19,9 @@ devices:
 ```
 
 Each profile that can supply a grid meter has a default value. Your configuration has
-priority. If the device supplies counters for each phase, the setup compares them with the
-totals. It tells you when the setting does not agree with the counters.
+priority. When you add a device that supplies counters for each phase, the setup wizard compares them
+with the totals. It tells you when the setting does not agree with the counters. It needs
+some export for this.
 
 | Profile | Default |
 | --- | --- |
@@ -29,7 +30,8 @@ totals. It tells you when the setting does not agree with the counters.
 | `eastron/sdm630` | `app` |
 | `solis/s6-hybrid` | `app` |
 
-In a single-phase system, `app` causes no error.
+In a single-phase system, `app` causes no error. If the device has only an import counter or
+only an export counter, pvmon books that counter as it is.
 
 ## Method of `app`
 
@@ -49,5 +51,3 @@ Compare the counters of the device:
 | --- | --- | --- |
 | The sum of the phase imports is equal to the total import. This is also true for export | counts each phase separately | `app` |
 | The two totals are lower than the phase sums by the same quantity | adds the phases | `meter` |
-
-pvmon does not do this comparison.

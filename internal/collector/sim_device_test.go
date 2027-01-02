@@ -116,8 +116,10 @@ type vdev struct {
 	shown   map[string]float64 // the value of every counter at the last successful poll
 	down    func(time.Time) bool
 	garble  func(time.Time, float64) float64 // what a counter register reads at t
+	life    func(time.Time, float64) float64 // the same, for lifetime counters only
 	night   time.Time                        // quiet before this midnight, full power after
 	replace time.Time                        // the lifetime meters are replaced then
+	spike   time.Time                        // every power reads nonsense then
 }
 
 func newVdev(clock *clocktest.Clock, d *site.Device, seed uint64) *vdev {
@@ -273,6 +275,15 @@ func (v *vdev) replaceMeters(from, to time.Time) {
 	}
 }
 
+// setLifetime makes every lifetime counter start at wh.
+func (v *vdev) setLifetime(wh float64) {
+	for _, m := range v.meters {
+		if !m.daily() {
+			m.wh = wh
+		}
+	}
+}
+
 // wrapSoon starts every u32 lifetime counter shortly before its overflow.
 func (v *vdev) wrapSoon() {
 	const before = 5000 // Wh
@@ -344,10 +355,37 @@ func (v *vdev) values() map[string]float64 {
 		}
 	}
 	for _, m := range v.meters {
-		out[m.block+"."+m.channel] = v.garble(v.now, m.register())
+		reg := m.register()
+		if !m.daily() {
+			reg = max(0, v.life(v.now, reg))
+		}
+		out[m.block+"."+m.channel] = v.garble(v.now, reg)
+	}
+	if v.now.Equal(v.spike) {
+		v.spikePower(out)
 	}
 	return out
 }
+
+// spikePower makes every power register read the largest value it can hold, as a garbled
+// reply does.
+func (v *vdev) spikePower(out map[string]float64) {
+	for _, b := range v.blocks {
+		c, ok := v.dev.Profile.Blocks[b].Channels["power"]
+		if !ok || len(c.Product) > 0 {
+			continue
+		}
+		raw := map[string]float64{
+			"i16": math.MaxInt16, "u16": math.MaxUint16, "i32": math.MaxInt32,
+		}[c.Type]
+		if raw == 0 {
+			raw = math.MaxInt32
+		}
+		out[b+".power"] = math.Abs(raw * c.ScaleOr1() * max(1, unitW(c.Unit)))
+	}
+}
+
+func unitW(unit string) float64 { return map[string]float64{"W": 1, "kW": 1e3}[unit] }
 
 // Fetch implements collector.Source.
 func (v *vdev) Fetch(context.Context) (profile.Sample, error) {

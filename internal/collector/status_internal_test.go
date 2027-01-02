@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/mock"
 
 	healthmocks "github.com/dombyte/pvmon/internal/health/mocks"
+	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
 	storagemocks "github.com/dombyte/pvmon/internal/storage/mocks"
@@ -40,4 +41,23 @@ func TestFailedPollReportsNoOnlineState(t *testing.T) {
 	_, store := c.reportDevice(r, now, errors.New("timeout"))
 	assert.Empty(t, r.state)
 	assert.False(t, store, "no online in the connection history either")
+}
+
+// A bad power reading is reported once while it lasts, and again when it returns.
+func TestImpossiblePowerWarnsOnce(t *testing.T) {
+	t.Parallel()
+	r := &deviceRun{dev: &site.Device{ID: "d1"}}
+	bad := decoded{"pv": {"power": profile.Value{Spike: true}}}
+	var warns []string
+	for _, vals := range []decoded{bad, bad, {}, bad} {
+		res := pollResult{}
+		r.checkSpikes(vals, &res)
+		warns = append(warns, res.warns...)
+	}
+	assert.Len(t, warns, 2)
+	res := pollResult{}
+	res.event(EventOverflow, "a")
+	res.event(EventReplaced, "b")
+	assert.Equal(t, []string{"a"}, res.logs)
+	assert.Equal(t, []string{"b"}, res.warns)
 }

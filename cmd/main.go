@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
+	"strings"
 	"syscall"
 
 	"github.com/dombyte/pvmon/internal/buildinfo"
@@ -88,11 +90,15 @@ func exitCode(err error, stderr io.Writer) int {
 
 // splitCommand returns the subcommand name; flags first or no args mean "serve".
 func splitCommand(args []string) (string, []string) {
-	if len(args) == 0 || (len(args[0]) > 0 && args[0][0] == '-' && args[0] != "-version") {
+	switch {
+	case len(args) == 0:
 		return "serve", args
-	}
-	if args[0] == "-version" {
+	case slices.Contains([]string{"help", "-h", "-help", "--help"}, args[0]):
+		return "help", nil
+	case args[0] == "-version":
 		return "version", args[1:]
+	case strings.HasPrefix(args[0], "-"):
+		return "serve", args
 	}
 	return args[0], args[1:]
 }
@@ -101,6 +107,7 @@ func commands() map[string]command {
 	return map[string]command{
 		"serve":        runServe,
 		"version":      runVersion,
+		"help":         runHelp,
 		"profile":      runProfile,
 		"dump":         runDump,
 		"simulate":     runSimulate,
@@ -118,9 +125,15 @@ const usage = `usage: pvmon [serve] [-config path] | version | profile validate 
   import-solis --db solis.db --map map.yaml [-config path] |
   data exclude --series meter/channel --from t --to t [--yes] [-config path] |
   data swap --meter id --from t --to t [--yes] [-config path] |
+  data reclass --meter id [--yes] [-config path] |
   user add|reset-password <name> [--lang de|en] | user list [-config path] |
   token create --name n [--expires 90d] | token list | token revoke <id> [-config path] |
   config validate|export [-config path]`
+
+func runHelp(e env) error {
+	writeLine(e.stdout, usage)
+	return nil
+}
 
 func runVersion(e env) error {
 	if len(e.args) > 0 {

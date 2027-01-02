@@ -156,6 +156,9 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 		return fmt.Errorf("app: %w", err)
 	}
 	defer logClose(db.Close, "close database", log)
+	if err := checkStored(ctx, o, db); err != nil {
+		return err
+	}
 	st, err := migrated(ctx, o, db)
 	if err != nil {
 		return err
@@ -164,6 +167,7 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	if err != nil {
 		return err
 	}
+	logNewWarnings(log, o.Loaded, loaded) // those of the devices set up in the UI
 	o.Loaded = loaded
 	root, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -175,6 +179,19 @@ func run(ctx context.Context, o ServeOptions, log zerolog.Logger) error {
 	rt.download.clean(log)
 	rt.download.stopping = root.Done()
 	return runServer(root, o, rt, log)
+}
+
+// checkStored rejects a configuration of an existing database before the schema changes:
+// after a migration the previous binary cannot start on it anymore.
+func checkStored(ctx context.Context, o ServeOptions, db *sql.DB) error {
+	v, err := database.Version(ctx, db)
+	if err != nil || v == 0 {
+		return err
+	}
+	if _, err = LoadStored(ctx, o.Loaded, o.Clock); err != nil {
+		return fmt.Errorf("app: stored UI configuration: %w", err)
+	}
+	return nil
 }
 
 // migrated migrates the database after a verified backup and opens the storage.
@@ -290,9 +307,9 @@ func handlers(o ServeOptions, sup *health.Supervisor, d liveDeps, ah router.Auth
 		Critical: critical,
 	})
 	//nolint:errcheck // deps set
-	ss, _ := service.NewSite(o.Loaded.Site, o.Location, d.st.Read(), sup)
-	//nolint:errcheck // deps set
 	dv, _ := derive.New(o.Loaded.Site, d.st.Read(), d.st.Derive(), o.Clock, o.Location)
+	//nolint:errcheck // deps set
+	ss, _ := service.NewSite(o.Loaded.Site, o.Location, d.st.Read(), sup, dv)
 	//nolint:errcheck // deps set
 	es, _ := service.NewEnergy(dv, o.Location)
 	//nolint:errcheck // deps set

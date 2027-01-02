@@ -158,7 +158,9 @@ func (r *replayRig) siteJSON(t *testing.T) []byte {
 	t.Helper()
 	snap := smocks.NewMockSnapshotSource(t)
 	snap.EXPECT().Snapshot().Return(health.Snapshot{}).Maybe()
-	svc, err := service.NewSite(r.site, replayLoc, r.store.Read(), snap)
+	past := smocks.NewMockPastSource(t)
+	past.EXPECT().PastQuantities(mock.Anything).Return(nil, nil).Maybe()
+	svc, err := service.NewSite(r.site, replayLoc, r.store.Read(), snap, past)
 	require.NoError(t, err)
 	rec := httptest.NewRecorder()
 	handler.NewSite(svc, zerolog.Nop()).ServeHTTP(rec,

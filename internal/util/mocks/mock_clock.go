@@ -47,6 +47,50 @@ func (_m *MockClock) EXPECT() *MockClock_Expecter {
 	return &MockClock_Expecter{mock: &_m.Mock}
 }
 
+// Machine provides a mock function for the type MockClock
+func (_mock *MockClock) Machine() util.Machine {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Machine")
+	}
+
+	var r0 util.Machine
+	if returnFunc, ok := ret.Get(0).(func() util.Machine); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(util.Machine)
+	}
+	return r0
+}
+
+// MockClock_Machine_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Machine'
+type MockClock_Machine_Call struct {
+	*mock.Call
+}
+
+// Machine is a helper method to define mock.On call
+func (_e *MockClock_Expecter) Machine() *MockClock_Machine_Call {
+	return &MockClock_Machine_Call{Call: _e.mock.On("Machine")}
+}
+
+func (_c *MockClock_Machine_Call) Run(run func()) *MockClock_Machine_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockClock_Machine_Call) Return(machine util.Machine) *MockClock_Machine_Call {
+	_c.Call.Return(machine)
+	return _c
+}
+
+func (_c *MockClock_Machine_Call) RunAndReturn(run func() util.Machine) *MockClock_Machine_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // NewTicker provides a mock function for the type MockClock
 func (_mock *MockClock) NewTicker(d time.Duration) util.Ticker {
 	ret := _mock.Called(d)

@@ -194,6 +194,7 @@
     "site/house_rest",
     "site/loadpoints/wallbox",
     "site/loadpoints/heatpump"
-  ]
+  ],
+  "past_series": []
 }
 

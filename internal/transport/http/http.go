@@ -20,7 +20,6 @@ import (
 
 // Authentication schemes.
 const (
-	AuthNone   = ""
 	AuthBasic  = "basic"
 	AuthDigest = "digest"
 )
@@ -45,7 +44,7 @@ var (
 type Settings struct {
 	BaseURL  string // scheme://host[:port]
 	Timeout  time.Duration
-	Auth     string
+	Auth     string // AuthBasic, AuthDigest or "" for none
 	User     string
 	Password string // sent to the device only, never logged
 	Insecure bool   // skip TLS verification (insecure_tls)

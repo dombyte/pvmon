@@ -4,7 +4,10 @@
 package configstore
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"strings"
 	"time"
@@ -49,6 +52,29 @@ type Change struct {
 	Kind string         `json:"kind"`
 	ID   string         `json:"id"`
 	Body map[string]any `json:"body"`
+}
+
+// UnmarshalJSON requires "body": only an explicit null deletes (spec 9.1). Unknown fields
+// are refused here, because the decoder of the caller does not reach into this method.
+func (c *Change) UnmarshalJSON(data []byte) error {
+	var in struct {
+		Kind string          `json:"kind"`
+		ID   string          `json:"id"`
+		Body json.RawMessage `json:"body"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		return fmt.Errorf("configstore: change: %w", err)
+	}
+	if in.Body == nil {
+		return fmt.Errorf("configstore: change %s %s: body is missing", in.Kind, in.ID)
+	}
+	*c = Change{Kind: in.Kind, ID: in.ID}
+	if err := json.Unmarshal(in.Body, &c.Body); err != nil {
+		return fmt.Errorf("configstore: change %s %s: %w", in.Kind, in.ID, err)
+	}
+	return nil
 }
 
 // Object is one UI object with plain secrets.

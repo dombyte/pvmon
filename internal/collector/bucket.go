@@ -35,6 +35,7 @@ type Accumulator struct {
 	energy   map[slotKey]*storage.EnergyBucket
 	counters map[int64]storage.CounterState
 	spans    map[spanKey]float64
+	replayed map[string]int64 // per device: waiting readings booked up to this ID
 }
 
 type spanKey struct{ series, first, last int64 }
@@ -46,6 +47,7 @@ func NewAccumulator() *Accumulator {
 		energy:   map[slotKey]*storage.EnergyBucket{},
 		counters: map[int64]storage.CounterState{},
 		spans:    map[spanKey]float64{},
+		replayed: map[string]int64{},
 	}
 }
 
@@ -70,11 +72,17 @@ type Energy struct {
 	Counter  *float64
 }
 
+// unsetClock reports a time of a clock that was never set (before pvmon existed), also the
+// zero time. Spreading from there would write decades of slots and exhaust memory.
+func unsetClock(t time.Time) bool {
+	const firstRealYear = 2020
+	return t.UTC().Year() < firstRealYear
+}
+
 // AddEnergy books e proportionally to the time each slot overlaps (From, To]; From == To
 // books everything into the slot of To.
 func (a *Accumulator) AddEnergy(series int64, e Energy) {
-	// A zero From would spread over every slot since year 1 and exhaust memory.
-	if e.From.IsZero() || !e.To.After(e.From) {
+	if unsetClock(e.From) || !e.To.After(e.From) {
 		a.add(slotKey{series, Slot(e.To)}, e.Wh, e.Flags, e.Counter)
 		return
 	}
@@ -88,7 +96,7 @@ func (a *Accumulator) AddEnergy(series int64, e Energy) {
 // caller books their rows. A span of one slot is exact and goes into its bucket.
 func (a *Accumulator) AddSpan(series int64, e Energy) {
 	first, last := Slot(e.From), Slot(e.To.Add(-time.Nanosecond))
-	if e.From.IsZero() || first >= last {
+	if unsetClock(e.From) || first >= last {
 		a.add(slotKey{series, last}, e.Wh, e.Flags, nil)
 		return
 	}
@@ -108,7 +116,7 @@ func (a *Accumulator) AddShaped(series int64, e Energy, w map[int64]float64) {
 			total += x
 		}
 	}
-	if total <= 0 || e.From.IsZero() || !e.To.After(e.From) {
+	if total <= 0 || unsetClock(e.From) || !e.To.After(e.From) {
 		a.AddEnergy(series, e)
 		return
 	}
@@ -168,12 +176,20 @@ func (a *Accumulator) SetCounter(st storage.CounterState) { a.counters[st.Series
 // Empty reports whether nothing is pending.
 func (a *Accumulator) Empty() bool {
 	return len(a.gauges) == 0 && len(a.energy) == 0 && len(a.counters) == 0 &&
-		len(a.spans) == 0
+		len(a.spans) == 0 && len(a.replayed) == 0
+}
+
+// Replayed marks the waiting readings of a device up to id as booked.
+func (a *Accumulator) Replayed(device string, id int64) {
+	a.replayed[device] = max(a.replayed[device], id)
 }
 
 // Batch drains everything pending into one storage batch, sorted for stable writes.
 func (a *Accumulator) Batch(todayStart int64) storage.Batch {
 	b := storage.Batch{TodayStart: todayStart}
+	for device, id := range a.replayed {
+		b.Replayed = append(b.Replayed, storage.Replayed{Device: device, UpTo: id})
+	}
 	for k, g := range a.gauges {
 		cover := int(g.cover.Seconds())
 		b.Gauges = append(b.Gauges, storage.GaugeBucket{
@@ -208,6 +224,7 @@ func (a *Accumulator) Batch(todayStart int64) storage.Batch {
 	clear(a.energy)
 	clear(a.counters)
 	clear(a.spans)
+	clear(a.replayed)
 	return b
 }
 
@@ -232,9 +249,16 @@ func (a *Accumulator) Restore(b storage.Batch) {
 		cur.cover += w
 		cur.min, cur.max = math.Min(cur.min, g.Min), math.Max(cur.max, g.Max)
 	}
+	a.restoreReplayed(b.Replayed)
 	for _, c := range b.Counters {
 		if _, newer := a.counters[c.SeriesID]; !newer {
 			a.counters[c.SeriesID] = c
 		}
+	}
+}
+
+func (a *Accumulator) restoreReplayed(done []storage.Replayed) {
+	for _, r := range done {
+		a.Replayed(r.Device, r.UpTo)
 	}
 }

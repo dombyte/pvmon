@@ -57,7 +57,8 @@ type Settings struct {
 	Connection string            // connection address key
 	Sources    map[string]Source // per device ID
 	Location   *time.Location    // site time zone (TZ)
-	// BookAfter is the process uptime before which devices with counters are not booked.
+	// BookAfter is the process uptime before which readings wait, unless the kernel says
+	// that its clock is synchronised.
 	BookAfter time.Duration
 }
 
@@ -153,6 +154,9 @@ func (c *Collector) setup(ctx context.Context) error {
 			states: states, loc: c.s.Location, rollover: rollover(dev),
 		})
 		r.seedStatus(last)
+		if err := c.resume(ctx, r); err != nil {
+			return fmt.Errorf("collector: %s: %w", id, err)
+		}
 		r.next, r.state = now, ""
 		c.devs = append(c.devs, r)
 	}
@@ -305,16 +309,19 @@ func (c *Collector) afterPoll(ctx context.Context, r *deviceRun, res pollResult,
 	for _, msg := range res.logs {
 		log.Info().Msg(msg) // each is reported once per occurrence
 	}
+	for _, msg := range res.warns {
+		log.Warn().Msg(msg)
+	}
 	events := res.statusEvents
 	if e, ok := c.reportDevice(r, now, err); ok {
 		events = append(events, e)
 	}
-	c.storeStatus(ctx, r, events, log)
+	c.storeStatus(ctx, r, events)
 }
 
 // storeStatus stores status changes and publishes those of profile registers.
 func (c *Collector) storeStatus(ctx context.Context, r *deviceRun,
-	events []storage.StatusEvent, log zerolog.Logger,
+	events []storage.StatusEvent,
 ) {
 	c.saveStatus(ctx, events)
 	for _, e := range events {
@@ -334,7 +341,7 @@ func (c *Collector) storeStatus(ctx context.Context, r *deviceRun,
 func (c *Collector) storeStopped(ctx context.Context, now time.Time) {
 	var events []storage.StatusEvent
 	for _, r := range c.devs {
-		if e, ok := r.connectionChange(storage.ConnectionStopped, now); ok {
+		if e, ok := r.connectionChange(r.stopCode(), now); ok {
 			events = append(events, e)
 		}
 	}
@@ -399,14 +406,15 @@ func (c *Collector) logState(r *deviceRun, err error) {
 }
 
 // updateState is Recovering while a device does not answer or the database refuses the
-// buckets: they are only in memory then, so /health must not report ok.
+// buckets (they are only in memory then) or a waiting reading: /health must not report ok.
 func (c *Collector) updateState() {
 	state := health.Healthy
 	if c.unwritten {
 		state = health.Recovering
 	}
 	for _, r := range c.devs {
-		if r.state != health.DeviceOnline && r.state != health.DeviceStale {
+		online := r.state == health.DeviceOnline || r.state == health.DeviceStale
+		if !online || r.unstored {
 			state = health.Recovering
 		}
 	}

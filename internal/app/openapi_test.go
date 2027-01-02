@@ -13,7 +13,7 @@ import (
 	"github.com/dombyte/pvmon/internal/http/router"
 )
 
-// TestOpenAPIContract keeps docs/openapi.yaml and the router in step (spec 15). The
+// TestOpenAPIContract keeps docs/openapi.yaml and the router in step (AGENTS.md section 9). The
 // document must contain each route and no other operation. Each reference must resolve.
 func TestOpenAPIContract(t *testing.T) {
 	t.Parallel()

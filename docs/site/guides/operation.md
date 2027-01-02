@@ -14,7 +14,8 @@ The data directory contains the database file of `storage.path`. The default is 
 
 pvmon makes a backup at the interval `storage.backup_interval` (default 24 h). It does a
 check of each backup. It keeps the newest backups, as set in `storage.max_backups`
-(default 3).
+(default 3). It also keeps the first backup of each of the last 3 months. With a correct
+clock, at most 6 backups stay with 3, and at most 10 with 7.
 
 Copy the backups to a second storage device.
 
@@ -43,7 +44,8 @@ Do not delete the current database before the restored database operates correct
 ## Retention
 
 ::: warning
-pvmon deletes data that is older than `storage.retention`. You cannot get it back. Before
+pvmon deletes data that is older than `storage.retention`. You cannot get it back. It
+deletes only when it also has data from yesterday and from about a month ago. Before
 you update from an earlier version, examine this setting.
 :::
 
@@ -59,7 +61,10 @@ approximately 22 MB each year.
 ## Update
 
 1. Replace the program file, or download the new image.
-2. Start pvmon.
+2. Run `pvmon config validate` with the new version. Correct the errors that it shows.
+3. Start pvmon.
+
+Pvmon does not start with an invalid configuration, and then it does not change the database.
 
 Before pvmon changes the database structure, it makes a backup. An older version does not
 open a newer database.
@@ -68,9 +73,9 @@ open a newer database.
 
 - `GET /health` gives the status 200 (`ok` or `degraded`) or 503.
   `degraded` means that a device is offline, or that pvmon cannot write to the database.
-- For 5 minutes after the machine booted, pvmon shows live values but does not record most
-  devices with energy counters, so that the machine can get the time first. A restart of
-  pvmon does not wait. A board with a battery clock is still better.
+- After a start of the machine, pvmon can delay the booking until the clock is correct.
+  Refer to [A wrong server clock](/concepts/energy#a-wrong-server-clock). A board with a
+  battery clock is still better.
 - pvmon writes logs in JSON format to stdout. To also write a log file, set `log.file`.
 - pvmon can use 30 seconds to stop. Set the stop timeout of your supervisor to a larger
   value.

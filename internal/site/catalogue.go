@@ -21,7 +21,6 @@ const (
 const (
 	ChannelGridImportRaw = "grid_import_raw"
 	ChannelGridExportRaw = "grid_export_raw"
-	ChannelGridCancelled = "grid_cancelled"
 )
 
 // SeriesInfo describes one stored series of a meter channel.
@@ -32,6 +31,14 @@ type SeriesInfo struct {
 	Origin  int
 	Hidden  bool
 	Unit    string
+	Class
+}
+
+// Class is what a meter counts as in the site totals.
+type Class struct {
+	Role     string
+	Category string // consumers only
+	Nested   bool   // inside another meter: not counted on its own
 }
 
 // Key returns "<meter>/<channel>".
@@ -43,7 +50,11 @@ func (s *Site) Series() []SeriesInfo {
 	var out []SeriesInfo
 	for _, id := range sorted(s.Meters) {
 		m := s.Meters[id]
-		out = append(out, s.meterSeries(m)...)
+		class := Class{Role: m.Role, Category: m.Category, Nested: m.Nested()}
+		for _, si := range s.meterSeries(m) {
+			si.Class = class
+			out = append(out, si)
+		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
 	return out
@@ -63,10 +74,7 @@ func (s *Site) meterSeries(m *Meter) []SeriesInfo {
 	}
 	out = append(out, integratedSeries(m)...)
 	if m.Role == profile.RoleGrid && dev.Netting == "app" {
-		for _, ch := range []string{
-			ChannelGridImportRaw, ChannelGridExportRaw,
-			ChannelGridCancelled,
-		} {
+		for _, ch := range []string{ChannelGridImportRaw, ChannelGridExportRaw} {
 			out = append(out, SeriesInfo{
 				Meter: m.ID, Channel: ch, Kind: KindEnergy, Origin: OriginMeasured,
 				Hidden: true, Unit: "Wh",

@@ -11,9 +11,16 @@ export interface EnergyRow {
   labelKey: string
   color: RowColor
   ratio: boolean
+  /** Only a removed meter has it: the row shows when a period has its energy. */
+  removed?: boolean
 }
 
 const loadpointPrefix = 'site/loadpoints/'
+const removedLooks: Record<string, readonly [string, RowColor]> = {
+  'site/pv': ['energy.pv', 'pv'],
+  'site/battery_in': ['energy.batteryIn', 'battery'],
+  'site/battery_out': ['energy.batteryOut', 'battery'],
+}
 
 /** Table rows in display order, only for what the site has. */
 export function energyRows(site: SiteModel): EnergyRow[] {
@@ -44,7 +51,17 @@ export function energyRows(site: SiteModel): EnergyRow[] {
   if (has.has('site/pv')) {
     out.push(row('site/self_consumption', 'energy.selfConsumption', 'neutral', true))
   }
-  return out
+  return [...out, ...removedRows(site)]
+}
+
+/** PV, battery and loadpoints that only removed meters have. */
+function removedRows(site: SiteModel): EnergyRow[] {
+  return site.past_series.flatMap((name) => {
+    const fixed = removedLooks[name]
+    const cat = name.startsWith(loadpointPrefix) ? name.slice(loadpointPrefix.length) : null
+    const look = fixed ?? (cat && ([`roles.${cat}`, categoryToken(cat)] as const))
+    return look ? [{ name, labelKey: look[0], color: look[1], ratio: false, removed: true }] : []
+  })
 }
 
 /** The number of a value: Wh or percent, null when missing. */

@@ -7,12 +7,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"github.com/dombyte/pvmon/internal/profile"
 	"github.com/dombyte/pvmon/internal/site"
 	"github.com/dombyte/pvmon/internal/storage"
 	"github.com/dombyte/pvmon/internal/util"
@@ -21,6 +20,7 @@ import (
 // Reader is the part of the read store derive needs.
 type Reader interface {
 	SeriesID(ctx context.Context, key storage.SeriesKey) (int64, error)
+	ClassedSeries(ctx context.Context) ([]storage.StoredSeries, error)
 	ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error)
 	SumEnergyMany(ctx context.Context, ids []int64, from, to, closedBefore int64,
 	) (map[int64]storage.EnergySum, error)
@@ -107,18 +107,13 @@ func New(s *site.Site, read Reader, cache Cache, clock util.Clock, loc *time.Loc
 
 // Names returns every name Energy accepts, sorted.
 func (s *Service) Names() []string {
-	out := make([]string, 0, len(s.cat))
-	for n := range s.cat {
-		out = append(out, n)
-	}
-	sort.Strings(out)
-	return out
+	return slices.Sorted(maps.Keys(s.cat))
 }
 
 // Energy returns names per period of level for the local days from..to.
 func (s *Service) Energy(ctx context.Context, names []string, level Level, from, to time.Time,
 ) ([]Result, error) {
-	formulas, err := s.formulas(names)
+	formulas, past, err := s.requested(ctx, names)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +129,7 @@ func (s *Service) Energy(ctx context.Context, names []string, level Level, from,
 	if err != nil {
 		return nil, err
 	}
-	starts, err := s.starts(ctx, formulas, ids)
+	starts, err := s.starts(ctx, formulas, ids, past)
 	if err != nil {
 		return nil, err
 	}
@@ -156,35 +151,20 @@ func result(name string, f Formula, starts map[string]start, periods []Period,
 	return out
 }
 
-// starts is where the series of site quantities begin. The grid meter is left out: no
-// site quantity is meaningful without it, so it is always required.
-func (s *Service) starts(ctx context.Context, fs []Formula, ids map[string]int64,
-) (map[string]start, error) {
-	if !slices.ContainsFunc(fs, Formula.combined) {
-		return nil, nil
+func (s *Service) formulas(names []string, past []storage.StoredSeries) ([]Formula, error) {
+	cat := s.cat
+	if len(past) > 0 {
+		cat = Catalogue(s.site, past...)
 	}
-	list := slices.Collect(maps.Values(ids))
-	from, err := s.read.ActiveFrom(ctx, list)
-	if err != nil {
-		return nil, fmt.Errorf("derive: %w", err)
-	}
-	out := map[string]start{}
-	for name, id := range ids {
-		meter, _, _ := strings.Cut(name, "/")
-		if m, ok := s.site.Meters[meter]; ok && m.Role == profile.RoleGrid {
-			continue
-		}
-		day := time.Unix(from[id]*storage.SlotSeconds, 0).In(s.loc).Format(time.DateOnly)
-		out[name] = start{slot: from[id], day: day}
-	}
-	return out, nil
+	return lookup(cat, names)
 }
 
-func (s *Service) formulas(names []string) ([]Formula, error) {
-	out := make([]Formula, len(names))
+// lookup returns the entries of names, or every name that has none.
+func lookup[F any](all map[string]F, names []string) ([]F, error) {
+	out := make([]F, len(names))
 	var unknown []string
 	for i, n := range names {
-		f, ok := s.cat[n]
+		f, ok := all[n]
 		if !ok {
 			unknown = append(unknown, n)
 		}
@@ -194,6 +174,17 @@ func (s *Service) formulas(names []string) ([]Formula, error) {
 		return nil, &UnknownSeriesError{Names: unknown}
 	}
 	return out, nil
+}
+
+// requested are the formulas of names, with the past series they were built with.
+func (s *Service) requested(ctx context.Context, names []string,
+) ([]Formula, []storage.StoredSeries, error) {
+	past, err := s.past(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	formulas, err := s.formulas(names, past)
+	return formulas, past, err
 }
 
 // resolve maps every stored series the formulas use to its ID; series that were never
@@ -220,6 +211,13 @@ func (s *Service) resolve(ctx context.Context, fs []Formula) (map[string]int64, 
 
 // seriesID returns 0 for a series that was never stored.
 func (s *Service) seriesID(ctx context.Context, name string) (int64, error) {
+	if _, id, past := strings.Cut(name, "#"); past {
+		n, err := strconv.ParseInt(id, 10, 64)
+		if err != nil {
+			return 0, fmt.Errorf("derive: series %q: %w", name, err)
+		}
+		return n, nil
+	}
 	meter, channel, _ := strings.Cut(name, "/")
 	id, err := s.read.SeriesID(ctx, storage.SeriesKey{Meter: meter, Channel: channel})
 	if errors.Is(err, storage.ErrNotFound) {
@@ -326,7 +324,7 @@ func (s *Service) closedAggs(ctx context.Context, ids map[string]int64, level Le
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store(ctx, level, p, fresh); err != nil {
+	if err := s.store(ctx, level, p, fresh, todo); err != nil {
 		return nil, err
 	}
 	maps.Copy(cached, fresh)
@@ -338,7 +336,7 @@ func (s *Service) cached(ctx context.Context, ids map[string]int64, level Level,
 	keys := map[string]string{}
 	list := make([]string, 0, len(ids))
 	for name := range ids {
-		k := s.cacheKey(name, level, p)
+		k := s.cacheKey(name, ids[name], level, p)
 		keys[k] = name
 		list = append(list, k)
 	}
@@ -358,6 +356,7 @@ func (s *Service) cached(ctx context.Context, ids map[string]int64, level Level,
 
 // store adds the aggregates to the batch of the request and writes a full batch.
 func (s *Service) store(ctx context.Context, level Level, p Period, aggs map[string]Agg,
+	ids map[string]int64,
 ) error {
 	b, ok := ctx.Value(batchKey{}).(*cacheBatch)
 	if !ok {
@@ -368,7 +367,7 @@ func (s *Service) store(ctx context.Context, level Level, p Period, aggs map[str
 		if err != nil {
 			return fmt.Errorf("derive: encode %s: %w", name, err)
 		}
-		b.entries[s.cacheKey(name, level, p)] = string(v)
+		b.entries[s.cacheKey(name, ids[name], level, p)] = string(v)
 	}
 	if len(b.entries) < cacheBatchSize {
 		return nil
@@ -410,7 +409,19 @@ func (s *Service) sumPeriod(ctx context.Context, ids map[string]int64, p Period,
 	if err != nil {
 		return nil, err
 	}
-	return out, s.addSpans(ctx, ids, out, p, parts)
+	// A year or lifetime keeps its balances: over that time nearly every site has a day that
+	// one meter missed, and they would never show again.
+	if level == LevelMonth {
+		for name, a := range out {
+			a.Void = nil
+			out[name] = a
+		}
+	}
+	// A part in the future is not summed, so p itself places a span inside it (the clock ran
+	// ahead when it was stored).
+	now := Slot(s.clock.Now())
+	summed := slices.DeleteFunc(slices.Clone(parts), func(q Period) bool { return q.From > now })
+	return out, s.addSpans(ctx, ids, out, p, summed)
 }
 
 func (s *Service) sumParts(ctx context.Context, ids map[string]int64, level Level,
@@ -448,13 +459,14 @@ func (s *Service) day(ctx context.Context, ids map[string]int64, p Period,
 	}
 	out := map[string]Agg{}
 	for name, id := range ids {
-		out[name] = dayAgg(p.Key, sums[id], expected)
+		out[name] = dayAgg(p.Key, sums[id], expected, p.To <= now)
 	}
 	return out, s.addSpans(ctx, ids, out, p, nil)
 }
 
-// cacheKey is "<time zone>|<series>|<level>|<period>" (spec 7.1), the form storage
-// invalidates. Another TZ has other period bounds.
-func (s *Service) cacheKey(name string, level Level, p Period) string {
-	return s.loc.String() + "|" + name + "|" + string(level) + "|" + p.Key
+// cacheKey is "<time zone>|<series>@<id>|<level>|<period>" (spec 7.1), the form storage
+// invalidates. Another TZ has other period bounds; a new series of a name is another ID.
+func (s *Service) cacheKey(name string, id int64, level Level, p Period) string {
+	return s.loc.String() + "|" + name + "@" + strconv.FormatInt(id, 10) + "|" +
+		string(level) + "|" + p.Key
 }

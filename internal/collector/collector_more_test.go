@@ -2,6 +2,7 @@ package collector_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sync"
@@ -123,13 +124,15 @@ func oneDevice(t *testing.T, yaml string, dev site.DeviceSpec, meters ...string)
 	t.Helper()
 	ms := map[string]site.MeterSpec{}
 	for _, m := range meters {
-		ms[m] = site.MeterSpec{Device: "d1", Source: m}
+		// Adopt: strings without their total still run when the UI stored them so.
+		ms[m] = site.MeterSpec{Device: "d1", Source: m, Adopt: true}
 	}
 	return buildSite(t, inlineProfile(t, yaml),
 		map[string]site.DeviceSpec{"d1": dev}, ms)
 }
 
 type env struct {
+	db    *sql.DB
 	clock *clocktest.Clock
 	store *storage.Storage
 	cache *livecache.Cache
@@ -147,7 +150,7 @@ func newEnv(t *testing.T, start time.Time) *env {
 	clock := clocktest.New(start)
 	cache, err := livecache.New(eventbus.New(), clock)
 	require.NoError(t, err)
-	return &env{clock: clock, store: st, cache: cache}
+	return &env{db: db, clock: clock, store: st, cache: cache}
 }
 
 func quietReporter(t *testing.T) *healthmocks.MockReporter {
@@ -285,7 +288,7 @@ func TestShareSplitsPVByPower(t *testing.T) {
 	dev := l.Devices["wr1"].Profile
 	s := buildSite(t, dev, map[string]site.DeviceSpec{"wr1": {Unit: 1, Rollover: "23:59"}},
 		map[string]site.MeterSpec{
-			"pv1": {Device: "wr1", Source: "pv1"}, "pv2": {Device: "wr1", Source: "pv2"},
+			"pv1": {Device: "wr1", Source: "pv1", Adopt: true}, "pv2": {Device: "wr1", Source: "pv2", Adopt: true},
 			"grid": {Device: "wr1", Source: "grid"},
 		})
 	e := &env{clock: r.clock, store: r.store}
@@ -389,7 +392,8 @@ func TestNettingCountersCancelsWithinPoll(t *testing.T) {
 	from, to := moreStart.Add(-time.Hour), moreStart.Add(2*time.Hour)
 	assert.InDelta(t, wantIn, e.total(t, "grid", "energy_in", from, to).Wh, 3)
 	assert.InDelta(t, wantOut, e.total(t, "grid", "energy_out", from, to).Wh, 3)
-	assert.InDelta(t, wantCancel, e.total(t, "grid", "grid_cancelled", from, to).Wh, 3)
+	assert.InDelta(t, wantIn+wantCancel, e.total(t, "grid", "grid_import_raw", from, to).Wh, 3)
+	assert.InDelta(t, wantOut+wantCancel, e.total(t, "grid", "grid_export_raw", from, to).Wh, 3)
 }
 
 func TestNettingPowerSkipsMissingPower(t *testing.T) {
@@ -500,6 +504,7 @@ func TestStartFailsWhenStoreFails(t *testing.T) {
 func mockStore(t *testing.T) *storagemocks.MockCollectorStore {
 	t.Helper()
 	st := storagemocks.NewMockCollectorStore(t)
+	st.EXPECT().Pending(mock.Anything, mock.Anything).Return(nil, nil).Maybe()
 	st.EXPECT().EnsureSeries(mock.Anything, mock.Anything, mock.Anything).RunAndReturn(
 		func(_ context.Context, _ int64, defs []storage.SeriesDef) (map[storage.SeriesKey]int64,
 			error,
@@ -513,7 +518,7 @@ func mockStore(t *testing.T) *storagemocks.MockCollectorStore {
 	st.EXPECT().CounterStates(mock.Anything, mock.Anything).
 		Return(map[int64]storage.CounterState{}, nil)
 	st.EXPECT().SeriesID(mock.Anything, mock.Anything).
-		Return(int64(0), storage.ErrNotFound)
+		Return(int64(0), storage.ErrNotFound).Maybe()
 	st.EXPECT().LastStatus(mock.Anything, mock.Anything).
 		Return(map[string]storage.StatusEvent{}, nil)
 	return st
@@ -590,7 +595,7 @@ func TestOfflineDeviceIsReported(t *testing.T) {
 	assert.False(t, c.LastBeat().Before(moreStart.Add(time.Minute-pollInterval)))
 	last, err := e.store.Collector().LastStatus(context.Background(), "d1")
 	require.NoError(t, err)
-	assert.Equal(t, storage.ConnectionStopped, last[storage.ConnectionRegister].Code)
+	assert.Equal(t, storage.ConnectionStoppedDown, last[storage.ConnectionRegister].Code)
 	ev, err := e.store.Read().StatusEvents(context.Background(), "d1", 0,
 		moreStart.Add(time.Hour).UnixMilli(), 10)
 	require.NoError(t, err)
@@ -607,7 +612,7 @@ func TestShareOneStringGetsOnlyItsPart(t *testing.T) {
 	dev := solisSite(t, "meter").Devices["wr1"].Profile
 	s := buildSite(t, dev, map[string]site.DeviceSpec{"wr1": {Unit: 1, Rollover: "23:59"}},
 		map[string]site.MeterSpec{
-			"pv2":  {Device: "wr1", Source: "pv2"},
+			"pv2":  {Device: "wr1", Source: "pv2", Adopt: true},
 			"grid": {Device: "wr1", Source: "grid"},
 		})
 	e := &env{clock: r.clock, store: r.store}
@@ -682,4 +687,27 @@ func TestStatusStoresOnlyChanges(t *testing.T) {
 		storage.ConnectionOnline, storage.ConnectionStopped,
 		storage.ConnectionOnline, storage.ConnectionStopped,
 	}, codes[storage.ConnectionRegister])
+}
+
+// A waiting reading that cannot be stored is lost, and health says so.
+func TestUnstoredWaitingReadingIsRecovering(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	e.clock.SetSynced(false)
+	s := oneDevice(t, integProfile("pv"), site.DeviceSpec{Unit: 1}, "main", "grid")
+	src := &fnSource{clock: e.clock, f: func(time.Time) (map[int]uint16, error) {
+		return map[int]uint16{100: 1, 101: 2300}, nil
+	}}
+	st := mockStore(t)
+	st.EXPECT().AddStatus(mock.Anything, mock.Anything).Return(nil).Maybe()
+	st.EXPECT().AddPending(mock.Anything, mock.Anything).Return(errors.New("disk full"))
+	c, err := collector.New(collector.Settings{
+		Site: s, Connection: onlyConnection(s), Location: berlin,
+		Sources: map[string]collector.Source{"d1": src}, BookAfter: time.Hour,
+	}, e.deps(t, st, quietReporter(t)))
+	require.NoError(t, err)
+	require.NoError(t, c.Start(context.Background()))
+	e.runUntil(moreStart.Add(time.Minute), pollInterval)
+	assert.Equal(t, health.Recovering, c.State())
+	require.NoError(t, c.Stop())
 }

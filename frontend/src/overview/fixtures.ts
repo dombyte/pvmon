@@ -15,6 +15,7 @@ function site(parts: Partial<SiteModel> & Pick<SiteModel, 'meters' | 'capabiliti
     data_since: null,
     devices: [],
     site_series: [],
+    past_series: [],
     ...parts,
   }
 }

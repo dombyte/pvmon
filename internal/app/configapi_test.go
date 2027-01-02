@@ -438,3 +438,30 @@ func TestConfigSecretStaysWithItsAddress(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status, "entered again: "+body)
 	stop()
 }
+
+// A device added in the UI with a profile without max_power is warned about at once.
+func TestConfigAPIWarnsAboutMissingMaxPower(t *testing.T) {
+	t.Parallel()
+	h := newServe(t, fakeSources(t))
+	builtin, err := os.ReadFile("../../profiles/shelly/pro-3em.yaml")
+	require.NoError(t, err)
+	own := regexp.MustCompile(`(?m)^max_power:.*\n`).ReplaceAllString(string(builtin), "")
+	own = strings.ReplaceAll(own, "counter: lifetime", "counter: daily_reset, reset_group: daily")
+	dir := filepath.Dir(h.opts.Loaded.Result.Config.Storage.Path)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "own.yaml"), []byte(own), 0o600))
+	stop := runServe(t, h)
+	c := newAPIClient(t, h.ln)
+	c.setup(h.out)
+	status, body := c.do(http.MethodPut, "/api/v1/config/device/ev",
+		strings.Replace(newDevice, "shelly/pro-3em", "own.yaml", 1))
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Contains(t, h.out.String(), "devices.ev: profile")
+	assert.Contains(t, h.out.String(), "has no max_power")
+	stop()
+	// After a restart the device comes from the database, not from the file.
+	h.out = &lockedBuffer{}
+	h.opts.Stdout = h.out
+	runServe(t, h)()
+	assert.Contains(t, h.out.String(), "has no max_power")
+}

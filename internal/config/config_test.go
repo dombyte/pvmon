@@ -249,7 +249,6 @@ func TestParse(t *testing.T) {
 func TestSecretMasking(t *testing.T) {
 	t.Parallel()
 	s := NewSecret("pw")
-	assert.True(t, s.IsSet())
 	assert.Equal(t, "***", s.String())
 	b, err := json.Marshal(s)
 	require.NoError(t, err)

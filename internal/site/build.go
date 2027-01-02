@@ -59,6 +59,7 @@ func Build(spec Spec) (*Site, error) {
 		b.addMeter(id, spec.Meters[id])
 	}
 	b.checkHierarchy()
+	b.checkStrings()
 	b.checkGrid()
 	b.link()
 	if len(b.probs) > 0 {
@@ -129,7 +130,16 @@ func httpParser(u *url.URL) (string, error) {
 	if u.Host == "" || u.User != nil || strings.Trim(u.Path, "/") != "" {
 		return "", errors.New("must be http(s)://host[:port]; a login goes in auth")
 	}
-	return u.Scheme + "://" + u.Host, nil
+	// u.Host is unescaped (an IPv6 zone holds "%"): escape that, the transport parses the key.
+	key := u.Scheme + "://" + u.Host
+	if strings.Contains(u.Host, "%") {
+		key = (&url.URL{Scheme: u.Scheme, Host: u.Host}).String()
+	}
+	// Some zones parse only once: refuse them here, not when the collector is built.
+	if _, err := url.Parse(key); err != nil {
+		return "", fmt.Errorf("unusable host: %w", err)
+	}
+	return key, nil
 }
 
 // addConnection registers a connection and returns its key ("" on error).

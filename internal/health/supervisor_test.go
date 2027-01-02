@@ -214,3 +214,20 @@ func TestOfflineSince(t *testing.T) {
 	h.sup.ForgetDevice("wr1")
 	assert.Empty(t, h.sup.Snapshot().OfflineSince)
 }
+
+// A slow component, such as a running backup, does not delay the stop of the others.
+func TestShutdownStopsAllAtOnce(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	stopped := make(chan struct{})
+	slow, fast := mocks.NewMockComponent(t), mocks.NewMockComponent(t)
+	slow.EXPECT().Start(mock.Anything).Return(nil)
+	fast.EXPECT().Start(mock.Anything).Return(nil)
+	slow.EXPECT().Stop().RunAndReturn(func() error { <-stopped; return nil })
+	fast.EXPECT().Stop().RunAndReturn(func() error { close(stopped); return nil })
+	h.sup.Add("slow", func() (health.Component, error) { return slow, nil }, grace)
+	h.sup.Add("fast", func() (health.Component, error) { return fast, nil }, grace)
+	h.run()
+	h.cancel()
+	require.NoError(t, <-h.done)
+}

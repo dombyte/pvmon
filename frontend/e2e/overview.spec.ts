@@ -8,7 +8,7 @@ import { shoot } from './shoot'
 
 // Gate 2: the overview renders from /api/v1/site for R1, R3 and R4 (the bodies the Go
 // replay test pins in internal/app/testdata) and PV-only, light and dark, desktop and
-// phone (projects), and passes axe (spec 15).
+// phone (projects), and passes axe (AGENTS.md section 9).
 const golden = (name: string): SiteModel =>
   JSON.parse(
     readFileSync(new URL(`../../internal/app/testdata/site-${name}.json`, import.meta.url), 'utf8'),

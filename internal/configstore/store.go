@@ -224,9 +224,6 @@ func (sv *Service) Commit(ctx context.Context, base, next *Snapshot, by string,
 	if len(ch.Put)+len(ch.Delete)+len(ch.Set)+len(ch.Unset) == 0 {
 		return base.Rev, nil
 	}
-	if ch.Snapshot, err = sv.snapshotJSON(next, ch.Put); err != nil {
-		return 0, err
-	}
 	ch.Audit = storage.AuditEntry{
 		At: now.UnixMilli(), Actor: by, Action: ActionChange, Detail: detail,
 	}

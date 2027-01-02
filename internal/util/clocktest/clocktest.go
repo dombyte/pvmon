@@ -4,6 +4,7 @@ package clocktest
 
 import (
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -17,6 +18,9 @@ type Clock struct {
 	now     time.Time
 	up      time.Duration
 	waiters []*waiter
+	// boots and unsynced drive Machine; the zero values are a synchronised first boot.
+	boots    int
+	unsynced bool
 }
 
 type waiter struct {
@@ -46,6 +50,27 @@ func (c *Clock) Uptime() time.Duration {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.up
+}
+
+// Machine returns a synchronised machine unless SetSynced or Reboot said otherwise.
+func (c *Clock) Machine() util.Machine {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return util.Machine{Boot: "boot-" + strconv.Itoa(c.boots), Up: c.up, Synced: !c.unsynced}
+}
+
+// SetSynced sets whether the kernel says its clock is synchronised.
+func (c *Clock) SetSynced(synced bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.unsynced = !synced
+}
+
+// Reboot starts a new boot of the machine.
+func (c *Clock) Reboot() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.boots, c.up = c.boots+1, time.Second
 }
 
 // Step moves the wall clock by d without any time passing, as NTP does: the uptime stays

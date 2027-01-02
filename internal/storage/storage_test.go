@@ -302,24 +302,63 @@ func TestFirstSlot(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, ok, "no data yet")
 
-	ids, err := s.Collector().EnsureSeries(ctx, 100, []SeriesDef{
+	ids, err := s.Collector().EnsureSeries(ctx, minClockSlot+100, []SeriesDef{
 		{SeriesKey: SeriesKey{"pv", "power"}, Kind: 1, Origin: 1, Unit: "W"},
 		{SeriesKey: SeriesKey{"pv", "energy_out"}, Kind: 2, Origin: 1, Unit: "Wh"},
 	})
 	require.NoError(t, err)
 	pw, en := ids[SeriesKey{"pv", "power"}], ids[SeriesKey{"pv", "energy_out"}]
 	require.NoError(t, s.Collector().Flush(ctx, Batch{
-		Gauges: []GaugeBucket{{SeriesID: pw, Slot: 120, Avg: 1, Min: 1, Max: 1, Cover: 60}},
-		Energy: []EnergyBucket{{SeriesID: en, Slot: 130, Wh: 1}},
+		Gauges: []GaugeBucket{{SeriesID: pw, Slot: minClockSlot + 120, Avg: 1, Min: 1, Max: 1, Cover: 60}},
+		Energy: []EnergyBucket{{SeriesID: en, Slot: minClockSlot + 130, Wh: 1}},
 	}))
 	slot, ok, err := s.Read().FirstSlot(ctx)
 	require.NoError(t, err)
 	assert.True(t, ok)
-	assert.Equal(t, int64(120), slot, "earliest over gauge and energy buckets")
+	assert.Equal(t, int64(minClockSlot+120), slot, "earliest over gauge and energy buckets")
 
 	require.NoError(t, db.Close())
 	_, _, err = s.Read().FirstSlot(ctx)
 	require.Error(t, err)
+}
+
+// A bucket written with a clock that was never set does not move the first stored day, but
+// an imported day before 2020 is real history.
+func TestFirstSlotIgnoresUnsetClock(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, _ := newStorage(t)
+	ids, err := s.Collector().EnsureSeries(ctx, 0, []SeriesDef{
+		{SeriesKey: SeriesKey{"pv", "power"}, Kind: 1, Origin: 1, Unit: "W"},
+		{SeriesKey: SeriesKey{"pv", "energy_out"}, Kind: 2, Origin: 1, Unit: "Wh"},
+	})
+	require.NoError(t, err)
+	pw, en := ids[SeriesKey{"pv", "power"}], ids[SeriesKey{"pv", "energy_out"}]
+	require.NoError(t, s.Collector().Flush(ctx, Batch{
+		Gauges: []GaugeBucket{{SeriesID: pw, Slot: 1, Avg: 1, Cover: 60}},
+		Energy: []EnergyBucket{{SeriesID: en, Slot: 2, Wh: 1}},
+	}))
+	_, ok, err := s.Read().FirstSlot(ctx)
+	require.NoError(t, err)
+	assert.False(t, ok, "only unset-clock buckets")
+	oldest, ok, err := s.Retention().OldestSlot(ctx)
+	require.NoError(t, err)
+	assert.True(t, ok, "retention still sees them")
+	assert.Equal(t, int64(1), oldest)
+
+	require.NoError(t, s.Collector().Flush(ctx, Batch{
+		Energy: []EnergyBucket{{SeriesID: en, Slot: minClockSlot + 5, Wh: 1}},
+	}))
+	slot, _, err := s.Read().FirstSlot(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, int64(minClockSlot+5), slot)
+
+	require.NoError(t, s.Collector().Flush(ctx, Batch{
+		Energy: []EnergyBucket{{SeriesID: en, Slot: 500, Wh: 1, Flags: FlagImported}},
+	}))
+	slot, _, err = s.Read().FirstSlot(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, int64(500), slot)
 }
 
 // The status reads without a limit must not sort: a sort needs a temporary file.

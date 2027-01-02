@@ -6,7 +6,7 @@ import { usePreferencesStore } from '@/stores/preferences'
 import { useChannelName } from '@/devices/useChannelName'
 import { useRoleLabel } from './roles'
 
-// The normalised values of one probe, per profile block (spec 11.14 step 2).
+// The normalised values of one probe, per profile block (spec 11.14).
 defineProps<{ result: ProbeResult }>()
 const { t } = useI18n()
 const prefs = usePreferencesStore()

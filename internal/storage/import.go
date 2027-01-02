@@ -103,7 +103,7 @@ func importSeries(ctx context.Context, tx *sql.Tx, s ImportSeries) error {
 	} else if s.Carry == 0 {
 		return nil
 	}
-	id, err := ensureOne(ctx, tx, first, s.Def)
+	id, err := oldestSeries(ctx, tx, first, s.Def)
 	if err != nil {
 		return err
 	}
@@ -165,6 +165,56 @@ func insertStatus(ctx context.Context, tx *sql.Tx, events []StatusEvent) error {
 		if err != nil {
 			return fmt.Errorf("storage: import status %s/%s: %w", e.Device, e.Register, err)
 		}
+	}
+	return nil
+}
+
+// oldestSeries is where imported history goes: the first series of the channel, which is
+// older than every change of the meter.
+func oldestSeries(ctx context.Context, tx *sql.Tx, slot int64, d SeriesDef) (int64, error) {
+	if err := checkReplaced(ctx, tx, d); err != nil {
+		return 0, err
+	}
+	var id int64
+	err := tx.QueryRowContext(ctx, `SELECT id FROM series WHERE meter_id=? AND channel=?
+		ORDER BY active_from LIMIT 1`, d.Meter, d.Channel).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ensureOne(ctx, tx, slot, d)
+	}
+	if err != nil {
+		return 0, fmt.Errorf("storage: find series %s/%s: %w", d.Meter, d.Channel, err)
+	}
+	if d.Class.Role == "" {
+		return id, nil
+	}
+	return id, fillClass(ctx, tx, id, d.Class)
+}
+
+// checkReplaced refuses an import when another meter of the role has left data: history
+// before that one would make the meter of d look empty while the other one ran.
+func checkReplaced(ctx context.Context, tx *sql.Tx, d SeriesDef) error {
+	if d.Class.Role == "" || d.Class.Nested {
+		return nil
+	}
+	var gone bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM series s WHERE role=?
+		AND channel=? AND meter_id<>? AND active_to IS NOT NULL AND ifnull(nested, 0)=0
+		AND EXISTS(SELECT 1 FROM b15_energy WHERE series_id=s.id))`,
+		d.Class.Role, d.Channel, d.Meter).Scan(&gone)
+	if err != nil {
+		return fmt.Errorf("storage: replaced meters: %w", err)
+	}
+	if gone {
+		return fmt.Errorf("%w: %s/%s", ErrMeterChanged, d.Meter, d.Channel)
+	}
+	return nil
+}
+
+func fillClass(ctx context.Context, tx *sql.Tx, id int64, c SeriesClass) error {
+	_, err := tx.ExecContext(ctx, `UPDATE series SET role=?, category=?, nested=?
+		WHERE id=? AND role IS NULL`, c.Role, c.Category, boolInt(c.Nested), id)
+	if err != nil {
+		return fmt.Errorf("storage: class of series %d: %w", id, err)
 	}
 	return nil
 }

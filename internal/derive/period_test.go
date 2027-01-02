@@ -1,6 +1,7 @@
 package derive
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -77,7 +78,8 @@ func TestPeriodsTotalAndBucket(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, ps, 1)
 	assert.Equal(t, "total", ps[0].Key)
-	assert.Equal(t, int64(192), ps[0].To-ps[0].From)
+	assert.Equal(t, Slot(day(t, loc, 2026, 1, 1)), ps[0].From)
+	assert.Equal(t, int64(math.MaxInt64), ps[0].To, "open ended")
 
 	for _, tc := range []struct {
 		d     time.Time

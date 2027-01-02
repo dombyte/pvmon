@@ -158,13 +158,14 @@ func TestCommitAppliesWithoutReadBack(t *testing.T) {
 	assert.Equal(t, "X", r.current().Site.Name)
 }
 
-func TestStorageSettingRebuildsTheBackupJob(t *testing.T) {
+// The backup job reads the settings at every run, so nothing is rebuilt for them.
+func TestStorageSettingApplies(t *testing.T) {
 	t.Parallel()
 	r := newUIEnv(t).rt
 	_, err := r.PutSettings(context.Background(), "cli",
 		map[string]any{"storage.max_backups": 9})
 	require.NoError(t, err)
-	assert.Contains(t, r.sup.Names(), "backup")
+	assert.NotContains(t, r.sup.Names(), "backup", "not registered in this test, not rebuilt")
 	assert.Equal(t, 9, r.current().Result.Config.Storage.MaxBackups)
 }
 
@@ -177,8 +178,8 @@ func TestOpenConfigErrors(t *testing.T) {
 	}
 	store := func(e *uiEnv, body string) {
 		_, err := e.rt.d.st.Config().ApplyConfig(ctx, storage.ConfigChange{
-			Put:      []storage.ConfigObject{{Kind: "device", ID: "two", Body: body}},
-			Snapshot: "{}", Audit: storage.AuditEntry{Action: "test"},
+			Put:   []storage.ConfigObject{{Kind: "device", ID: "two", Body: body}},
+			Audit: storage.AuditEntry{Action: "test"},
 		})
 		require.NoError(t, err)
 	}
@@ -322,6 +323,8 @@ func TestDailyJobErrors(t *testing.T) {
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
 	require.ErrorContains(t, e.job.warmUp(canceled, l, e.now), "app: warm up")
+	e.drop(t, "b15_energy")
+	require.ErrorContains(t, e.job.warmUp(ctx, l, e.now), "app: warm up")
 	e.job.loc = nil
 	require.ErrorContains(t, e.job.warmUp(ctx, l, e.now), "location")
 }
@@ -396,4 +399,38 @@ func TestMigratedNeedsALocation(t *testing.T) {
 	o.Location = nil
 	_, err = migrated(context.Background(), o, db)
 	require.ErrorContains(t, err, "app: ")
+}
+
+// Saving refuses a retention that would delete years after a typo.
+func TestSaveRefusesShortRetention(t *testing.T) {
+	t.Parallel()
+	r := newUIEnv(t).rt
+	ctx := context.Background()
+	_, err := r.PutSettings(ctx, "cli", map[string]any{"storage.retention": "10d"})
+	var ve *configstore.ValidationError
+	require.ErrorAs(t, err, &ve)
+	assert.Equal(t, "storage.retention", ve.Problems[0].Path)
+	_, err = r.PutSettings(ctx, "cli", map[string]any{"storage.retention": "2y"})
+	require.NoError(t, err)
+}
+
+func TestUnusableStoredConfigurationIsAnError(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	e := newUIEnv(t)
+	_, err := e.rt.d.st.Config().ApplyConfig(ctx, storage.ConfigChange{
+		Put: []storage.ConfigObject{{
+			Kind: "device", ID: "two", Body: `{"address":"http://10.0.0.32","profile":"nope"}`,
+		}},
+		Audit: storage.AuditEntry{Action: "test"},
+	})
+	require.NoError(t, err)
+	_, _, _, err = openConfig(ctx, e.rt.o, e.rt.d.st, zerolog.New(e.logs))
+	require.ErrorContains(t, err, "UI configuration")
+
+	// Removed meters that cannot be ended are reported.
+	require.NoError(t, e.stop())
+	e.rt.retireSeries(e.rt.current().Site)
+	assert.Contains(t, e.logs.String(), "removed meters not ended")
+	assert.Empty(t, siteWarnings(nil))
 }

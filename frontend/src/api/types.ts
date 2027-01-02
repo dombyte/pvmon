@@ -38,6 +38,8 @@ export interface SiteModel {
   meters: Meter[]
   devices: Device[]
   site_series: string[]
+  /** Site quantities that past data has and no configured meter has. */
+  past_series: string[]
 }
 
 export interface VersionInfo {

@@ -7,13 +7,13 @@ import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { downloadConfig, errorKey, fetchConfig, fetchProfiles } from '@/api/client'
 import Card from '@/components/Card.vue'
-import ConfirmButton from '@/components/ConfirmButton.vue'
 import { saveBlob } from '@/composables/saveBlob'
 import { stateColor, useStateText } from '@/devices/state'
+import RemoveDevice from '@/settings/RemoveDevice.vue'
 import { useSiteStore } from '@/stores/site'
 import AddDevice from '@/wizard/AddDevice.vue'
 import DeviceEditor from '@/wizard/DeviceEditor.vue'
-import { changesOf, deviceAddress, type DraftObject } from '@/wizard/draft'
+import { changesOf, deviceAddress, meterName, type DraftObject } from '@/wizard/draft'
 import HierarchyStep from '@/wizard/HierarchyStep.vue'
 import MetersStep from '@/wizard/MetersStep.vue'
 import SaveStep from '@/wizard/SaveStep.vue'
@@ -55,6 +55,12 @@ const info = (d: DraftObject) =>
   [d.body.profile, deviceAddress(d, w.draft.value)].filter(Boolean).join(' · ')
 const unreadable = (d: DraftObject) =>
   w.orig.value.find((o) => o.kind === 'device' && o.id === d.id)?.unreadable ?? []
+
+/** The meters that a removal of the device takes along. */
+const metersOf = (id: string) =>
+  w.draft.value
+    .filter((o) => o.kind === 'meter' && o.body.device === id && !o.locked)
+    .map(meterName)
 
 // Leaving drops the draft and a started add flow: ask first.
 const flow = useTemplateRef('flow')
@@ -199,11 +205,10 @@ async function exportConfig(): Promise<void> {
             />
             <MetersStep :device="d.id" />
             <HierarchyStep :device="d.id" />
-            <ConfirmButton
+            <RemoveDevice
               v-if="!d.locked"
-              class="self-start"
-              :label="t('settings.devices.remove')"
-              :question="t('settings.devices.confirmRemove', { name: d.id })"
+              :device="d.id"
+              :meters="metersOf(d.id)"
               @confirm="w.remove(d.id)"
             />
           </div>

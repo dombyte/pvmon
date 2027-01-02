@@ -179,3 +179,65 @@ func (_c *MockEnergyDeriver_Names_Call) RunAndReturn(run func() []string) *MockE
 	_c.Call.Return(run)
 	return _c
 }
+
+// PastQuantities provides a mock function for the type MockEnergyDeriver
+func (_mock *MockEnergyDeriver) PastQuantities(ctx context.Context) ([]string, error) {
+	ret := _mock.Called(ctx)
+
+	if len(ret) == 0 {
+		panic("no return value specified for PastQuantities")
+	}
+
+	var r0 []string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context) ([]string, error)); ok {
+		return returnFunc(ctx)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context) []string); ok {
+		r0 = returnFunc(ctx)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]string)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context) error); ok {
+		r1 = returnFunc(ctx)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockEnergyDeriver_PastQuantities_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'PastQuantities'
+type MockEnergyDeriver_PastQuantities_Call struct {
+	*mock.Call
+}
+
+// PastQuantities is a helper method to define mock.On call
+//   - ctx context.Context
+func (_e *MockEnergyDeriver_Expecter) PastQuantities(ctx any) *MockEnergyDeriver_PastQuantities_Call {
+	return &MockEnergyDeriver_PastQuantities_Call{Call: _e.mock.On("PastQuantities", ctx)}
+}
+
+func (_c *MockEnergyDeriver_PastQuantities_Call) Run(run func(ctx context.Context)) *MockEnergyDeriver_PastQuantities_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		run(
+			arg0,
+		)
+	})
+	return _c
+}
+
+func (_c *MockEnergyDeriver_PastQuantities_Call) Return(strings []string, err error) *MockEnergyDeriver_PastQuantities_Call {
+	_c.Call.Return(strings, err)
+	return _c
+}
+
+func (_c *MockEnergyDeriver_PastQuantities_Call) RunAndReturn(run func(ctx context.Context) ([]string, error)) *MockEnergyDeriver_PastQuantities_Call {
+	_c.Call.Return(run)
+	return _c
+}

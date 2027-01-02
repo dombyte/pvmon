@@ -71,7 +71,8 @@ PVMON_APP__LOG_LEVEL=debug
 PVMON_DEVICES__WR1__INTERVAL=10s
 ```
 
-An environment variable cannot set an object with `-` in its ID.
+An environment variable cannot set an object with `-` in its ID. It also cannot set a list,
+such as `app.trusted_proxies`. Set lists in `config.yaml`.
 
 ## Check
 

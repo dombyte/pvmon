@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -36,6 +37,7 @@ type retentionEnv struct {
 	now     time.Time
 	backups int
 	rows    func(query string) int
+	drop    func(t *testing.T, table string)
 }
 
 func slotAt(t time.Time) int64 { return t.Unix() / storage.SlotSeconds }
@@ -64,6 +66,11 @@ func newRetentionEnv(t *testing.T) *retentionEnv {
 	e.rows = func(query string) (n int) {
 		require.NoError(t, db.QueryRowContext(ctx, query).Scan(&n))
 		return n
+	}
+	e.drop = func(t *testing.T, table string) {
+		t.Helper()
+		_, err := db.ExecContext(ctx, `DROP TABLE `+table)
+		require.NoError(t, err)
 	}
 	var defs []storage.SeriesDef
 	for _, k := range []storage.SeriesKey{
@@ -181,6 +188,33 @@ func TestRetentionNeedsRecentData(t *testing.T) {
 	assert.Zero(t, e.backups)
 }
 
+// A clock far ahead writes "yesterday" after one day, but nothing a month before it.
+func TestRetentionNeedsAMonthOfHistory(t *testing.T) {
+	t.Parallel()
+	e := newRetentionEnv(t)
+	e.flush(t, storage.Batch{Energy: []storage.EnergyBucket{
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(-2, 0, 0)), Wh: 1},
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(0, 0, -1)), Wh: 1},
+	}})
+	e.job.tick(context.Background())
+	assert.Equal(t, 2, e.rows(`SELECT count(*) FROM b15_energy`))
+}
+
+// The purge deletes the buckets of an unset clock too, so they ask for the backup before.
+func TestRetentionBacksUpUnsetClockRows(t *testing.T) {
+	t.Parallel()
+	e := newRetentionEnv(t)
+	e.flush(t, storage.Batch{Energy: []storage.EnergyBucket{
+		{SeriesID: e.id("pv", "energy_out"), Slot: 1, Wh: 5},
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(0, 0, -30)), Wh: 0},
+		{SeriesID: e.id("pv", "energy_out"), Slot: slotAt(e.now.AddDate(0, 0, -1)), Wh: 1},
+	}})
+	e.job.tick(context.Background())
+	assert.Equal(t, 1, e.backups)
+	assert.Equal(t, 2, e.rows(`SELECT count(*) FROM b15_energy`))
+	assert.InDelta(t, 6, *e.lifetime(t)["pv/energy_out"], 1e-9)
+}
+
 // Asuncion skipped midnight on 2023-10-01: the month steps must still advance.
 func TestNextMonthAcrossSkippedMidnight(t *testing.T) {
 	t.Parallel()
@@ -215,4 +249,25 @@ func TestBackupBeforePurgeOncePerDay(t *testing.T) {
 	list, err := database.List(jobBackupSettings(l).Dir)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
+}
+
+// A stored or file value below the minimum does not delete more than the minimum.
+func TestRetentionKeepsAtLeastTheMinimum(t *testing.T) {
+	t.Parallel()
+	e := newRetentionEnv(t)
+	e.job.minKeep = config.MinRetention
+	old := slotAt(e.now.AddDate(0, 0, -100))
+	grid := e.id("grid", "energy_in")
+	e.flush(t, storage.Batch{Energy: []storage.EnergyBucket{
+		{SeriesID: grid, Slot: old, Wh: 1},
+		{SeriesID: grid, Slot: slotAt(e.now.AddDate(0, 0, -1)), Wh: 1},
+	}})
+	e.job.tick(context.Background())
+	assert.Equal(t, 1, e.rows(fmt.Sprintf(
+		"SELECT count(*) FROM b15_energy WHERE slot=%d", old)))
+
+	for value, ok := range map[string]bool{"10d": false, "1y": true, "x": true} {
+		err := checkRetention(map[string]any{"storage.retention": value})
+		assert.Equal(t, ok, err == nil, value)
+	}
 }

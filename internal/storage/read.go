@@ -77,6 +77,36 @@ func (r *readStore) SeriesID(ctx context.Context, key SeriesKey) (int64, error) 
 	return id, nil
 }
 
+// ClassedSeries returns the series with a known class and data of a clock that was set.
+func (r *readStore) ClassedSeries(ctx context.Context) ([]StoredSeries, error) {
+	rows, err := r.s.db.QueryContext(ctx, `SELECT id, meter_id, channel, role,
+		ifnull(category, ''), ifnull(nested, 0), active_to IS NOT NULL, ifnull(active_to, 0),
+		coalesce((SELECT max(slot) FROM b15_energy WHERE series_id=s.id AND slot>=?1),
+			(SELECT max(slot) FROM b15_gauge WHERE series_id=s.id AND slot>=?1),
+			(SELECT before_slot-1 FROM carry WHERE key=CAST(s.id AS TEXT)))
+		FROM series s WHERE role IS NOT NULL AND hidden=0 ORDER BY id`, minClockSlot)
+	if err != nil {
+		return nil, fmt.Errorf("storage: series: %w", err)
+	}
+	defer rows.Close() // rows.Err reports the read errors
+	var out []StoredSeries
+	for rows.Next() {
+		var (
+			v    StoredSeries
+			last sql.NullInt64
+		)
+		err := rows.Scan(&v.ID, &v.Meter, &v.Channel, &v.Class.Role, &v.Class.Category,
+			&v.Class.Nested, &v.Closed, &v.Until, &last)
+		if err != nil {
+			return nil, fmt.Errorf("storage: series: %w", err)
+		}
+		if v.Last = last.Int64; last.Valid {
+			out = append(out, v)
+		}
+	}
+	return out, wrapRows(rows.Err())
+}
+
 // minClockSlot is 2020-01-01: an older bucket comes from a clock that was never set.
 const minClockSlot = 1577836800 / SlotSeconds
 
@@ -86,12 +116,15 @@ func (r *readStore) ActiveFrom(ctx context.Context, ids []int64) (map[int64]int6
 	out := make(map[int64]int64, len(ids))
 	for _, id := range ids {
 		var slot int64
-		err := r.s.db.QueryRowContext(ctx, `SELECT min(active_from,
-			ifnull((SELECT min(slot) FROM b15_energy WHERE series_id=s.id AND slot>=?1),
-				active_from),
-			ifnull((SELECT min(slot) FROM b15_gauge WHERE series_id=s.id AND slot>=?1),
-				active_from))
-			FROM series s WHERE id=?2`, minClockSlot, id).Scan(&slot)
+		// An active_from of an unset clock says nothing: the data does. Imported data is
+		// history of any age.
+		err := r.s.db.QueryRowContext(ctx, `WITH d AS (SELECT min(slot) AS slot FROM (
+				SELECT min(slot) AS slot FROM b15_energy
+					WHERE series_id=?2 AND (slot>=?1 OR flags&?3<>0)
+				UNION ALL SELECT min(slot) FROM b15_gauge WHERE series_id=?2 AND slot>=?1))
+			SELECT CASE WHEN active_from<?1 THEN ifnull(d.slot, active_from)
+				ELSE min(active_from, ifnull(d.slot, active_from)) END
+			FROM series, d WHERE id=?2`, minClockSlot, id, FlagImported).Scan(&slot)
 		if err != nil {
 			return nil, fmt.Errorf("storage: series %d active_from: %w", id, err)
 		}
@@ -100,16 +133,23 @@ func (r *readStore) ActiveFrom(ctx context.Context, ids []int64) (map[int64]int6
 	return out, nil
 }
 
-// FirstSlot returns the earliest slot of any energy or gauge bucket; ok is false when
-// nothing is stored yet. The primary keys start with series_id, so it asks per series: a
-// min(slot) over the whole table scans it.
+// FirstSlot returns the earliest stored slot, without the buckets of an unset clock; an
+// imported day is history of any age. ok is false without such a bucket.
 func (r *readStore) FirstSlot(ctx context.Context) (int64, bool, error) {
+	return r.minSlot(ctx, minClockSlot)
+}
+
+// minSlot is the earliest slot of any gauge bucket since since, and of any energy bucket
+// that is that new or imported. The primary keys start with series_id, so it asks per
+// series: a min(slot) over the whole table scans it.
+func (r *readStore) minSlot(ctx context.Context, since int64) (int64, bool, error) {
 	var slot sql.NullInt64
 	err := r.s.db.QueryRowContext(ctx, `SELECT min(m) FROM (
-		SELECT (SELECT min(slot) FROM b15_energy WHERE series_id=s.id) AS m FROM series s
+		SELECT (SELECT min(slot) FROM b15_energy WHERE series_id=s.id
+			AND (slot>=?1 OR flags&?2<>0)) AS m FROM series s
 		UNION ALL
-		SELECT (SELECT min(slot) FROM b15_gauge WHERE series_id=s.id) FROM series s)`,
-	).Scan(&slot)
+		SELECT (SELECT min(slot) FROM b15_gauge WHERE series_id=s.id AND slot>=?1)
+			FROM series s)`, since, FlagImported).Scan(&slot)
 	if err != nil {
 		return 0, false, fmt.Errorf("storage: first slot: %w", err)
 	}

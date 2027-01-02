@@ -144,6 +144,7 @@ func TestBookingWaitsForTheClock(t *testing.T) {
 	r.session(t, minutes(20))
 	r.idle(minutes(140))
 	r.e.clock.Set(minutes(21))
+	r.e.clock.SetSynced(false)
 	r.l.last = minutes(21)
 	c, err := collector.New(collector.Settings{
 		Site: r.s, Connection: onlyConnection(r.s), Location: berlin,

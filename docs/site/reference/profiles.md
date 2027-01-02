@@ -16,7 +16,7 @@ modbus: { byte_order: big, word_order: big, function: input }   # input (04) | h
 read:
   mode: range                     # range | direct
   ranges: [[33000, 33124]]        # not larger than max_registers, tested on a real device
-max_power: 15000                  # W, necessary for a lifetime counter
+max_power: 15000                  # W, necessary for a lifetime counter; 10× this is the power guard
 netting: app                      # default for grid blocks
 blocks:
   battery:

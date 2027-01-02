@@ -156,10 +156,10 @@ Frequently used settings:
 | `app.log_level` | `info` | `debug`, `info`, `warn` or `error` |
 | `auth.public_read` | `true` | Read access without login |
 | `storage.path` | `./data/pvmon.db` | Database file |
-| `storage.retention` | `10y` | How long pvmon keeps data |
+| `storage.retention` | `10y` | How long pvmon keeps data, at least `1y` |
 | `storage.backup_interval` | `24h` | Interval of the online backups |
-| `storage.max_backups` | `3` | Number of backups that pvmon keeps |
-| `status.offline_after` | `15m` | Offline time during the day that counts as a fault |
+| `storage.max_backups` | `3` | Number of backups that pvmon keeps, plus one for each of the last 3 months |
+| `status.offline_after` | `15m` | Offline time of a `critical` meter before `/health` answers 503 |
 | `log.file` | empty | Log file in addition to stdout |
 
 [SPEC.md](SPEC.md) section 3 gives all keys and rules.
@@ -195,9 +195,10 @@ pvmon config export      # shows the full configuration as YAML, without secrets
 | `pvmon dump --device <id>` | Record the raw values of a device |
 | `pvmon simulate --setup R1..R7` | Run with simulated devices |
 | `pvmon import-solis --db <file> --map <file>` | Import a solis database |
+| `pvmon data exclude` / `swap` / `reclass` | [Correct stored data](https://dombyte.github.io/pvmon/reference/cli#correct-data) |
 
-Stop the server before you use `user`, `token`, `dump` or `import-solis`. These commands
-make and verify a backup before they write. Exit codes: 0 = success, 1 = failure,
+Stop the server before you use `user`, `token`, `dump`, `data` or `import-solis`. A command
+that writes to the database makes and verifies a backup first. Exit codes: 0 = success, 1 = failure,
 2 = usage error.
 
 The REST API is at `/api/v1`. pvmon shows its reference (Swagger UI) at `/docs/`. Live
@@ -253,8 +254,9 @@ numbers.
 
 ## Development
 
-- [SPEC.md](SPEC.md) is the specification of the application: behaviour, configuration,
-  profiles, storage, API, user interface and acceptance gates.
+- [SPEC.md](SPEC.md) is the specification of the backend: behaviour, configuration,
+  profiles, storage and API.
+- [UI.md](UI.md) is the specification of the web UI.
 - [AGENTS.md](AGENTS.md) gives the rules for the codebase: structure, architecture, code
   rules, tests, dependencies and the Git workflow. It applies to persons and to coding
   agents.

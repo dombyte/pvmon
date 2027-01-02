@@ -1,6 +1,7 @@
 package site
 
 import (
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -128,6 +129,29 @@ func TestSeriesNettingAndOrigins(t *testing.T) {
 	spec.Meters["grid"] = MeterSpec{Device: "wr1", Source: "grid"}
 	delete(spec.Meters, "inv")
 	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1"}
+	_, err := Build(spec)
+	require.ErrorContains(t, err, `meters.pv1.parent: is part of meter "pv": set parent: pv`)
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Adopt: true}
+	adopted, err := Build(spec)
+	require.NoError(t, err, "a string from the UI does not stop the start")
+	assert.Equal(t, "pv", adopted.Meters["pv1"].Parent)
+	require.Len(t, adopted.Warnings, 1)
+	spec.Devices["wr2"] = spec.Devices["wr1"]
+	two := spec.Devices["wr2"]
+	two.Unit = 2
+	spec.Devices["wr2"] = two
+	spec.Meters["ext"] = MeterSpec{Device: "wr2", Source: "pv"}
+	spec.Meters["pv"] = MeterSpec{Device: "wr1", Source: "pv", Parent: "ext"}
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Parent: "ext"}
+	_, err = Build(spec)
+	require.NoError(t, err, "total and string both inside another meter count once")
+	delete(spec.Meters, "ext")
+	delete(spec.Devices, "wr2")
+	assert.Empty(t, (&builder{site: &Site{Meters: map[string]*Meter{
+		"x": {Device: "wr1", Source: "pv", Role: profile.RoleInverter},
+	}}}).countedTotal("wr1", "pv"), "a diagnostic total counts nowhere")
+	spec.Meters["pv"] = MeterSpec{Device: "wr1", Source: "pv"}
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Parent: "pv"}
 	s, err := Build(spec)
 	require.NoError(t, err)
 	keys := map[string]SeriesInfo{}
@@ -135,12 +159,30 @@ func TestSeriesNettingAndOrigins(t *testing.T) {
 		keys[si.Key()] = si
 	}
 	assert.True(t, keys["grid/grid_import_raw"].Hidden)
-	assert.Contains(t, keys, "grid/grid_cancelled")
+	assert.True(t, keys["grid/grid_export_raw"].Hidden)
 	assert.Equal(t, OriginShare, keys["pv1/energy_out"].Origin)
 	assert.Equal(t, OriginMeasured, keys["pv/energy_out"].Origin)
 	assert.Equal(t, "Wh", keys["pv1/energy_out"].Unit)
 	assert.Equal(t, "W", unit(profile.Channel{Unit: "kW"}))
 	assert.Equal(t, OriginIntegrated, origin(profile.Channel{Unit: "Wh"}))
+}
+
+// A string is calculated from the counter of its total: without a meter for it, the
+// configuration is refused. A stored one of the UI only warns.
+func TestStringNeedsItsTotal(t *testing.T) {
+	t.Parallel()
+	spec := devSpec(t)
+	delete(spec.Meters, "pv")
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1"}
+	_, err := Build(spec)
+	require.ErrorContains(t, err, "meters.pv1.parent: is a string of block \"pv\"")
+
+	spec.Meters["pv1"] = MeterSpec{Device: "wr1", Source: "pv1", Adopt: true}
+	s, err := Build(spec)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"pv1"}, s.Loose)
+	require.Len(t, s.Warnings, 1)
+	assert.Contains(t, s.Warnings[0], "meters.pv1.parent")
 }
 
 // An empty site is the first start before the setup wizard; a device without meters is
@@ -303,12 +345,20 @@ func TestParseAddress(t *testing.T) {
 		"rtu:///dev/ttyUSB0":      "rtu:///dev/ttyUSB0",
 		"http://10.0.0.30":        "http://10.0.0.30",
 		"https://10.0.0.30:8443/": "https://10.0.0.30:8443",
+		"http://[fe80::1%25eth0]": "http://[fe80::1%25eth0]",
+		"http://bücher.local":     "http://bücher.local",
 	} {
 		got, _, err := ParseAddress(in)
 		require.NoError(t, err, in)
 		assert.Equal(t, want, got)
+		// The transport parses the key again: a failure there stops the server.
+		_, err = url.Parse(got)
+		require.NoError(t, err, in)
 	}
-	for _, in := range []string{"tcp://", "tcp://h/x", "rtu://host", "http://", "x", "%zz"} {
+	for _, in := range []string{
+		"tcp://", "tcp://h/x", "rtu://host", "http://", "x", "%zz",
+		"http://[::%25é]",
+	} {
 		_, _, err := ParseAddress(in)
 		assert.Error(t, err, in)
 	}

@@ -63,6 +63,25 @@ type SeriesDef struct {
 	Origin int
 	Hidden bool
 	Unit   string
+	Source string // what the series is read from and how; "" = not recorded
+	Class  SeriesClass
+}
+
+// SeriesClass is what a series counts as in the site totals; Role "" = unknown.
+type SeriesClass struct {
+	Role     string
+	Category string
+	Nested   bool
+}
+
+// StoredSeries is a series with what it counted as and where its data ends.
+type StoredSeries struct {
+	ID int64
+	SeriesKey
+	Class  SeriesClass
+	Closed bool  // replaced by a series of another class
+	Last   int64 // slot of its newest data
+	Until  int64 // slot its meter stopped writing it at, 0 while it is active
 }
 
 // CounterState is the persisted state of one counter input (spec 5.3).
@@ -74,6 +93,7 @@ type CounterState struct {
 	ResetAt  int64    // unix ms of the last confirmed daily reset of its group; 0 = none
 	GapFrom  int64    // unix ms of the first outage since Raw changed; 0 = none
 	Reversed *bool    // the meter was reversed when it was read; nil = not known
+	Source   string   // the register that was read and how; "" = not known
 }
 
 // GaugeBucket is a (partial) 15-minute gauge aggregate; partials of a slot are merged.
@@ -113,6 +133,25 @@ type Batch struct {
 	// TodayStart is the first slot of the current local day; writes to earlier slots
 	// invalidate the derived cache of their periods in the same transaction.
 	TodayStart int64
+	// Replayed removes the waiting readings that this batch books.
+	Replayed []Replayed
+}
+
+// PendingPoll is a reading that waits until the server clock is confirmed (spec 5.2).
+type PendingPoll struct {
+	ID     int64
+	Device string
+	Boot   string // boot of the machine it was taken in
+	Up     int64  // ms since that boot
+	At     int64  // unix ms of the unconfirmed clock
+	Source string // what was read and how; another one cannot decode Raw
+	Raw    []byte
+}
+
+// Replayed names the waiting readings of a device up to and including ID UpTo.
+type Replayed struct {
+	Device string
+	UpTo   int64
 }
 
 // ConnectionRegister is the status register that holds the connection of a device; it
@@ -125,6 +164,9 @@ const (
 	ConnectionOffline int64 = 1
 	ConnectionStopped int64 = 2 // pvmon stopped polling: no data until the next change
 	ConnectionStale   int64 = 3 // the device answers, but a PV counter is frozen
+	// ConnectionStoppedDown is a stop while the last reading was already older than the
+	// stop: the next run must not bridge from it.
+	ConnectionStoppedDown int64 = 4
 )
 
 // StatusEvent is a status change of a device register.
@@ -139,9 +181,15 @@ type StatusEvent struct {
 type CollectorStore interface {
 	EnsureSeries(ctx context.Context, slot int64, defs []SeriesDef) (map[SeriesKey]int64, error)
 	CounterStates(ctx context.Context, ids []int64) (map[int64]CounterState, error)
+	// Retire ends at slot what the configuration no longer has: current names every series
+	// of it.
+	Retire(ctx context.Context, slot int64, current []SeriesKey) error
 	// SeriesID returns the active series of a meter channel, or ErrNotFound.
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
 	Flush(ctx context.Context, b Batch) error
+	AddPending(ctx context.Context, p PendingPoll) error
+	// Pending returns the waiting readings of a device, oldest first.
+	Pending(ctx context.Context, device string) ([]PendingPoll, error)
 	AddStatus(ctx context.Context, events []StatusEvent) error
 	LastStatus(ctx context.Context, device string) (map[string]StatusEvent, error)
 }
@@ -151,9 +199,12 @@ type ReadStore interface {
 	EnergyBuckets(ctx context.Context, seriesID, from, to int64) ([]EnergyBucket, error)
 	GaugeBuckets(ctx context.Context, seriesID, from, to int64) ([]GaugeBucket, error)
 	SeriesID(ctx context.Context, key SeriesKey) (int64, error)
+	// ClassedSeries returns the series with a known class and data.
+	ClassedSeries(ctx context.Context) ([]StoredSeries, error)
 	// ActiveFrom returns the slot each series begins at.
 	ActiveFrom(ctx context.Context, ids []int64) (map[int64]int64, error)
-	// FirstSlot returns the earliest slot with any stored bucket; ok is false without data.
+	// FirstSlot returns the earliest stored slot, without the buckets of an unset clock;
+	// ok is false without data.
 	FirstSlot(ctx context.Context) (slot int64, ok bool, err error)
 	// SumEnergyMany sums several series over slots [from, to) in one grouped query.
 	// Closed counts only the buckets before closedBefore without the gap flag, so a
@@ -203,12 +254,17 @@ type DeriveStore interface {
 	// CachePut stores values (JSON), replacing older entries, unless a past
 	// slot was written since gen (the values may be stale then).
 	CachePut(ctx context.Context, gen int64, entries map[string]string) error
+	// CacheDropOpen deletes the entries of the periods that are not over on today
+	// ("2006-01-02"): a clock that ran ahead stored them.
+	CacheDropOpen(ctx context.Context, today string) error
 }
 
 // RetentionStore is the write interface of the retention job (spec 7.4).
 type RetentionStore interface {
 	// HasData reports whether any bucket lies in the slots [from, to).
 	HasData(ctx context.Context, from, to int64) (bool, error)
+	// OldestSlot returns the earliest slot of any bucket; ok is false without data.
+	OldestSlot(ctx context.Context) (slot int64, ok bool, err error)
 	// Purge deletes everything before cut, adds the energy to carry and returns the
 	// number of rows deleted.
 	Purge(ctx context.Context, cut time.Time) (int64, error)
@@ -242,7 +298,7 @@ type ImportBatch struct {
 type ImportStore interface {
 	// ImportSource returns the recorded import source, "" when nothing was imported.
 	ImportSource(ctx context.Context) (string, error)
-	// FirstSlot returns the earliest stored bucket slot; ok is false without data.
+	// FirstSlot is ReadStore.FirstSlot.
 	FirstSlot(ctx context.Context) (slot int64, ok bool, err error)
 	// Import writes the batch in one transaction and drops the derived cache.
 	Import(ctx context.Context, b ImportBatch) error
@@ -357,15 +413,14 @@ type ConfigState struct {
 // ConfigChange is one saved UI change. It is written with revision BaseRev+1, its history
 // snapshot and its audit entry in one transaction.
 type ConfigChange struct {
-	BaseRev  int64 // ErrConflict when the stored revision differs
-	Put      []ConfigObject
-	Delete   []ConfigKey
-	Set      map[string]string // setting key → JSON value
-	Unset    []string
-	At       int64 // unix ms
-	By       string
-	Snapshot string // JSON of the whole UI configuration after the change
-	Audit    AuditEntry
+	BaseRev int64 // ErrConflict when the stored revision differs
+	Put     []ConfigObject
+	Delete  []ConfigKey
+	Set     map[string]string // setting key → JSON value
+	Unset   []string
+	At      int64 // unix ms
+	By      string
+	Audit   AuditEntry
 }
 
 // ConfigStore is the interface of the config service and the config CLI jobs.
@@ -377,11 +432,14 @@ type ConfigStore interface {
 
 // Errors of a data correction.
 var (
-	ErrNoSeries    = errors.New("storage: no such series")
-	ErrManySeries  = errors.New("storage: the channel has more than one series")
-	ErrSpanCrosses = errors.New("storage: a span of unplaced energy crosses the range edge")
-	ErrCarried     = errors.New("storage: energy before is one carried sum without times")
-	ErrImportedDay = errors.New("storage: a range edge splits an imported day")
+	ErrNoSeries     = errors.New("storage: no such series")
+	ErrManySeries   = errors.New("storage: the channel has more than one series")
+	ErrSpanCrosses  = errors.New("storage: a span of unplaced energy crosses the range edge")
+	ErrCarried      = errors.New("storage: energy before is one carried sum without times")
+	ErrImportedDay  = errors.New("storage: a range edge splits an imported day")
+	ErrGridClass    = errors.New("storage: the grid history keeps its class")
+	ErrMeterChanged = errors.New("storage: a meter of this role was removed or renamed; " +
+		"import before you change meters")
 )
 
 // Correction names a data correction (spec 13). Slots From (included) to To (excluded).
@@ -406,4 +464,8 @@ type ChannelSum struct {
 type CorrectionStore interface {
 	Preview(ctx context.Context, c Correction) ([]ChannelSum, error)
 	Correct(ctx context.Context, c Correction, audit AuditEntry) error
+	// Reclassify returns the series of a meter that count as something else than class, and
+	// with an audit entry gives them that class.
+	Reclassify(ctx context.Context, meter string, class SeriesClass, audit *AuditEntry,
+	) ([]StoredSeries, error)
 }

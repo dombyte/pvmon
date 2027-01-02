@@ -21,6 +21,10 @@ inverters.
 - pvmon does not change the solis database.
 - Before the import, pvmon makes a backup of its own database.
 - pvmon imports only the days before its own first data.
+- The energy of the first day of pvmon, before pvmon started, is not in the lifetime total.
 - You can do only one import into a database.
+- The import does not run after [retention](/guides/operation#retention) deleted data.
+- The import stops and writes nothing if you removed or renamed a meter of the same role
+  that has data for a channel of the import. Import before you change meters.
 - pvmon marks the imported values as estimates, because solis supplies daily values.
 - pvmon does not import consumption values. It calculates the consumption.

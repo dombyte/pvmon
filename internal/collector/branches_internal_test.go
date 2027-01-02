@@ -49,10 +49,9 @@ func TestTwinStateErrors(t *testing.T) {
 	}
 }
 
-func TestStartReportsUnreadableTwinState(t *testing.T) {
-	t.Parallel()
-	busy := errors.New("busy")
-	s := &site.Site{
+// startSite is a device with one grid meter that has a lifetime counter.
+func startSite() *site.Site {
+	return &site.Site{
 		Connections: map[string]*site.Connection{"c": {Devices: []string{"d"}}},
 		Devices: map[string]*site.Device{"d": {
 			ID: "d", Meters: []string{"grid"},
@@ -67,15 +66,35 @@ func TestStartReportsUnreadableTwinState(t *testing.T) {
 			"grid": {ID: "grid", Device: "d", Source: "g", Role: profile.RoleGrid},
 		},
 	}
-	store := storagemocks.NewMockCollectorStore(t)
-	store.EXPECT().EnsureSeries(mock.Anything, mock.Anything, mock.Anything).Return(nil, nil)
-	store.EXPECT().CounterStates(mock.Anything, mock.Anything).Return(nil, nil)
-	store.EXPECT().SeriesID(mock.Anything, mock.Anything).Return(0, busy)
-	c := &Collector{
-		s: Settings{Site: s, Connection: "c"},
-		d: Deps{Store: store, Clock: clocktest.New(branchStart)},
+}
+
+func TestStartReportsUnreadableState(t *testing.T) {
+	t.Parallel()
+	busy := errors.New("busy")
+	for name, expect := range map[string]func(*storagemocks.MockCollectorStore_Expecter){
+		"twin": func(s *storagemocks.MockCollectorStore_Expecter) {
+			s.SeriesID(mock.Anything, mock.Anything).Return(0, busy)
+		},
+		"waiting readings": func(s *storagemocks.MockCollectorStore_Expecter) {
+			s.SeriesID(mock.Anything, mock.Anything).Return(0, storage.ErrNotFound)
+			s.LastStatus(mock.Anything, "d").Return(nil, nil)
+			s.Pending(mock.Anything, "d").Return(nil, busy)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			store := storagemocks.NewMockCollectorStore(t)
+			store.EXPECT().EnsureSeries(mock.Anything, mock.Anything, mock.Anything).
+				Return(nil, nil)
+			store.EXPECT().CounterStates(mock.Anything, mock.Anything).Return(nil, nil)
+			expect(store.EXPECT())
+			c := &Collector{
+				s: Settings{Site: startSite(), Connection: "c"},
+				d: Deps{Store: store, Clock: clocktest.New(branchStart), Log: zerolog.Nop()},
+			}
+			require.ErrorIs(t, c.Start(context.Background()), busy)
+		})
 	}
-	require.ErrorIs(t, c.Start(context.Background()), busy)
 }
 
 func TestLogs(t *testing.T) {
@@ -178,7 +197,7 @@ func TestCatchUpDoesNotConfirmAPendingDrop(t *testing.T) {
 		groups: map[string]*groupRun{"daily": {g: g}},
 	}
 	update := func(at time.Time) (Delta, Delta) {
-		return life.life.Update(0, at, false), g.Update(at, false, []Reading{{0, true}})[0]
+		return life.life.Update(1, at), g.Update(at, false, []Reading{{0, true}})[0]
 	}
 	update(old.Add(time.Minute))
 	r.catchUp(branchStart, r.heard+time.Minute)
@@ -219,8 +238,8 @@ func TestReversedStateKeepsOnlyTheReset(t *testing.T) {
 	t.Parallel()
 	raw, reversed := 5000.0, true
 	st := storage.CounterState{Raw: &raw, At: 1, Seen: 2, ResetAt: 3, Reversed: &reversed}
-	assert.Equal(t, storage.CounterState{ResetAt: 3}, ofDirection(st, false))
-	assert.Equal(t, st, ofDirection(st, true))
+	assert.Equal(t, storage.CounterState{ResetAt: 3}, ofRegister(st, false, ""))
+	assert.Equal(t, st, ofRegister(st, true, ""))
 }
 
 // The poll after a skipped one nets from the counters, never from the power across it.

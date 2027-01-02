@@ -25,6 +25,7 @@ type dailyJob struct {
 	loc     *time.Location
 	backup  func(ctx context.Context) error
 	log     zerolog.Logger
+	minKeep time.Duration // config.MinRetention
 }
 
 func (j *dailyJob) Start(ctx context.Context) error {
@@ -48,7 +49,12 @@ func (j *dailyJob) tick(ctx context.Context) {
 // purge applies storage.retention, one month per transaction so that the only database
 // connection is never held for long.
 func (j *dailyJob) purge(ctx context.Context, l *Loaded, now time.Time) error {
-	cut := util.Midnight(now.Add(-l.Result.Config.Storage.Retention.D()), j.loc)
+	keep := l.Result.Config.Storage.Retention.D()
+	if keep < j.minKeep {
+		j.log.Warn().Dur("retention", keep).Msg("storage.retention is too short, keeping 1y")
+		keep = j.minKeep
+	}
+	cut := util.Midnight(now.Add(-keep), j.loc)
 	first, ok, err := j.oldest(ctx, now)
 	if err != nil || !ok {
 		return err
@@ -67,16 +73,24 @@ func (j *dailyJob) purge(ctx context.Context, l *Loaded, now time.Time) error {
 }
 
 // oldest returns the time of the first stored bucket. ok is false without data, and
-// without data from yesterday: a clock that jumped ahead must not delete everything.
+// unless there is data from yesterday and from about a month ago: a clock that jumped
+// ahead must not delete everything, also when it stayed wrong for some days.
 func (j *dailyJob) oldest(ctx context.Context, now time.Time) (time.Time, bool, error) {
 	today := util.Midnight(now, j.loc)
 	yesterday := util.Midnight(today.Add(-time.Hour), j.loc)
-	fresh, err := j.st.Retention().HasData(ctx, yesterday.Unix()/storage.SlotSeconds,
-		today.Unix()/storage.SlotSeconds)
-	if err != nil || !fresh {
-		return time.Time{}, false, err
+	// Two weeks around "a month ago", so that an outage does not stop the purge for long.
+	const monthFrom, monthTo = -37, -23
+	for _, w := range [][2]time.Time{
+		{yesterday, today},
+		{today.AddDate(0, 0, monthFrom), today.AddDate(0, 0, monthTo)},
+	} {
+		found, err := j.st.Retention().HasData(ctx, w[0].Unix()/storage.SlotSeconds,
+			w[1].Unix()/storage.SlotSeconds)
+		if err != nil || !found {
+			return time.Time{}, false, err
+		}
 	}
-	slot, ok, err := j.st.Read().FirstSlot(ctx)
+	slot, ok, err := j.st.Retention().OldestSlot(ctx)
 	return time.Unix(slot*storage.SlotSeconds, 0).In(j.loc), ok, err
 }
 
@@ -99,11 +113,16 @@ func nextMonth(t time.Time) time.Time {
 	return util.Day(t.Year(), t.Month()+1, 1, t.Location())
 }
 
-// warmUp computes yesterday's day, month and year, which fills the derived cache.
+// warmUp computes yesterday's day, month and year, which fills the derived cache. It
+// first drops what a wrong clock cached for periods that are not over.
 func (j *dailyJob) warmUp(ctx context.Context, l *Loaded, now time.Time) error {
 	dv, err := derive.New(l.Site, j.st.Read(), j.st.Derive(), j.clock, j.loc)
 	if err != nil {
 		return fmt.Errorf("app: %w", err)
+	}
+	today := now.In(j.loc).Format(time.DateOnly)
+	if err := j.st.Derive().CacheDropOpen(ctx, today); err != nil {
+		return fmt.Errorf("app: warm up: %w", err)
 	}
 	day := util.Midnight(now, j.loc).Add(-time.Hour)
 	for _, level := range []derive.Level{derive.LevelDay, derive.LevelMonth, derive.LevelYear} {

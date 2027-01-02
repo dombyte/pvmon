@@ -5,6 +5,7 @@ package derive
 
 import (
 	"errors"
+	"math"
 	"time"
 
 	"github.com/dombyte/pvmon/internal/storage"
@@ -64,7 +65,8 @@ func Periods(level Level, from, to time.Time, loc *time.Location) ([]Period, err
 	case LevelYear:
 		return longPeriods(util.Day(start.Year(), 1, 1, loc), end, 1, 0, "2006")
 	case LevelTotal:
-		return []Period{{Key: "total", From: Slot(start), To: Slot(end)}}, nil
+		// The lifetime ignores to: no meter is "added later" than it.
+		return []Period{{Key: "total", From: Slot(start), To: math.MaxInt64}}, nil
 	case LevelBucket:
 		return buckets(start, end, loc)
 	}

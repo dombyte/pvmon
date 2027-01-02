@@ -17,6 +17,7 @@ import (
 func qualityService(t *testing.T, now time.Time) (*Service, *mocks.MockReader) {
 	t.Helper()
 	rd, c := mocks.NewMockReader(t), mocks.NewMockCache(t)
+	rd.EXPECT().ClassedSeries(mock.Anything).Return(nil, nil).Maybe()
 	c.EXPECT().CacheGen().Return(0).Maybe()
 	s, err := New(buildSite(t, false, false), rd, c, clocktest.New(now), berlin(t))
 	require.NoError(t, err)

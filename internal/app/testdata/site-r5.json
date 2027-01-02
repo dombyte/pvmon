@@ -101,6 +101,7 @@
     "site/soc",
     "site/consumption",
     "site/house_rest"
-  ]
+  ],
+  "past_series": []
 }
 

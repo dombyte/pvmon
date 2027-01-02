@@ -28,8 +28,7 @@ func (r *deviceRun) bookCounters(b *booking) {
 	for _, c := range r.counters {
 		d, read := b.deltas[c.ref]
 		if d.Event != "" {
-			b.res.logs = append(b.res.logs,
-				fmt.Sprintf("%s %s: counter %s", r.dev.ID, c.ref, d.Event))
+			b.res.event(d.Event, fmt.Sprintf("%s %s: counter %s", r.dev.ID, c.ref, d.Event))
 		}
 		base, baseAt := c.base()
 		if base == nil {
@@ -41,6 +40,15 @@ func (r *deviceRun) bookCounters(b *booking) {
 		c.settle(d, baseAt, b.at)
 		b.acc.SetCounter(r.counterState(c, base, baseAt, c.seenAt(b.at)))
 	}
+}
+
+// event keeps a counter event for the log. Only an overflow is normal.
+func (p *pollResult) event(kind, msg string) {
+	if kind == EventOverflow {
+		p.logs = append(p.logs, msg)
+		return
+	}
+	p.warns = append(p.warns, msg)
 }
 
 // target is one series that a counter delta is booked into.
@@ -79,7 +87,11 @@ func (r *deviceRun) bookDelta(b *booking, c *counter, d Delta, base *float64, to
 	if c.shape == nil || !c.shape.covers(from) {
 		from = r.spreadFrom(b, c, d)
 	}
-	e := Energy{Wh: d.Wh, From: from, To: b.at, Flags: flagsOf(d), Counter: base}
+	end := b.at
+	if !d.To.IsZero() {
+		end = d.To
+	}
+	e := Energy{Wh: d.Wh, From: from, To: end, Flags: flagsOf(d), Counter: base}
 	if d.Wh == 0 {
 		// The slots up to the last booking have their rows; write only what changed.
 		e.From = maxTime(e.From, c.booked)
@@ -134,7 +146,8 @@ func (r *deviceRun) place(s *Shape, e Energy) (map[int64]float64, Energy) {
 // time since the base would blank hours for a few Wh.
 func (r *deviceRun) noFlow(e Energy) (map[int64]float64, Energy) {
 	if e.Wh <= smallStepWh && e.To.Sub(r.lastOK) <= r.limit() {
-		return map[int64]float64{Slot(e.To): 1}, Energy{}
+		// The slot that the time ends in: a poll on a slot boundary ends the one before.
+		return map[int64]float64{Slot(e.To.Add(-time.Nanosecond)): 1}, Energy{}
 	}
 	return nil, e
 }
@@ -190,7 +203,9 @@ func (r *deviceRun) markEstimated(b *booking, x ref, from time.Time,
 		return
 	}
 	for _, s := range series {
-		b.acc.AddEnergy(r.ids[s], Energy{From: start, To: b.at, Flags: storage.FlagEstimated})
+		if id, stored := r.ids[s]; stored {
+			b.acc.AddEnergy(id, Energy{From: start, To: b.at, Flags: storage.FlagEstimated})
+		}
 	}
 }
 
@@ -205,7 +220,7 @@ func (r *deviceRun) counterState(c *counter, base *float64, at, seen time.Time,
 ) storage.CounterState {
 	st := storage.CounterState{
 		SeriesID: r.ids[c.input], Raw: base, At: at.UnixMilli(), Seen: seen.UnixMilli(),
-		Reversed: &c.reversed,
+		Reversed: &c.reversed, Source: c.source,
 	}
 	if c.resets != nil && !c.resets.LastReset().IsZero() {
 		st.ResetAt = c.resets.LastReset().UnixMilli()
@@ -239,35 +254,59 @@ func shareWeights(vals decoded, shares []sharePlan) ([]float64, float64) {
 }
 
 // bookIntegrations integrates power of meters without energy channels (marked estimated).
+// A time without a reading up to the limit is bridged, as for counters (spec 5.3).
 func (r *deviceRun) bookIntegrations(b *booking) {
 	for _, ip := range r.plan.integrates {
-		v, ok := b.vals.get(ip.power)
-		polled := r.integ[ip.power].prev != nil // before this poll replaces it
-		if !ok {
-			r.integ[ip.power].Reset()
-			r.markLost(b, ip, polled)
-			continue
-		}
-		wh, ok := r.integ[ip.power].Update(v.Num, b.at, b.gap)
-		if !ok {
-			r.markLost(b, ip, polled)
-			continue
-		}
-		key, other := ip.pos, ip.neg
-		if wh < 0 {
-			key, other, wh = ip.neg, ip.pos, -wh
-		}
-		for _, k := range []struct {
-			series *storage.SeriesKey
-			wh     float64
-		}{{key, wh}, {other, 0}} {
-			if k.series != nil {
-				b.acc.AddEnergy(r.ids[*k.series], Energy{
-					Wh: k.wh, From: r.lastOK, To: b.at, Flags: storage.FlagEstimated,
-				})
+		in := r.integ[ip.power]
+		v, valid := b.vals.get(ip.power)
+		if !valid {
+			// A short dropout after a reading waits for the next one.
+			if !in.polled() || in.older(b.at, r.limit()) {
+				r.markLost(b, ip, in)
+				in.Reset()
 			}
+			continue
+		}
+		wh, from, ok := r.integrate(in, v.Num, b.at)
+		if !ok {
+			r.markLost(b, ip, in)
+			continue
+		}
+		r.addIntegrated(b, ip, wh, from)
+	}
+}
+
+// addIntegrated books wh on the direction of its sign, and 0 Wh on the other one.
+func (r *deviceRun) addIntegrated(b *booking, ip integratePlan, wh float64, from time.Time) {
+	key, other := ip.pos, ip.neg
+	if wh < 0 {
+		key, other, wh = ip.neg, ip.pos, -wh
+	}
+	for _, k := range []struct {
+		series *storage.SeriesKey
+		wh     float64
+	}{{key, wh}, {other, 0}} {
+		if k.series != nil {
+			b.acc.AddEnergy(r.ids[*k.series], Energy{
+				Wh: k.wh, From: from, To: b.at, Flags: storage.FlagEstimated,
+			})
 		}
 	}
+}
+
+// integrate returns the energy from the previous power reading to this one and its start.
+// The first reading of a run reaches back to a stop that is no longer than the limit and
+// that followed an answer.
+func (r *deviceRun) integrate(in *Integrator, p float64, at time.Time,
+) (wh float64, from time.Time, ok bool) {
+	from = r.lastOK
+	if !in.polled() {
+		in.Update(p, at, false)
+		return p * at.Sub(from).Hours(), from, !r.isOutage(at) && !from.Equal(r.downStop)
+	}
+	from = in.prev.at
+	wh, ok = in.Update(p, at, in.older(at, r.limit()))
+	return wh, from, ok
 }
 
 // markLost flags the span since the last successful poll as a gap: a power-only meter
@@ -275,15 +314,25 @@ func (r *deviceRun) bookIntegrations(b *booking) {
 // The first poll of a run flags its own slot: after a crash nothing tells when the last one
 // was. polled says that this run has read the power before: then a small backward step of the
 // clock without a failed poll misses nothing (spec 5.2).
-func (r *deviceRun) markLost(b *booking, ip integratePlan, polled bool) {
-	if back := r.lastOK.Sub(b.at); polled && !r.failed && back > 0 && back <= r.limit() {
+func (r *deviceRun) markLost(b *booking, ip integratePlan, in *Integrator) {
+	back := r.lastOK.Sub(b.at)
+	if in.polled() && !r.failed && back > 0 && back <= r.limit() {
 		return
 	}
+	from := r.lostSince(in)
 	for _, s := range []*storage.SeriesKey{ip.pos, ip.neg} {
 		if s != nil {
-			b.acc.AddEnergy(r.ids[*s], Energy{From: r.lastOK, To: b.at, Flags: storage.FlagGap})
+			b.acc.AddEnergy(r.ids[*s], Energy{From: from, To: b.at, Flags: storage.FlagGap})
 		}
 	}
+}
+
+// lostSince is the last reading before the gap: also before a dropout that was waiting.
+func (r *deviceRun) lostSince(in *Integrator) time.Time {
+	if in.polled() {
+		return minTime(r.lastOK, in.prev.at)
+	}
+	return r.lastOK
 }
 
 // Netting methods (spec 6).
@@ -306,22 +355,23 @@ func (r *deviceRun) bookNetting(b *booking) {
 		return
 	}
 	method := r.nettingMethod(b, np)
-	net, ok := r.netAmount(b, np, method)
-	if method == nettingCounters && !b.gap {
-		r.bookCancelled(b, np, min(b.deltas[np.imp].Wh, b.deltas[np.exp].Wh))
-	}
-	r.drift.raw += b.deltas[np.imp].Wh - b.deltas[np.exp].Wh
-	if ok {
-		r.drift.booked += net
-		from := r.bookNet(b, np, net)
-		r.markEstimated(b, np.imp, from, np.in, np.out)
-	}
+	from := r.bookNet(b, np, r.netAmount(b, np, method))
+	r.markEstimated(b, np.imp, from, np.in, np.out)
 	r.netAt = b.at
 }
 
 // skipNetting is a poll without both counters. Nothing is netted: the poll that has them
 // again books the whole time from the counters, never from power.
 func (r *deviceRun) skipNetting(b *booking, np *nettingPlan) {
+	// A held counter says nothing against the power: method 2 keeps measuring and books
+	// it with the next netted poll, unless the counters cover that time then.
+	if !r.isOutage(b.at) && r.doubted(b, np) && r.nettingMethod(b, np) == nettingPower {
+		if net, ok := r.netPower(b, np); ok {
+			r.netPend = r.netPend.plus(net)
+			return
+		}
+	}
+	r.netPend = netSum{}
 	r.netInt.Reset()
 	if firstReading(b, np) {
 		r.netPower(b, np) // the next poll integrates from this one
@@ -329,25 +379,58 @@ func (r *deviceRun) skipNetting(b *booking, np *nettingPlan) {
 	}
 }
 
-// netAmount is the net to book at this poll: import − export from the integrated signed
-// power (method 2) or from the counters, plus what method 1 held back before.
-func (r *deviceRun) netAmount(b *booking, np *nettingPlan, method string) (float64, bool) {
+// netSum is the energy of netted polls by direction: import and export of different polls
+// do not cancel.
+type netSum struct{ in, out float64 }
+
+func (s netSum) plus(net float64) netSum {
+	s.in, s.out = s.in+max(0, net), s.out+max(0, -net)
+	return s
+}
+
+// netAmount is what to book at this poll: import − export from the integrated signed power
+// (method 2) or from the counters, plus what was held back before.
+func (r *deviceRun) netAmount(b *booking, np *nettingPlan, method string) netSum {
+	sum := r.netPend
+	r.netPend = netSum{}
 	if method == nettingPower {
 		// Fed on every poll, so the next one has a power to integrate from.
-		if net, ok := r.netPower(b, np); ok && !b.gap {
-			return r.takeNet(net), true
+		if net, ok := r.netPower(b, np); ok && !r.isOutage(b.at) {
+			return sum.plus(r.takeNet(net))
 		}
 	} else {
 		r.netInt.Reset()
 	}
-	// The counters: method 1, every gap poll and a poll without a previous power.
-	net := r.takeNet(b.deltas[np.imp].Wh - b.deltas[np.exp].Wh)
+	return r.fromCounters(b, np, method, sum)
+}
+
+// fromCounters nets the counter steps: method 1, every gap poll and a poll without a
+// previous power. They cover the time of pend, unless one of them is a return.
+func (r *deviceRun) fromCounters(b *booking, np *nettingPlan, method string, pend netSum,
+) netSum {
+	imp, returnedIn := r.counted(b.deltas[np.imp], method)
+	exp, returnedOut := r.counted(b.deltas[np.exp], method)
+	if !returnedIn && !returnedOut {
+		pend = netSum{}
+	}
+	net := r.takeNet(imp - exp)
 	if method == nettingCounters && !b.gap && math.Abs(net) < nettingDeadband {
 		// shortcut: held in memory only, so a restart loses less than the deadband;
 		// persist it in counter_state if that ever matters.
 		r.netHeld, net = net, 0
 	}
-	return net, true
+	return pend.plus(net)
+}
+
+// counted is the energy that netting takes from the counter step d. A counter that returns
+// books energy of polls that were netted since: method 2 has it from the power already.
+// shortcut: after an outage just before the return, the outage is in this step only and is
+// not netted. Subtract the booked power instead of the whole step if that occurs.
+func (r *deviceRun) counted(d Delta, method string) (float64, bool) {
+	if method == nettingPower && d.Returned && r.netAt.After(d.From) {
+		return 0, true
+	}
+	return d.Wh, false
 }
 
 // takeNet adds the held net to net.
@@ -357,10 +440,14 @@ func (r *deviceRun) takeNet(net float64) float64 {
 	return net
 }
 
-// doubted reports whether a lifetime counter of the meter is held as suspicious.
+// doubted reports whether a counter of the meter is held and netting has to wait for it: a
+// suspicious lifetime counter, or a daily counter whose reset covers an outage, so netting
+// would book 0 where the counters tell the energy later. At a normal reset netting goes on:
+// waiting would leave a span over midnight.
 func (r *deviceRun) doubted(b *booking, np *nettingPlan) bool {
 	for _, x := range []ref{np.imp, np.exp} {
-		if c := r.byRef[x]; c != nil && c.life != nil && b.deltas[x].Held {
+		c := r.byRef[x]
+		if b.deltas[x].Held && (c != nil && c.life != nil || !b.gapFrom[x].IsZero()) {
 			return true
 		}
 	}
@@ -381,15 +468,6 @@ func nettable(b *booking, np *nettingPlan) bool {
 	return readImp && readExp && !b.from[np.imp].IsZero()
 }
 
-// bookCancelled stores import and export that cancelled out within one poll (method 1).
-func (r *deviceRun) bookCancelled(b *booking, np *nettingPlan, wh float64) {
-	if wh >= 0 {
-		// Cancelling happens within this poll, not since the last change of the counter.
-		from := maxTime(b.from[np.imp], r.netAt)
-		b.acc.AddEnergy(r.ids[np.cancelled], Energy{Wh: wh, From: from, To: b.at})
-	}
-}
-
 // netPower integrates the signed grid power (method 2).
 func (r *deviceRun) netPower(b *booking, np *nettingPlan) (float64, bool) {
 	p, valid := b.vals.get(np.power)
@@ -404,24 +482,40 @@ func (r *deviceRun) netPower(b *booking, np *nettingPlan) (float64, bool) {
 // Both counters were read there, so their deltas since their bases are the deltas since
 // that poll, also when a counter has not moved for hours. When that poll is further
 // back than the limit, the net is a span: nothing tells when it flowed.
-func (r *deviceRun) bookNet(b *booking, np *nettingPlan, net float64) time.Time {
-	from := maxTime(b.from[np.imp], r.netAt)
-	key, other := np.in, np.out
-	if net < 0 {
-		key, other, net = np.out, np.in, -net
-	}
-	// The other direction gets 0 Wh, so both series have complete slots.
+func (r *deviceRun) bookNet(b *booking, np *nettingPlan, sum netSum) time.Time {
+	from := r.netFrom(b, np)
+	// A direction without energy gets 0 Wh, so both series have complete slots.
 	moved := b.deltas[np.imp].Wh > 0 || b.deltas[np.exp].Wh > 0
 	unknown := moved && b.at.Sub(from) > r.limit()
 	for _, k := range []struct {
 		series storage.SeriesKey
 		wh     float64
-	}{{key, net}, {other, 0}} {
+	}{{np.in, sum.in}, {np.out, sum.out}} {
 		e, lost := Energy{Wh: k.wh, From: from, To: b.at}, Energy{}
+		e.Flags = flagsOf(b.deltas[np.imp]) | flagsOf(b.deltas[np.exp])
 		if unknown {
 			lost = e
 		}
-		b.book(r.ids[k.series], e, nil, lost)
+		// A direction with history: false has no series.
+		if id, stored := r.ids[k.series]; stored {
+			b.book(id, e, nil, lost)
+		}
+	}
+	return from
+}
+
+// netFrom is where the net of this poll starts: the last netted poll. A counter that
+// returned from zeros books energy of the polls netted since, so method 1 starts at its
+// reading before the zeros.
+func (r *deviceRun) netFrom(b *booking, np *nettingPlan) time.Time {
+	from := maxTime(b.from[np.imp], r.netAt)
+	if r.netMode != nettingCounters {
+		return from
+	}
+	for _, x := range []ref{np.imp, np.exp} {
+		if d := b.deltas[x]; d.Returned && d.Wh > 0 {
+			from = minTime(from, d.From)
+		}
 	}
 	return from
 }
@@ -481,13 +575,31 @@ func (r *deviceRun) seedStatus(last map[string]storage.StatusEvent) {
 		if name == storage.ConnectionRegister {
 			r.conn = e.Code
 			// Without counters only this tells how long pvmon did not run.
-			if e.Code == storage.ConnectionStopped && r.lastOK.IsZero() {
+			stopped := e.Code == storage.ConnectionStopped ||
+				e.Code == storage.ConnectionStoppedDown
+			if stopped && r.lastOK.IsZero() {
 				r.lastOK = time.UnixMilli(e.At)
+				if e.Code == storage.ConnectionStoppedDown {
+					r.downStop = r.lastOK
+				}
 			}
 			continue
 		}
 		r.status[name] = e.Code
 	}
+}
+
+// stopCode is the connection of a device when pvmon stops polling it. A power reading is
+// bridged from the stop only when the device answered until then (spec 5.3).
+func (r *deviceRun) stopCode() int64 {
+	down := r.failed || r.answered.IsZero()
+	for _, in := range r.integ {
+		down = down || in.read && (!in.polled() || in.prev.at.Before(r.lastOK))
+	}
+	if down {
+		return storage.ConnectionStoppedDown
+	}
+	return storage.ConnectionStopped
 }
 
 // connectionChange is the event of a new connection code, or false when it is stored.

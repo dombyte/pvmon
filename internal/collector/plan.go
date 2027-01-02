@@ -1,6 +1,8 @@
 package collector
 
 import (
+	"cmp"
+	"encoding/json"
 	"math"
 	"slices"
 	"sort"
@@ -35,6 +37,8 @@ type counterPlan struct {
 	sign  float64            // power sign that flows into the counter: +1, -1, 0 none
 	// reversed: the meter reads the register of the other direction.
 	reversed bool
+	// source names the register and how it is read; a stored state of another is not used.
+	source string
 }
 
 // sharePlan splits the delta of a counter over channels by their power (derive: share).
@@ -53,8 +57,8 @@ type integratePlan struct {
 
 // nettingPlan nets a grid meter per poll (spec 6, netting: app).
 type nettingPlan struct {
-	imp, exp, power    ref
-	in, out, cancelled storage.SeriesKey
+	imp, exp, power ref
+	in, out         storage.SeriesKey
 }
 
 // gaugePlan stores a gauge channel of a meter.
@@ -78,10 +82,11 @@ type devicePlan struct {
 	live       []livePlan
 	defs       []storage.SeriesDef
 	needs      profile.Needs // channels decoded per poll: configured blocks + dependencies
+	reads      string        // what a poll reads and how: a waiting reading of another is no use
 }
 
-// hiddenMeter names the hidden input series of a block that no meter uses.
-func hiddenMeter(device, block string) string { return device + ":" + block }
+// HiddenMeter names the hidden input series of a block that no meter uses.
+func HiddenMeter(device, block string) string { return device + ":" + block }
 
 // buildPlan derives the routing of one device from the site and its profile.
 func buildPlan(s *site.Site, d *site.Device) *devicePlan {
@@ -102,12 +107,29 @@ func buildPlan(s *site.Site, d *site.Device) *devicePlan {
 		}
 	}
 	if m := gridMeter(meters); m != nil {
-		planTwins(pl, m)
-		if d.Netting == "app" {
-			planNetting(pl, m)
-		}
+		planGrid(pl, d, m)
 	}
+	addSources(pl, s, d)
+	pl.reads = reads(pl, d)
 	return pl
+}
+
+func reads(pl *devicePlan, d *site.Device) string {
+	parts := []any{d.Profile.ID, d.Profile.Version, d.Unit}
+	for _, c := range pl.counters {
+		parts = append(parts, c.source)
+	}
+	b, _ := json.Marshal(parts) //nolint:errcheck // strings and numbers always marshal
+	return string(b)
+}
+
+// planGrid adds what only the grid meter needs.
+func planGrid(pl *devicePlan, d *site.Device, m *site.Meter) {
+	planTwins(pl, m)
+	// With one counter there is nothing to net: it books as it is.
+	if d.Netting == "app" && countsBoth(m.Block) {
+		planNetting(pl, m)
+	}
 }
 
 // blockMeters maps block names to the meter using them on this device.
@@ -129,6 +151,11 @@ func gridMeter(meters map[string]*site.Meter) *site.Meter {
 	return nil
 }
 
+func countsBoth(b profile.Block) bool {
+	return b.Channels["energy_in"].Counter != profile.CounterNone &&
+		b.Channels["energy_out"].Counter != profile.CounterNone
+}
+
 func sortedChannels(b profile.Block) []string {
 	out := make([]string, 0, len(b.Channels))
 	for c := range b.Channels {
@@ -144,7 +171,7 @@ func planChannel(pl *devicePlan, d *site.Device, m *site.Meter, r ref, c profile
 	switch {
 	case c.Counter != profile.CounterNone:
 		planCounter(pl, d, counterSpec{meter: m, ref: r, ch: c, stored: stored})
-	case c.Derive != "" && m != nil:
+	case c.Derive != "" && stored:
 		pl.shares = append(pl.shares, sharePlan{
 			of: parseRef(c.Of), by: ref{block, c.By}, peers: sharePeers(d.Profile.Profile, c.Of),
 			series: storage.SeriesKey{Meter: m.ID, Channel: name},
@@ -183,10 +210,10 @@ func planCounter(pl *devicePlan, d *site.Device, cs counterSpec) {
 	m, r, c := cs.meter, cs.ref, cs.ch
 	cp := counterPlan{
 		ref: r, kind: c.Counter, group: c.ResetGroup, cfg: counterConfig(d, c),
-		reversed: m != nil && m.Reversed,
+		reversed: m != nil && m.Reversed, source: counterSource(d, r, c),
 	}
 	if !cs.stored {
-		cp.input = storage.SeriesKey{Meter: hiddenMeter(d.ID, r.block), Channel: r.channel}
+		cp.input = storage.SeriesKey{Meter: HiddenMeter(d.ID, r.block), Channel: r.channel}
 		pl.defs = append(pl.defs, hiddenDef(cp.input))
 	} else {
 		key := storage.SeriesKey{Meter: m.ID, Channel: r.channel}
@@ -195,6 +222,26 @@ func planCounter(pl *devicePlan, d *site.Device, cs counterSpec) {
 	// Also a counter without its own series: its shares are placed by its power.
 	cp.power, cp.sign = ref{r.block, "power"}, powerSign(d, m, r)
 	pl.counters = append(pl.counters, cp)
+}
+
+// counterSource names what a counter reads: whatever changes the meaning of its raw value.
+// The address of the connection is not part of it: a new IP keeps the device. The fields
+// are listed one by one and pinned by a test: a changed text drops every counter base.
+func counterSource(d *site.Device, r ref, c profile.Channel) string {
+	byteOrder, wordOrder := "big", "big"
+	if m := d.Profile.Modbus; m != nil {
+		byteOrder, wordOrder = cmp.Or(m.ByteOrder, byteOrder), cmp.Or(m.WordOrder, wordOrder)
+	}
+	id := profile.ValueID{}
+	if c.ValueID != nil {
+		id = *c.ValueID
+	}
+	//nolint:errcheck // strings and numbers always marshal
+	b, _ := json.Marshal([]any{
+		d.ID, d.Unit, r.String(), c.Endpoint, c.Path, []int(c.Addr), c.Type, c.Sum,
+		id.IDs, id.ID, c.ScaleOr1(), c.Offset, c.Unit, byteOrder, wordOrder,
+	})
+	return string(b)
 }
 
 // powerSign is the sign of the block power that flows into counter r of meter m (spec 2),
@@ -240,7 +287,9 @@ func counterConfig(d *site.Device, c profile.Channel) CounterConfig {
 	cfg := CounterConfig{
 		Resolution: c.Resolution * factor, MaxPower: d.Profile.MaxPower,
 		Float32: c.Type == "f32", UnitFactor: factor,
+		Refresh: refresh(d.Profile.Profile, c.Endpoint),
 	}
+	cfg.Outage = max(GapAfter, gapIntervals*d.Interval) + cfg.Refresh
 	if isInteger(c.Type) {
 		cfg.Step = c.ScaleOr1() * factor
 	}
@@ -248,6 +297,18 @@ func counterConfig(d *site.Device, c profile.Channel) CounterConfig {
 		cfg.Wrap = (math.MaxUint32 + 1) * c.ScaleOr1() * factor
 	}
 	return cfg
+}
+
+// refresh is the fetch interval of a slow HTTP endpoint, 0 for one fetched every poll.
+func refresh(p *profile.Profile, endpoint string) time.Duration {
+	if p.HTTP != nil {
+		for _, e := range p.HTTP.Endpoints {
+			if e.ID == endpoint {
+				return time.Duration(e.Interval)
+			}
+		}
+	}
+	return 0
 }
 
 // planIntegration integrates power for meters whose block has no energy channel.
@@ -292,20 +353,21 @@ func planTwins(pl *devicePlan, m *site.Meter) {
 	}
 }
 
-// planNetting moves the grid meter's counters to hidden raw series and books netted energy.
+// planNetting books the grid meter's counters into hidden raw series, so that a netting
+// error can be repaired later, and the netted energy into the public series.
 func planNetting(pl *devicePlan, m *site.Meter) {
 	np := &nettingPlan{
 		imp: ref{m.Source, "energy_in"}, exp: ref{m.Source, "energy_out"},
-		power:     ref{m.Source, "power"},
-		in:        storage.SeriesKey{Meter: m.ID, Channel: "energy_in"},
-		out:       storage.SeriesKey{Meter: m.ID, Channel: "energy_out"},
-		cancelled: storage.SeriesKey{Meter: m.ID, Channel: site.ChannelGridCancelled},
+		power: ref{m.Source, "power"},
+		in:    storage.SeriesKey{Meter: m.ID, Channel: "energy_in"},
+		out:   storage.SeriesKey{Meter: m.ID, Channel: "energy_out"},
 	}
 	for i, cp := range pl.counters {
 		if raw, ok := rawChannels()[cp.channel]; ok && cp.block == m.Source {
 			public := storage.SeriesKey{Meter: m.ID, Channel: cp.channel}
 			pl.counters[i].input = storage.SeriesKey{Meter: m.ID, Channel: raw}
-			pl.counters[i].twin, pl.counters[i].book = &public, nil
+			raws := pl.counters[i].input
+			pl.counters[i].twin, pl.counters[i].book = &public, &raws
 		}
 	}
 	pl.netting = np
@@ -320,6 +382,7 @@ func addDefs(pl *devicePlan, s *site.Site, d *site.Device) {
 		pl.defs = append(pl.defs, storage.SeriesDef{
 			SeriesKey: storage.SeriesKey{Meter: si.Meter, Channel: si.Channel},
 			Kind:      si.Kind, Origin: si.Origin, Hidden: si.Hidden, Unit: si.Unit,
+			Class: storage.SeriesClass(si.Class),
 		})
 	}
 }

@@ -26,21 +26,31 @@ func TestBackupJob(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 	clock := clocktest.New(time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC))
-	j := &backupJob{slot: make(chan struct{}, 1), dbPath: filepath.Join(dir, "pvmon.db"), s: database.BackupSettings{
-		Dir:        filepath.Join(dir, "b"),
-		MaxBackups: 2,
-	}, interval: 24 * time.Hour, hourly: hourly{clock: clock}, log: zerolog.Nop()}
+	j := &backupJob{
+		slot: make(chan struct{}, 1), dbPath: filepath.Join(dir, "pvmon.db"),
+		current: backupConfig(t, dir, "24h"), hourly: hourly{clock: clock}, log: zerolog.Nop(),
+	}
 	j.maybeBackup(ctx)
 	j.maybeBackup(ctx) // not due yet
-	list, err := database.List(filepath.Join(dir, "b"))
+	list, err := database.List(backupSettings(j.current()).Dir)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 	assert.Equal(t, health.Healthy, j.State())
 
-	j.s.Dir = "/proc/pvmon-backups"
+	j.current = backupConfig(t, "/proc", "24h") // a setting changed meanwhile
 	j.maybeBackup(ctx)
 	assert.Equal(t, health.Recovering, j.State())
 	require.NoError(t, (&backupJob{}).Stop())
+}
+
+// backupConfig is a configuration with the database in dir and two backups to keep.
+func backupConfig(t *testing.T, dir, interval string) func() *Loaded {
+	t.Helper()
+	yaml := "storage: { max_backups: 2, backup_interval: " + interval + ", path: " +
+		filepath.Join(dir, "pvmon.db") + " }\n"
+	l, err := LoadConfig(config.Source{Data: []byte(yaml)}, profiles.FS())
+	require.NoError(t, err)
+	return func() *Loaded { return l }
 }
 
 // max_backups can be set in the UI, which CLI jobs and migrations do not load.
@@ -69,13 +79,11 @@ func TestBackupRunsBesideTheSharedConnection(t *testing.T) {
 	defer func() { require.NoError(t, tx.Rollback()) }()
 
 	j := &backupJob{
-		slot:   make(chan struct{}, 1),
-		dbPath: path, s: database.BackupSettings{Dir: filepath.Join(dir, "b"), MaxBackups: 2},
-		interval: time.Hour, hourly: hourly{clock: clocktest.New(time.Unix(1_700_000_000, 0))},
-		log: zerolog.Nop(),
+		slot: make(chan struct{}, 1), dbPath: path, current: backupConfig(t, dir, "1h"),
+		hourly: hourly{clock: clocktest.New(time.Unix(1_700_000_000, 0))}, log: zerolog.Nop(),
 	}
 	j.maybeBackup(ctx)
-	list, err := database.List(filepath.Join(dir, "b"))
+	list, err := database.List(backupSettings(j.current()).Dir)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 }
@@ -100,8 +108,8 @@ func TestStoppedBackupJobReportsNoFailure(t *testing.T) {
 	var out bytes.Buffer
 	b := &backupJob{
 		slot: make(chan struct{}, 1), log: zerolog.New(&out),
-		hourly: hourly{clock: clocktest.New(time.Unix(0, 0))},
-		s:      database.BackupSettings{Dir: t.TempDir()}, interval: time.Hour,
+		hourly:  hourly{clock: clocktest.New(time.Unix(0, 0))},
+		current: backupConfig(t, t.TempDir(), "1h"),
 	}
 	b.slot <- struct{}{}
 	b.maybeBackup(ctx)

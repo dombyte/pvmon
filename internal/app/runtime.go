@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/rs/zerolog"
 
 	"github.com/dombyte/pvmon/internal/auth"
+	"github.com/dombyte/pvmon/internal/collector"
 	"github.com/dombyte/pvmon/internal/config"
 	"github.com/dombyte/pvmon/internal/configstore"
 	"github.com/dombyte/pvmon/internal/database"
@@ -152,12 +154,10 @@ func (r *runtime) setHub() {
 // always (they carry the site and the settings), and clients get site_changed.
 func (r *runtime) apply(prev, next *Loaded) {
 	r.cur.Store(next)
+	logNewWarnings(r.log, prev, next)
 	if siteChanged(prev, next) {
 		r.setCollectors(prev, next)
 		r.setSitecalc(next)
-	}
-	if prev.Result.Config.Storage != next.Result.Config.Storage {
-		r.setBackup(next)
 	}
 	r.mux.Store(r.routes(next))
 	// After the new routes: a client that reconnects must log in.
@@ -166,6 +166,15 @@ func (r *runtime) apply(prev, next *Loaded) {
 	}
 	r.d.bus.Publish(eventbus.SiteChanged{Rev: next.Site.Rev, Keys: next.Site.LiveKeys()})
 	r.log.Info().Int64("config_rev", next.Site.Rev).Msg("configuration applied")
+}
+
+// logNewWarnings logs the warnings of next that prev did not have.
+func logNewWarnings(log zerolog.Logger, prev, next *Loaded) {
+	for _, w := range next.Result.Warnings {
+		if !slices.Contains(prev.Result.Warnings, w) {
+			log.Warn().Msg(w)
+		}
+	}
 }
 
 // siteChanged reports whether anything the collectors or sitecalc use has changed.
@@ -186,6 +195,7 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 	if prev != nil {
 		r.forgetDevices(prev, next)
 	}
+	r.retireSeries(s)
 	o := r.o
 	o.Loaded = next
 	logOverrides(s, r.log)
@@ -198,6 +208,39 @@ func (r *runtime) setCollectors(prev, next *Loaded) {
 			collectorGrace(s, conn))
 	}
 }
+
+// retireSeries ends the series of what left the configuration; no collector runs here. An
+// empty site is the first start before the setup wizard and ends nothing.
+func (r *runtime) retireSeries(s *site.Site) {
+	var keys []storage.SeriesKey
+	for _, si := range s.Series() {
+		keys = append(keys, storage.SeriesKey{Meter: si.Meter, Channel: si.Channel})
+	}
+	if len(keys) == 0 {
+		return
+	}
+	keys = append(keys, hiddenInputs(s)...)
+	ctx, cancel := context.WithTimeout(context.Background(), retireTimeout)
+	defer cancel()
+	slot := r.o.Clock.Now().Unix() / storage.SlotSeconds
+	if err := r.d.st.Collector().Retire(ctx, slot, keys); err != nil {
+		r.log.Error().Err(err).Msg("removed meters not ended; their past totals can be wrong")
+	}
+}
+
+// hiddenInputs names every block: a collector can read a counter of a block for the shares
+// of a string, also of a block with a meter, and stores it under that name.
+func hiddenInputs(s *site.Site) []storage.SeriesKey {
+	var out []storage.SeriesKey
+	for id, d := range s.Devices {
+		for block := range d.Profile.Blocks {
+			out = append(out, storage.SeriesKey{Meter: collector.HiddenMeter(id, block)})
+		}
+	}
+	return out
+}
+
+const retireTimeout = 10 * time.Second
 
 // minCollectorGrace covers the loop blocked on the database: a flush and a status write,
 // 5 s each, on a slow disk. A restart there drops the buckets in memory.
@@ -240,13 +283,14 @@ func (r *runtime) setSitecalc(l *Loaded) {
 	}, graceIntervals*sitecalc.Refresh)
 }
 
+// setBackup registers the backup job once: it reads the settings at every run. A rebuild
+// would have to wait for a running backup, and a stop that takes too long ends pvmon.
 func (r *runtime) setBackup(l *Loaded) {
 	r.sup.Set("backup", func() (health.Component, error) {
 		return &backupJob{
 			slot:   r.backups,
 			hourly: hourly{clock: r.o.Clock}, dbPath: l.Result.Config.Storage.Path,
-			s: backupSettings(l), interval: l.Result.Config.Storage.BackupInterval.D(),
-			log: r.log.With().Str("component", "backup").Logger(),
+			current: r.current, log: r.log.With().Str("component", "backup").Logger(),
 		}, nil
 	}, backupCheck*graceIntervals)
 }
@@ -254,7 +298,8 @@ func (r *runtime) setBackup(l *Loaded) {
 // newDailyJob reads the configuration at every run, so a change needs no rebuild.
 func (r *runtime) newDailyJob() (health.Component, error) {
 	return &dailyJob{
-		hourly: hourly{clock: r.o.Clock}, current: r.current, st: r.d.st, loc: r.o.Location,
+		minKeep: config.MinRetention,
+		hourly:  hourly{clock: r.o.Clock}, current: r.current, st: r.d.st, loc: r.o.Location,
 		backup: r.backupNow, log: r.log.With().Str("component", "daily").Logger(),
 	}, nil
 }

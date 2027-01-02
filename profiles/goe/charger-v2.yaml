@@ -9,7 +9,7 @@ verified: true            # real dump decodes plausibly (not charging); nrg unit
 http:
   endpoints:
     - { id: status, url: "/api/status?filter=nrg,eto,wh,car,err,modelStatus" }
-max_power: 23000
+max_power: 30000
 
 blocks:
   charger:

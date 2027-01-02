@@ -44,7 +44,6 @@ const (
 	sizeHeading = 12.0
 	sizeBody    = 10.0
 	sizeSmall   = 9.0
-	sizeValue   = 16.5
 	sizeTile    = 13.5
 )
 
@@ -78,7 +77,6 @@ const (
 	colorImport      = 0xD55E00
 	colorExport      = 0x0072B2
 	colorConsumption = 0x5E3C99
-	colorSingle      = 0x475569 // single-series charts
 	colorInk         = 0x0F172A
 	colorMuted       = 0x475569
 	colorBody        = 0x334155
@@ -86,7 +84,6 @@ const (
 	colorGrid        = 0xE2E8F0
 	colorPanel       = 0xF1F5F9
 	colorBrand       = 0x15803D
-	colorLoadpoint   = 0x56B4E9
 	colorBetter      = 0x15803D
 	colorWorse       = 0xB91C1C
 )

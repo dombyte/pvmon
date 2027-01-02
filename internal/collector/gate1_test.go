@@ -47,7 +47,7 @@ func (f *fixtureSource) Fetch(context.Context) (profile.Sample, error) {
 
 // TestGate1SolisRecording replays a recorded Solis day (pvmon dump) and compares every
 // series with the daily values of the solis database (±0.01 kWh unless expected.json
-// names a coarser tolerance, spec 16 Gate 1). It runs only when PVMON_GATE1_DIR holds
+// names a coarser tolerance, AGENTS.md section 9). It runs only when PVMON_GATE1_DIR holds
 // solis.fixture.json and expected.json.
 func TestGate1SolisRecording(t *testing.T) {
 	dir := os.Getenv("PVMON_GATE1_DIR")

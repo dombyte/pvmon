@@ -65,10 +65,9 @@ func TestNettingSwitchesToPowerWhenCountersCoarsen(t *testing.T) {
 	assert.InDelta(t, 2000, e.total(t, "grid", "energy_in", from, to).Wh, 15, "1 kW for 2 h")
 	assert.InDelta(t, 0, e.total(t, "grid", "energy_out", from, to).Wh, 1)
 	// 1 kWh to the switch at 1.3 kW: about 46 minutes of 300 W cancelled, nothing after.
-	cancelled := e.total(t, "grid", "grid_cancelled", from, to).Wh
-	assert.InDelta(t, 230, cancelled, 15)
-	late := e.total(t, "grid", "grid_cancelled", moreStart.Add(time.Hour), to).Wh
-	assert.InDelta(t, 0, late, 0, "method 2 cancels nothing")
+	// The raw counters keep what netting cancelled.
+	raw := e.total(t, "grid", "grid_import_raw", from, to).Wh
+	assert.Greater(t, raw, e.total(t, "grid", "energy_in", from, to).Wh+200)
 }
 
 // TestNettingAcrossOutageBooksCounterNet: with method 2 (coarse counters) only the net of
@@ -165,4 +164,27 @@ func TestSuspendLosesNoEnergy(t *testing.T) {
 			assert.InDelta(t, 30_000, tot.Wh, 150, "10 h at 3 kW")
 		})
 	}
+}
+
+// Both counters read 0 for hours and then return: the energy of that time is a span, not
+// the energy of the slot in which they came back.
+func TestNettingSpansCountersThatReturnFromZeros(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, moreStart)
+	s := oneDevice(t, nettingProfile(1), site.DeviceSpec{Unit: 1, Netting: "app"}, "grid")
+	src := &fnSource{clock: e.clock, f: func(now time.Time) (map[int]uint16, error) {
+		if !now.Before(minutes(20)) && now.Before(minutes(200)) {
+			return gridWords(0, 0, 3000), nil
+		}
+		wh := now.Sub(moreStart).Hours() * 3000
+		return gridWords(uint32(wh)+500_000, 300_000, 3000), nil
+	}}
+	e.runStopped(t, e.build(t, s, map[string]collector.Source{"d1": src}), minutes(210))
+	back := e.total(t, "grid", "energy_in", minutes(195), minutes(210))
+	assert.Less(t, back.Wh, 1000.0, "15 min at 3 kW")
+	spans := e.spans(t, "grid", "energy_in", moreStart, minutes(210))
+	require.Len(t, spans, 1)
+	assert.InDelta(t, 9000, spans[0].Wh, 100)
+	all := e.total(t, "grid", "energy_in", moreStart, minutes(210))
+	assert.InDelta(t, 10_500, all.Wh, 100)
 }

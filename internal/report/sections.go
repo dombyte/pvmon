@@ -150,10 +150,15 @@ func house(days []Day, ms []MeterEnergy) *float64 {
 	}
 	var rest float64
 	for _, d := range days {
+		// The stored value also leaves out loadpoints that are not listed any more.
+		if v, ok := d.Values[KeyHouse]; ok {
+			rest += v
+			continue
+		}
 		rest += d.Values[KeyConsumption]
-	}
-	for _, m := range ms {
-		rest -= m.In
+		for _, m := range ms {
+			rest -= d.Values[MeterKey(KeyLoadpoint, m.ID)]
+		}
 	}
 	return &rest
 }
@@ -175,6 +180,19 @@ func batteryGridPart(days []Day) float64 {
 	return 0
 }
 
+// unlisted is what loadpoints that are not listed any more used on a day.
+func unlisted(d Day, ms []MeterEnergy) float64 {
+	house, ok := d.Values[KeyHouse]
+	if !ok {
+		return 0
+	}
+	rest := d.Values[KeyConsumption] - house
+	for _, m := range ms {
+		rest -= d.Values[MeterKey(KeyLoadpoint, m.ID)]
+	}
+	return max(0, rest)
+}
+
 // addHouseSolar estimates what PV covers of the house: the PV-covered consumption
 // minus the loadpoints' part of it.
 func (l *Loadpoints) addHouseSolar(days []Day, gridPart float64) {
@@ -184,6 +202,7 @@ func (l *Loadpoints) addHouseSolar(days []Day, gridPart float64) {
 	var solar float64
 	for _, d := range days {
 		solar += daySolarConsumption(d, gridPart)
+		solar -= unlisted(d, l.Meters) * solarShare(d.Values[KeyConsumption], d.Values[KeyImport])
 	}
 	for _, m := range l.Meters {
 		solar -= m.Solar

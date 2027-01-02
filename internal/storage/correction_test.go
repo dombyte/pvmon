@@ -167,6 +167,14 @@ func TestCorrectionRefused(t *testing.T) {
 		active_from) VALUES('grid', 'energy_in', 2, 1, 'Wh', 1)`)
 	require.NoError(t, err)
 	_, err = s.Correction().Preview(ctx, crossing)
+	require.ErrorIs(t, err, ErrSpanCrosses, "a series without data in the range is ignored")
+	empty := Correction{Meter: "grid", Swap: true, From: old + 100, To: old + 101}
+	_, err = s.Correction().Preview(ctx, empty)
+	require.ErrorIs(t, err, ErrManySeries, "no data tells which generation receives rows")
+	_, err = db.ExecContext(ctx, `INSERT INTO b15_energy(series_id, slot, wh)
+		VALUES((SELECT max(id) FROM series), ?, 1)`, old)
+	require.NoError(t, err)
+	_, err = s.Correction().Preview(ctx, crossing)
 	require.ErrorIs(t, err, ErrManySeries)
 	assert.Zero(t, count(t, db, `SELECT count(*) FROM audit_log`))
 }

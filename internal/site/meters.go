@@ -1,9 +1,11 @@
 package site
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/dombyte/pvmon/internal/profile"
 )
@@ -129,6 +131,68 @@ func (d *Device) addBlock(block string) {
 // Nested reports whether the meter sits inside another meter (a PV string below its
 // total, a consumer sub-meter); site quantities count only meters that are not nested.
 func (m *Meter) Nested() bool { return m.Parent != "" && m.Parent != ParentSite }
+
+// checkStrings: a block whose energy is a share of another block's counter is a string of
+// it. It needs a meter for that total, and beside it the energy would count twice.
+func (b *builder) checkStrings() {
+	for _, id := range sorted(b.site.Meters) {
+		m := b.site.Meters[id]
+		of, _, ok := strings.Cut(m.Block.Channels["energy_out"].Of, ".")
+		if !ok || m.Role != profile.RolePV {
+			continue
+		}
+		switch total := b.countedTotal(m.Device, of); {
+		case total == "":
+			b.looseString(m)
+		case m.Parent != total:
+			b.stringOf(m, total)
+		}
+	}
+}
+
+// countedTotal is the meter under which block of device counts: its own meter, or the one
+// that meter is part of, where a string then sits beside it. "" without a meter.
+func (b *builder) countedTotal(device, block string) string {
+	for _, id := range sorted(b.site.Meters) {
+		switch o := b.site.Meters[id]; {
+		case o.Device != device || o.Source != block || o.Role != profile.RolePV:
+		case o.Nested():
+			return o.Parent
+		default:
+			return id
+		}
+	}
+	return ""
+}
+
+func (b *builder) stringOf(m *Meter, total string) {
+	path := "meters." + m.ID + ".parent"
+	if !b.spec.Meters[m.ID].Adopt {
+		b.addf(true, path, "is part of meter %q: set parent: %s, else its energy counts twice",
+			total, total)
+		return
+	}
+	m.Parent = total
+	b.site.Warnings = append(b.site.Warnings, fmt.Sprintf("%s: taken as %q, the total "+
+		"that holds its energy", path, total))
+}
+
+// LooseString says what is wrong with a string of block that has no meter for its total.
+func LooseString(m *Meter) string {
+	block, _, _ := strings.Cut(m.Block.Channels["energy_out"].Of, ".")
+	return fmt.Sprintf("is a string of block %q: add a pv meter with device %s and source %s, "+
+		"and set it as parent", block, m.Device, block)
+}
+
+func (b *builder) looseString(m *Meter) {
+	path, msg := "meters."+m.ID+".parent", LooseString(m)
+	if !b.spec.Meters[m.ID].Adopt {
+		b.addf(true, path, "%s", msg)
+		return
+	}
+	b.site.Loose = append(b.site.Loose, m.ID)
+	b.site.Warnings = append(b.site.Warnings, path+": "+msg)
+}
 
 // checkHierarchy verifies parents exist, have the right role and form no cycle: a
 // consumer's parent is a consumer, a PV string's parent is a top-level PV meter.
