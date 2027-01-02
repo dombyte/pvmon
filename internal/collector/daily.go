@@ -55,6 +55,7 @@ type Group struct {
 	// silent is the uptime since the last poll of this run, so that a step of the wall
 	// clock is no silence. 0 before the first poll of a run: the wall clock tells then.
 	silent time.Duration
+	polled bool // Update ran in this run
 }
 
 // pendingReset is a drop waiting for confirmation.
@@ -87,7 +88,7 @@ type Reading struct {
 func (g *Group) Update(at time.Time, gap bool, readings []Reading) []Delta {
 	g.markStale(at)
 	stuck, dropped := g.drops(at, readings)
-	confirmed := g.track(at, gap, dropped)
+	confirmed := g.track(at, g.afterGap(gap), dropped)
 	if confirmed != nil && g.anyStale() {
 		g.unstick(stuck) // their registers reset, also ones that show no drop
 	}
@@ -101,6 +102,14 @@ func (g *Group) Update(at time.Time, gap bool, readings []Reading) []Delta {
 	g.report(out, g.overdue(at), EventResetMissing)
 	g.last = at
 	return out
+}
+
+// afterGap also counts the first poll of a restored group as after a gap: a drop that it
+// shows can be one that the run before saw already.
+func (g *Group) afterGap(gap bool) bool {
+	first := !g.polled && !g.last.IsZero()
+	g.polled = true
+	return gap || first
 }
 
 // markStale flags the members of a group whose reset fell into a time without a reading:

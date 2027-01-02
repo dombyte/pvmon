@@ -500,7 +500,8 @@ pvmon keeps energy per interval (Δ Wh), never lifetime or daily values. A lifet
 - After a gap, pvmon places the reset at its **expected instant**. This is the wall-clock time
   of the last confirmed reset, or where pvmon placed it after a gap. Before the first reset it
   is the `rollover`. It is never before the last reading before the drop. The rest of the old day stays
-  open and never becomes 0. A restart that already saw the drop counts as a gap.
+  open and never becomes 0. A drop that the first poll after a restart
+  shows counts as after a gap: the run before can have seen it already.
 - A member that keeps its value is logged as stuck and continues normally.
 - **Reset without a reading.** The registers reset in a time without a reading in two cases.
   That time is more than 25 h, or an expected reset lies in it. The reset must be at least 1 h

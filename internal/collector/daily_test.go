@@ -120,6 +120,23 @@ func TestDailyResetMissing(t *testing.T) {
 	})
 }
 
+// A restart before the confirmation forgets the drop. The first poll of the new run shows
+// it again: the reset is not after the last poll of the old run, and that poll's instant is
+// not the reset time.
+func TestDailyRestartBeforeConfirmation(t *testing.T) {
+	t.Parallel()
+	base, seen := 9000.0, local(2026, 11, 18, 23, 59, 0)
+	g := NewGroup([]*Daily{NewDaily(solisDaily, &base, seen)}, 0, berlin,
+		local(2026, 11, 19, 0, 8, 0), local(2026, 11, 18, 0, 0, 0))
+	runGroup(t, g, []poll{
+		{local(2026, 11, 19, 0, 9, 0), []float64{300}, false, []Delta{held}},
+		{local(2026, 11, 19, 0, 24, 0), []float64{800}, false, []Delta{
+			reset(800, local(2026, 11, 19, 0, 0, 0)),
+		}},
+	})
+	assert.Equal(t, local(2026, 11, 19, 0, 0, 0), g.LastReset())
+}
+
 // After a gap over midnight the new day's energy starts at the expected reset (here the
 // rollover 00:00), not at the last poll of the previous evening.
 func TestDailyGapOverMidnight(t *testing.T) {
